@@ -269,6 +269,25 @@ function resolveChooseOne(
       }
       break;
     }
+    case "IC27_119": { // Sabine Wren — discard 2 from the chosen deck; may deal damage = their cost difference.
+      const owner119: PlayerId = optionId === "self" ? pending.player : GetOtherPlayer(pending.player);
+      const discarded119 = DiscardFromTopOfDeck(game, owner119, 2, log, "IC27_119");
+      if (discarded119.length < 2) break; // a lone card has nothing to be compared with
+      const gap119 = Math.abs((CardCost(discarded119[0]) ?? 0) - (CardCost(discarded119[1]) ?? 0));
+      const units119 = GetAllUnits(game);
+      if (gap119 === 0 || units119.length === 0) break;
+      next = {
+        type: "ability-option",
+        cardId: "IC27_119",
+        player: pending.player,
+        helperText: `Deal ${gap119} damage to a unit (the difference in the discarded cards' costs)?`,
+        yesLabel: `Deal ${gap119}`,
+        noLabel: "Skip",
+        onYes: { type: "ability-target", cardId: "IC27_119", player: pending.player, fromPlayIds: units119.map(u => u.playId), amount: gap119, continuation: null } satisfies AbilityTargetPending,
+        continuation: null,
+      } satisfies AbilityOptionPending;
+      break;
+    }
     case "HMW_240": { // Sandstorm — a Weakness token on each exhausted enemy unit in the chosen arena.
       const foe240 = GetPlayer(game, GetOtherPlayer(pending.player));
       for (const u of (optionId === "space" ? foe240.spaceArena : foe240.groundArena).filter(x => !x.ready)) {
@@ -1631,6 +1650,16 @@ function resolveBudgetSelect(
   chosen: string[],
 ): PendingResolution | null {
   switch (pending.cardId) {
+    case "JTL_122": { // All Wings Report In — exhaust each chosen READY unit; an X-Wing token for each.
+      let exhausted122 = 0;
+      for (const id of chosen) {
+        const u122 = GetUnitByPlayId(game, id);
+        if (u122 && u122.ready && ExhaustUnitByAbility(u122, pending.player)) exhausted122++;
+      }
+      for (let i = 0; i < exhausted122; i++) CreateXWing(game, pending.player, log, "JTL_122");
+      return pending.continuation ?? null;
+    }
+    case "IC27_159": // Princess Leia — exhaust each chosen unit (same arena, combined cost 4 or less).
     case "LOF_201": { // Qui-Gon Jinn's Lightsaber — exhaust each chosen unit (combined cost 6 or less).
       for (const id of chosen) {
         const u201 = GetUnitByPlayId(game, id);
@@ -1734,7 +1763,7 @@ function resolveBudgetSelect(
 }
 
 /** Events whose own text reads "Resource this card." — they replace their trip to the discard. */
-const EVENTS_THAT_RESOURCE_THEMSELVES = new Set(["HMW_151"]);
+const EVENTS_THAT_RESOURCE_THEMSELVES = new Set(["HMW_151", "IC27_087"]);
 
 /**
  * Uses an Action printed on an upgrade attached to a BASE. Returns null when `playId` is not such
@@ -2259,6 +2288,9 @@ function resolveWhenDefeatedWithThrawn(
   unit: Unit,
   player: PlayerId,
   causedByCombatDamage = false,
+  /** false when the unit is NOT being defeated — its ability is merely used (Chimaera). Shadow Caster
+   *  reacts to a defeat, so it stays out of those. */
+  defeated = true,
 ): PendingResolution | null {
   // TWI_164 Hevy — "When Defeated: Deal 1 damage to each enemy ground unit." Several units at once, so
   // it is dealt here, where the units it kills can be swept.
@@ -2284,7 +2316,14 @@ function resolveWhenDefeatedWithThrawn(
     if (swept201) return injectContinuation(swept201, resolveWhenDefeated(unit, player, causedByCombatDamage));
   }
   const whenDefeated = resolveWhenDefeated(unit, player, causedByCombatDamage);
-  const thrawn = thrawnReplayPending(game, unit, player, causedByCombatDamage);
+  // Two independent offers to use the SAME ability again — Thrawn's (the leader pays) and Shadow
+  // Caster's (free). Each replays the original from the snapshot via plain resolveWhenDefeated, so
+  // neither is offered the other's use: an ability can be used three times this way, never four.
+  const shadowCaster = defeated ? shadowCasterReplayPending(game, unit, player, causedByCombatDamage) : null;
+  const thrawnOffer = thrawnReplayPending(game, unit, player, causedByCombatDamage);
+  const thrawn: PendingResolution | null = thrawnOffer && shadowCaster
+    ? { ...thrawnOffer, continuation: shadowCaster }
+    : (thrawnOffer ?? shadowCaster);
   if (!thrawn) return whenDefeated;
   if (!whenDefeated) return thrawn;
   // The prompt must come AFTER the ability has been used — chain it onto the end.
@@ -2297,10 +2336,23 @@ function resolveWhenDefeatedWithThrawn(
   return injectContinuation(seeded, thrawn);
 }
 
+/**
+ * JTL_169 Shadow Caster — "When a friendly unit is defeated: You may use all of its 'When Defeated'
+ * abilities again." The offer is made to the defeated unit's controller, who must control a Shadow
+ * Caster with its abilities intact. Nothing to offer when the unit had no When Defeated ability —
+ * printed, upgrade-granted or effect-granted (UnitHasWhenDefeatedAbility reads all three).
+ */
+function shadowCasterReplayPending(game: GameState, unit: Unit, player: PlayerId, causedByCombatDamage = false): ThrawnReplayPending | null {
+  const caster = GetUnitsForPlayer(player).find(u => u.cardId === "JTL_169" && !Unit.FromInterface(u).LostAbilities());
+  if (!caster || !UnitHasWhenDefeatedAbility(unit)) return null;
+  return { type: "thrawn-replay", player, defeatedUnit: unit, deployed: false, causedByCombatDamage, shadowCasterPlayId: caster.playId, continuation: null };
+}
+
 /** The Thrawn prompt, or null when he can't (or shouldn't) offer a replay right now. */
 function thrawnReplayPending(game: GameState, unit: Unit, player: PlayerId, causedByCombatDamage = false): ThrawnReplayPending | null {
   // "that ability" must exist — a unit with no When Defeated ability gives Thrawn nothing to repeat.
-  if (!CardHasWhenDefeated(unit.cardId)) return null;
+  // Printed, or GRANTED by an upgrade / an effect / another card (UnitHasWhenDefeatedAbility).
+  if (!CardHasWhenDefeated(unit.cardId) && !UnitHasWhenDefeatedAbility(unit)) return null;
 
   const leader = GetPlayer(game, player).leader;
   if (leader.cardId !== "JTL_002") return null;
@@ -2729,6 +2781,15 @@ function processSingleTrigger(trigger: TriggerEntry, game: GameState, log: strin
         if (units217.length === 0) return null;
         return optionalTarget("SHD_217", trigger.fromPlayer, units217.map(u => u.playId),
           `Exhaust a unit that costs ${cost217} or less?`, { yesLabel: "Exhaust", sourcePlayId: tobias217.playId });
+      }
+      case "JTL_191": { // Invincible — "You may return a non-leader unit that costs 3 or less to its owner's hand."
+        const inv191 = GetUnitByPlayId(game, trigger.playId!);
+        if (!inv191 || Unit.FromInterface(inv191).LostAbilities()) return null;
+        const targets191 = GetAllUnits(game).filter(u => !IsLeaderUnit(u) && (CardCost(u.cardId) ?? 0) <= 3
+          && (u.controller === trigger.fromPlayer || !UnitImmuneToEnemyBounce(u)));
+        if (targets191.length === 0) return null;
+        return optionalTarget("JTL_191", trigger.fromPlayer, targets191.map(u => u.playId),
+          "Return a non-leader unit that costs 3 or less to its owner's hand?", { yesLabel: "Return", sourcePlayId: inv191.playId });
       }
       case "HMW_214": { // Phee Genoa — the DEPLOYING player may pay 2 resources; otherwise their leader exhausts.
         const ctx214 = trigger.context as { cardPlayer?: PlayerId; playedPlayId?: string } | undefined;
@@ -4175,6 +4236,17 @@ function applyCombatDamageToBaseAutoEffects(
     HealBaseForPlayer(game, attacker.controller, amount, log, "ASH_031");
   }
 
+  // IC27_122 The Ghost (Whale Watching) — "When a friendly unit deals damage to an enemy base: If you
+  // have 7 or fewer cards in your hand, draw a card." Watches every friendly attacker, hers included.
+  // Combat damage only (this function is unreachable from ability damage to a base), Overwhelm
+  // excess included. One draw per Ghost, and the hand size is read as each one resolves.
+  for (const ghost of GetUnitsForPlayer(attacker.controller)) {
+    if (ghost.cardId !== "IC27_122" || Unit.FromInterface(ghost).LostAbilities()) continue;
+    if (GetPlayer(game, attacker.controller).hand.length > 7) continue;
+    DrawCardForPlayer(game, log, attacker.controller);
+    log.push(`${CardTitle("IC27_122")}: a friendly unit damaged the base — drew a card.`);
+  }
+
   // JTL_177 Stay on Target — grants the attacker "When this unit deals damage to a base: Draw a card."
   if (stayOnTarget) {
     DrawCardForPlayer(game, log, attacker.controller);
@@ -4564,6 +4636,10 @@ function resolveAttack(
     // runs over every ability source the attacker has for this attack.
     const damagedDefenderBonus = defender.IsDamaged()
       && AttackAbilityCardIds(Unit.FromInterface(attacker)).includes("ASH_241") ? 2 : 0;
+    // IC27_086 Enfys Nest — "While attacking a unit that costs 3 or less, this unit gets +2/+0"
+    // (and Overwhelm, in overwhelm.ts). Defender-dependent, so it is read here. Printed cost.
+    const cheapDefenderBonus = (CardCost(defender.cardId) ?? 0) <= 3
+      && AttackAbilityCardIds(Unit.FromInterface(attacker)).includes("IC27_086") ? 2 : 0;
     // TWI_139 Corner the Prey — "+1/+0 for this attack for each damage on the defender at the
     // start of this attack." Defender-dependent like ASH_241 above, so it is read here rather
     // than at target selection, and it counts DAMAGE MARKERS, not missing HP.
@@ -4649,10 +4725,10 @@ function resolveAttack(
 
     // Shien Flurry prevention on the DEFENDER reduces the attacker's damage before the Shield.
     const effectiveAtkPower = attackerDefeatedFirst ? 0 : attackerUnpreventable
-      ? Math.max(0, atkPowerNow + damagedDefenderBonus + cornerThePreyBonus - electrostaffModifier)
+      ? Math.max(0, atkPowerNow + damagedDefenderBonus + cheapDefenderBonus + cornerThePreyBonus - electrostaffModifier)
       : ApplyDamagePrevention(
           game, defender.playId,
-          Math.max(0, atkPowerNow + damagedDefenderBonus + cornerThePreyBonus - electrostaffModifier),
+          Math.max(0, atkPowerNow + damagedDefenderBonus + cheapDefenderBonus + cornerThePreyBonus - electrostaffModifier),
           log,
         );
     // ASH_150 Deadly Vulnerability: a unit carrying it takes twice as much combat damage.
@@ -5658,6 +5734,15 @@ function pendingToResolution(pending: PendingResolution, game: GameState): Resol
         handOwner: pending.player,
       } satisfies NeedsTarget;
     case "thrawn-replay":
+      if (pending.shadowCasterPlayId) {
+        return {
+          type: "Option",
+          helperText: `${CardTitle("JTL_169")}: use all of ${CardTitle(pending.defeatedUnit.cardId)}'s When Defeated abilities again?`,
+          options: ["Yes", "No"],
+          yesLabel: "Use again",
+          noLabel: "Skip",
+        } satisfies NeedsOption;
+      }
       return {
         type: "Option",
         helperText: pending.deployed
@@ -8418,6 +8503,7 @@ function attachChosenUpgrade(
   // If a leader deployed as a pilot, record the upgrade's playId as deployedPlayId
   if (CardIsLeader(pending.upgradeCardId)) {
     GetPlayer(game, pending.player).leader.deployedPlayId = upgradeInPlay.playId;
+    queueFriendlyLeaderDeployReactions(game, pending.player);
   }
   const isPilot = PilotingCost(pending.upgradeCardId) >= 0;
   if (isPilot) {
@@ -10138,6 +10224,8 @@ function handleChooseTarget(
       if (totalPower > pending.maxTotalPower)
         return { response: invalidResponse(`Combined power ${totalPower} exceeds ${pending.maxTotalPower}.`), pending, stateChanged: false };
     }
+    if (pending.sameArena && new Set(chosen.map(id => UnitArenaOf(game, id))).size > 1)
+      return { response: invalidResponse("Choose units in the same arena."), pending, stateChanged: false };
     if (pending.maxTotalCost !== undefined) {
       const totalCost = chosen.reduce((sum, id) => {
         const u = GetUnitByPlayId(game, id);
@@ -10151,6 +10239,8 @@ function handleChooseTarget(
     if (pending.playingFullCost !== undefined) return payFriendlyDamageDiscountPlay(game, log, { ...pending, playingFullCost: pending.playingFullCost }, chosen);
 
     const nextBudget = resolveBudgetSelect(game, log, pending, chosen);
+    // An On Attack budget pick (Leia) continues into combat, which must run rather than be shown.
+    if (nextBudget?.type === "resolve-attack") return handleResolveAttack(game, log, nextBudget);
     if (nextBudget) return { response: resolutionResponse(pendingToResolution(nextBudget, game)), pending: nextBudget, stateChanged: true };
     updateDefeatedPlayers(game);
     const bagBudget = drainTriggerBag(game, log);
@@ -11687,6 +11777,8 @@ function handleChooseTarget(
     if (baseDamage > 0) {
       dealBaseDamage(game, pending.targetPlayer, baseDamage, pending.sourcePlayer);
     }
+    // JTL_152 Tactical Heavy Bomber — "If a base is damaged this way, draw a card."
+    if (baseDamage > 0 && pending.drawIfBaseDamaged) DrawCardForPlayer(game, log, pending.sourcePlayer);
 
     log.push(`${CardTitle(pending.cardId)}: ${pending.totalDamage} indirect damage assigned by player ${pending.targetPlayer}.`);
     if (pending.totalDamage > 0 && pending.sourcePlayer) RecordIndirectDealt(game, pending.sourcePlayer);
@@ -12515,8 +12607,9 @@ function applyAbilityOptionEffect(
       SpendMandoShield(game, pending.sourcePlayId!, log);
       return pending.continuation ?? null;
     }
+    case "JTL_119": // Resupply Carrier — Yes: put the top card of your deck into play as a resource.
     case "JTL_164": // Cham Syndulla — Yes: put the top card of your deck into play as a resource.
-      ResourceTopCardOfDeck(game, pending.player!, log, "JTL_164");
+      ResourceTopCardOfDeck(game, pending.player!, log, pending.cardId);
       return pending.continuation ?? null;
     case "SHD_214_replace": { // Frontier Trader — the nested "you may put the top card of your
                               // deck into play as a resource" after the return resolved.
@@ -13829,8 +13922,10 @@ function handleChooseOption(
       return { response: stateResponse(game), pending: null, stateChanged: true };
     }
 
-    // Pay the cost, then use the ability again.
-    if (pending.deployed) {
+    // Pay the cost, then use the ability again. (Shadow Caster's reuse is free.)
+    if (pending.shadowCasterPlayId) {
+      log.push(`${CardTitle("JTL_169")}: using ${CardTitle(pending.defeatedUnit.cardId)}'s When Defeated abilities again.`);
+    } else if (pending.deployed) {
       game.currentEffects.push({ cardId: "JTL_002_usedThisRound", duration: "Round", affectedPlayer: pending.player });
       log.push(`${CardTitle("JTL_002")}: using that When Defeated ability again (once this round).`);
     } else {
@@ -15256,8 +15351,20 @@ function LeaderEpicDeployCondition(game: GameState, player: PlayerId, cardId: st
  * phase"), Boba Fett's "didn't enter play this round" and The Armorer's "a unit that entered play
  * this phase" all read it — without this entry Hidden was inert on every leader unit.
  */
+/**
+ * JTL_191 Invincible — "When you deploy a leader": queued for each Invincible the deploying player
+ * controls. Called from BOTH deploy routes — leader-as-unit and leader-as-Pilot-upgrade.
+ */
+function queueFriendlyLeaderDeployReactions(game: GameState, player: PlayerId): void {
+  for (const inv of GetUnitsForPlayer(player)) {
+    if (inv.cardId !== "JTL_191" || Unit.FromInterface(inv).LostAbilities()) continue;
+    game.triggerBag.push({ triggerType: "card-played-reaction", cardId: "JTL_191", fromPlayer: player, playId: inv.playId, nested: game.triggerBag.length > 0 });
+  }
+}
+
 function recordLeaderUnitEnteredPlay(game: GameState, player: PlayerId, unit: Unit, log: string[]): void {
   RecordEnteredPlay(game, { fromPlayer: player, cardId: unit.cardId, playId: unit.playId, reason: "deployed" }, log);
+  queueFriendlyLeaderDeployReactions(game, player);
   // HMW_214 Phee Genoa — "When an ENEMY leader deploys: Its controller may pay 2 resources. If they
   // don't, exhaust that leader." Only a leader deployed as a UNIT: a Pilot-upgrade leader is not a
   // unit and has no ready state to lose, so there is nothing to exhaust and no trigger from it.
@@ -18186,6 +18293,18 @@ function applyAbilityEffect(
       DealDamageToUnit(game.currentGameState, "IC27_031", targetPlayId, 1, game.gameLog, pending.player);
       return sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
     }
+    case "IC27_087": { // Issue a Command — an Experience token to the chosen friendly unit.
+      if (!targetPlayId || !pending.player) break;
+      const xpTarget087 = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (xpTarget087) GiveExperienceTokens(game.currentGameState, xpTarget087, 1, game.gameLog, pending.player, "IC27_087");
+      break;
+    }
+    case "JTL_199": { // Blade Squadron B-Wing — a Shield token to the chosen unit.
+      if (!targetPlayId || !pending.player) break;
+      const shielded199 = giveShieldToUnit(game.currentGameState, targetPlayId, pending.player);
+      if (shielded199) game.gameLog.push(`${CardTitle("JTL_199")}: gave a Shield token to ${CardTitle(shielded199.cardId)}.`);
+      break;
+    }
     case "IC27_040": { // Rose Tico — a Shield token to the chosen Resistance unit.
       if (!targetPlayId || !pending.player) break;
       const shielded040 = giveShieldToUnit(game.currentGameState, targetPlayId, pending.player);
@@ -18592,6 +18711,11 @@ function applyAbilityEffect(
                       // unit, step 2 the enemy one. Both steps land here with the same cardId.
       if (!targetPlayId) break;
       DealDamageToUnit(game.currentGameState, pending.cardId, targetPlayId, 3, game.gameLog);
+      break;
+    }
+    case "IC27_102": { // Third Sister: 1 damage to each chosen target — friendly ground, then enemy ground.
+      if (!targetPlayId) break;
+      DealDamageToUnit(game.currentGameState, pending.cardId, targetPlayId, 1, game.gameLog);
       break;
     }
     case "SHD_153_damage": { // Poe Dameron mode: 2 damage to the chosen unit or base.
@@ -22140,7 +22264,7 @@ function applyAbilityEffect(
       game.gameLog.push(`${CardTitle("JTL_039")}: using ${CardTitle(target039.cardId)}'s When Defeated ability.`);
       // Thrawn (JTL_002) triggers on *using* a When Defeated ability, not on the unit dying —
       // so this goes through the Thrawn-aware resolver, same as a real defeat would.
-      const used039 = resolveWhenDefeatedWithThrawn(game.currentGameState, target039, pending.player!);
+      const used039 = resolveWhenDefeatedWithThrawn(game.currentGameState, target039, pending.player!, false, false);
       if (used039) return injectContinuation(used039, pending.continuation);
       break;
     }
@@ -22431,6 +22555,34 @@ function applyAbilityEffect(
       if (!t232) break;
       GivePowerMod("HMW_232", t232, 2, "ForAttack", game.gameLog);
       return { type: "attack-target", attackerPlayId: targetPlayId, source: "HMW_232", continuation: pending.continuation ?? null };
+    }
+    case "IC27_119": { // Sabine Wren — damage equal to the difference in the discarded cards' costs.
+      if (!targetPlayId) break;
+      DealDamageToUnit(game.currentGameState, "IC27_119", targetPlayId, pending.amount ?? 0, game.gameLog, pending.player);
+      return sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
+    }
+    case "JTL_191": { // Invincible — return the chosen unit to its owner's hand.
+      if (!targetPlayId) break;
+      const bounced191 = bounceUnitToHand(game.currentGameState, game.gameLog, targetPlayId, "JTL_191", pending.continuation ?? null);
+      return bounced191 ? bounced191.pending : (pending.continuation ?? null);
+    }
+    case "JTL_194": { // Heartless Tactics — exhaust, –2/–0 for the phase; at 0 power (non-leader), may bounce.
+      if (!targetPlayId) break;
+      const t194 = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (!t194) break;
+      ExhaustUnitByAbility(t194, pending.player);
+      GivePowerMod("JTL_194", t194, -2, "Phase", game.gameLog);
+      game.gameLog.push(`${CardTitle("JTL_194")}: exhausted ${CardTitle(t194.cardId)} and gave it –2/–0 for this phase.`);
+      const live194 = Unit.FromInterface(t194);
+      if (live194.CurrentPower() !== 0 || IsLeaderUnit(t194)) break;
+      if (UnitImmuneToEnemyBounce(t194) && t194.controller !== pending.player) break;
+      return optionalTarget("JTL_194_bounce", pending.player!, [t194.playId],
+        `Return ${CardTitle(t194.cardId)} to its owner's hand?`, { yesLabel: "Return", continuation: pending.continuation ?? null });
+    }
+    case "JTL_194_bounce": { // Heartless Tactics — return the unit to its owner's hand.
+      if (!targetPlayId) break;
+      const bounced194 = bounceUnitToHand(game.currentGameState, game.gameLog, targetPlayId, "JTL_194", pending.continuation ?? null);
+      return bounced194 ? bounced194.pending : (pending.continuation ?? null);
     }
     case "HMW_241": { // Howl — return the chosen non-leader unit to its owner's hand.
       if (!targetPlayId) break;
@@ -25326,6 +25478,38 @@ function checkMillenniumFalconTax(gs: GameState): AbilityOptionPending | null {
  * handler remembered to check.
  */
 /**
+ * "When you resource a card" (IC27_089 Maz Kanata). Resourcing has ~25 separate writers — the
+ * regroup pick, Smuggle/Plot replacements, "resource the top card", events that resource
+ * themselves — so rather than hooking each, the dispatch compares each player's resource row
+ * before and after: a card that is newly in `player`'s row and that they OWN is a card they
+ * resourced (a stolen resource keeps its owner, so a control change doesn't count). Only a Maz
+ * that was already in play when the dispatch began reacts — one entering mid-dispatch (a Smuggle
+ * play of Maz herself) was not there for the replacement resource. One Experience token per card.
+ */
+function resourceRowSnapshot(gs: GameState): { resources: Set<string>; maz: Set<string> } {
+  const resources = new Set<string>();
+  const maz = new Set<string>();
+  for (const p of [1, 2] as PlayerId[]) {
+    for (const r of GetPlayer(gs, p).resources) resources.add(r.playId);
+    for (const u of GetUnitsForPlayer(p)) if (u.cardId === "IC27_089") maz.add(u.playId);
+  }
+  return { resources, maz };
+}
+
+function awardResourcedReactions(gs: GameState, log: string[], before: { resources: Set<string>; maz: Set<string> }): void {
+  if (before.maz.size === 0) return;
+  for (const player of [1, 2] as PlayerId[]) {
+    const resourced = GetPlayer(gs, player).resources
+      .filter(r => !before.resources.has(r.playId) && r.owner === player && !r.stolen).length;
+    if (resourced === 0) continue;
+    for (const u of GetUnitsForPlayer(player)) {
+      if (u.cardId !== "IC27_089" || !before.maz.has(u.playId) || Unit.FromInterface(u).LostAbilities()) continue;
+      GiveExperienceTokens(gs, u, resourced, log, player, "IC27_089");
+    }
+  }
+}
+
+/**
  * Uniqueness is a STATE-BASED rule, not a trigger: CR 8.29.3 — "If a player *ever* has more than
  * one copy of a unique card in play under their control at a given time, they must defeat one of
  * them. Defeating one of the copies occurs immediately and is not a triggered ability."
@@ -25440,6 +25624,7 @@ function runDispatch(
 
   // 3. Activate the game singleton (required by keyword dictionary functions)
   SetGame(game);
+  const resourceRowBefore = resourceRowSnapshot(gs);
 
   try {
     const pending = context.pending;
@@ -25548,6 +25733,7 @@ function runDispatch(
     }
 
     if (!result.response.invalidAction) {
+      awardResourcedReactions(gs, log, resourceRowBefore);
       result = skipUnsatisfiableDiscards(gs, log, result);
       settleCloneExits(gs);
       result = enforceUniqueness(gs, dispatch.fromPlayer, result);

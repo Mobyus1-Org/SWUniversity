@@ -3,7 +3,7 @@ import { Unit } from "@/server/engine/unit";
 import { ChooseIndirectTargetPending, OnAttackOrderPending, OnAttackTriggerEntry, PendingResolution, ResolveAttackPending, SpreadDamagePending, GiveXpMultiplePending, SpreadHealPending, MillPending, AbilityTargetPending, AbilityOptionPending, DiscardFromHandPending } from "@/server/engine/pending-resolution";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
 import { CreateTieFighter } from "@/server/engine/token-helpers";
-import { ExhaustUnitByAbility, AhsokasLightsabersOffer, NuteGunrayOffer, DefeatableUpgradePlayIds, EnfysNest198Offer, CovetousRivalsOffer, XanaduBloodOffer, PreventBaseHealingThisPhase, BossNassOffer, BossLyonieOffer, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, GetUnitByPlayId, GetOtherPlayer, ReadyUnit, CardsDrawnThisPhase, buildIndirectDamage, AllGroundUnits, AllSpaceUnits, AllUnits, IsCoordinateActive, DealDamageToBase, GetBaseDamage, GetGame, GetHand, GetUnitsForPlayer, GetPlayer, GetLeaderForPlayer, InitiativePlayer, TraitContains, IsLeaderUnit, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, CardWasPlayedThisPhase, HasOnAttack, UpgradeGrantsOnAttack, GetCurrentEffectsForPlayer, CanDisclose, chooseAndDefeatUnit, mandatoryTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, DealDamageToUnit, DrawCardForPlayer, PlayerControlsCardWithTitle, PlayerHasUnitWithAspectInPlay, CanDiscloseAnyOf, SEC_004_ASPECTS, LAWBRINGER_ASPECTS, GivePowerMod, QueueWhenDiscardedTrigger, ResourceTopCardOfDeck, optionalPayResource, CreateForceToken, GiveStatModForPhase, UnitRemainingHp, NumberOfUnitsInArena, UpgradesYouControl, FriendlyUnitsAloneInArena, buildPhasmaOnMyCommandOffer, UnitArenaOf, UnitTraits, buildJarJarDamageAndHeal, AfterNonCombatUnitDamage, FriendlyUnitsWithTrait, DiscardFromTopOfDeck, buildThrawnExperience, buildLeiaDrawAndReturn, buildHanTokenDefeat, buildMaulChoice, OtherFriendlyUnitsThatEnteredPlayThisPhase, LeaderAbilitiesIgnored, negotiatorResourceShuffle } from "@/server/engine/core-functions";
+import { ExhaustUnitByAbility, AhsokasLightsabersOffer, NuteGunrayOffer, DefeatableUpgradePlayIds, EnfysNest198Offer, CovetousRivalsOffer, XanaduBloodOffer, PreventBaseHealingThisPhase, BossNassOffer, BossLyonieOffer, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, GetUnitByPlayId, GetOtherPlayer, ReadyUnit, CardsDrawnThisPhase, buildIndirectDamage, AllGroundUnits, AllSpaceUnits, AllUnits, IsCoordinateActive, DealDamageToBase, GetBaseDamage, GetGame, GetHand, GetUnitsForPlayer, GetPlayer, GetLeaderForPlayer, InitiativePlayer, TraitContains, IsLeaderUnit, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, CardWasPlayedThisPhase, HasOnAttack, UpgradeGrantsOnAttack, GetCurrentEffectsForPlayer, CanDisclose, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, DealDamageToUnit, DrawCardForPlayer, PlayerControlsCardWithTitle, PlayerHasUnitWithAspectInPlay, CanDiscloseAnyOf, SEC_004_ASPECTS, LAWBRINGER_ASPECTS, GivePowerMod, QueueWhenDiscardedTrigger, ResourceTopCardOfDeck, optionalPayResource, CreateForceToken, GiveStatModForPhase, UnitRemainingHp, NumberOfUnitsInArena, UpgradesYouControl, FriendlyUnitsAloneInArena, buildPhasmaOnMyCommandOffer, UnitArenaOf, UnitTraits, buildJarJarDamageAndHeal, AfterNonCombatUnitDamage, FriendlyUnitsWithTrait, DiscardFromTopOfDeck, buildThrawnExperience, buildLeiaDrawAndReturn, buildHanTokenDefeat, buildMaulChoice, OtherFriendlyUnitsThatEnteredPlayThisPhase, LeaderAbilitiesIgnored, negotiatorResourceShuffle } from "@/server/engine/core-functions";
 import { HasSaboteur } from "@/server/engine/card-db/keyword-dictionaries.ts/saboteur";
 import { AttackAbilityCardIds } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
 import { CardCost, CardTitle, CardIsUnique, CardAspects, CardType, AllCardTitles, AllCardTraits } from "@/server/engine/card-db/generated";
@@ -12,7 +12,7 @@ import { spendableFor } from "@/server/engine/card-playability";
 import { IsPilotUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { CreateCloneTrooper, CreateBattleDroid, GiveAdvantageTokens, GiveExperienceTokens, CreateSpy, PlayerGaveTokenUpgradeThisPhase } from "@/server/engine/token-helpers";
 import { CreateMandalorianToken, CreateXWing, CreateBeast, UnitsWithTokenUpgrade } from "@/server/engine/token-helpers";
-import { jabbasRancorDamage, buildTraskWalkerChoice, buildAethersprite, buildTwinsSentinel, buildPreVizslaOffer, buildC3poNumberChoice } from "@/server/engine/actions/when-played";
+import { jabbasRancorDamage, leiaCalculatedDistractionPick, buildTraskWalkerChoice, buildAethersprite, buildTwinsSentinel, buildPreVizslaOffer, buildC3poNumberChoice } from "@/server/engine/actions/when-played";
 
 /**
  * On Attack abilities — called after the attack target is chosen.
@@ -1089,6 +1089,16 @@ function resolveInnateOnAttack(
            ?? (attacker.controller === 1 ? 2 : 1));
       return buildIndirectDamage(sourceCardId, attacker.controller, defender149, 3, continuation, attacker.playId);
     }
+    case "JTL_152": { // Tactical Heavy Bomber — "Deal indirect damage equal to this unit's power to the
+                      // defending player. If a base is damaged this way, draw a card." Live power.
+      const target152 = continuation.target;
+      const defender152: PlayerId = target152.type === "base"
+        ? target152.player
+        : (AllUnits().find(u => u.playId === target152.playId)?.controller
+           ?? (attacker.controller === 1 ? 2 : 1));
+      return buildIndirectDamage(sourceCardId, attacker.controller, defender152,
+        Unit.FromInterface(attacker).CurrentPower(true), continuation, attacker.playId, { drawIfBaseDamaged: true });
+    }
     case "SHD_064": // Survivors' Gauntlet — "On Attack: You may attach an upgrade on a unit to
                     // another eligible unit controlled by the same player." (Same as When Played.)
       return buildMoveUpgradeSameController("SHD_064", attacker.controller, continuation) ?? continuation;
@@ -1519,6 +1529,52 @@ function resolveInnateOnAttack(
       for (const u of GetUnitsForPlayer(attacker.controller)) {
         if (u.playId === attacker.playId || !TraitContains(u.cardId, "Imperial", attacker.controller, u.playId)) continue;
         GiveExperienceTokens(game062.currentGameState, u, 1, game062.gameLog, attacker.controller);
+      }
+      return continuation;
+    }
+    case "IC27_102": { // Third Sister — "Deal 1 damage to a friendly ground unit and 1 damage to an enemy
+                       // ground unit." Two independent halves, both mandatory; the friendly half may be
+                       // herself, and neither half waits on the other having a target.
+      const gs102 = GetGame()?.currentGameState;
+      if (!gs102) return continuation;
+      const ground102 = (u: { playId: string }) => UnitArenaOf(gs102, u.playId) === "Ground";
+      const enemies102 = GetUnitsForPlayer(GetOtherPlayer(attacker.controller)).filter(ground102);
+      const enemyHalf102 = enemies102.length === 0 ? continuation
+        : mandatoryUnitTarget("IC27_102", attacker.controller, enemies102.map(u => u.playId), continuation);
+      const friendly102 = GetUnitsForPlayer(attacker.controller).filter(ground102);
+      if (friendly102.length === 0) return enemyHalf102;
+      return mandatoryTarget("IC27_102", attacker.controller, friendly102.map(u => u.playId), enemyHalf102);
+    }
+    case "IC27_104": { // The Inquisitor's TIE — "Each player with 4 or more cards in their hand discards a
+                       // card from their hand." Both hands are read up front: one player's discard
+                       // cannot change the other's eligibility. The attacker's controller goes first.
+      const game104 = GetGame();
+      if (!game104) return continuation;
+      const opp104 = GetOtherPlayer(attacker.controller);
+      const oppDiscard104: DiscardFromHandPending | null = GetHand(opp104).length >= 4
+        ? { type: "discard-from-hand", targetPlayer: opp104, count: 1, continuation } : null;
+      if (GetHand(attacker.controller).length >= 4) {
+        return { type: "discard-from-hand", targetPlayer: attacker.controller, count: 1,
+          continuation: oppDiscard104 ?? continuation } satisfies DiscardFromHandPending;
+      }
+      return oppDiscard104 ?? continuation;
+    }
+    case "IC27_159": // Princess Leia — When Played/On Attack: exhaust up to 2 same-arena units, combined cost ≤4
+      return leiaCalculatedDistractionPick(attacker.controller, continuation);
+    case "IC27_138": // Banshee — "You may search the top 5 cards for a non-unit card, reveal it, and put it on
+                     // top of your deck." A scry that picks at most one card: it goes on top, the rest
+                     // to the bottom in random order. Nothing eligible means no search to make.
+      return searchDeck("IC27_138", attacker.controller, 5, "scry", {
+        filter: { notType: "Unit" }, maxChoices: 1, continuation,
+      }) ?? continuation;
+    case "IC27_157": { // The Mandalorian — "On Attack: If the defending unit is exhausted, it gets –4/–0
+                       // for this attack." A base has no defending unit.
+      if (continuation.target.type !== "unit") return continuation;
+      const game157 = GetGame();
+      const def157 = AllUnits().find(u => u.playId === (continuation.target as { playId: string }).playId);
+      if (game157 && def157 && !def157.ready) {
+        GivePowerMod("IC27_157", def157, -4, "ForAttack", game157.gameLog);
+        game157.gameLog.push(`${CardTitle("IC27_157")}: ${CardTitle(def157.cardId)} gets –4/–0 for this attack.`);
       }
       return continuation;
     }

@@ -207,6 +207,7 @@ export class Unit implements UnitInterface {
 
     power += selfStatBonus(this) + supremacyBonus(this) + fulcrumBonus(this);
     power += selfPowerOnlyBonus(this);
+    power += huxAuraBonus(this);
     power += landingPadBonus(this);
     power += friendlyAuraBonus(this);
     power -= enemyAuraDebuff(this);
@@ -793,6 +794,17 @@ function selfPowerOnlyBonus(unit: Unit): number {
     default:
       return bonus;
   }
+}
+
+/**
+ * IC27_101 General Hux — "Each OTHER friendly First Order unit gets +1/+0 and gains Overwhelm."
+ * Power-only (the Overwhelm half is in overwhelm.ts). Each Hux in play adds its own +1.
+ */
+function huxAuraBonus(unit: Unit): number {
+  if (!TraitContains(unit.cardId, "First Order", unit.controller, unit.playId)) return 0;
+  return GetUnitsForPlayer(unit.controller).filter(
+    u => u.cardId === "IC27_101" && u.playId !== unit.playId && !Unit.FromInterface(u).LostAbilities(),
+  ).length;
 }
 
 /** Friendly units OTHER than `unit` that have `trait` (read live, so granted/suppressed traits count). */

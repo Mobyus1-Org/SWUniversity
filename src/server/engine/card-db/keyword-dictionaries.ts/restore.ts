@@ -112,6 +112,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     case "LAW_009": amount += !LeaderAbilitiesIgnored() ? 1 : 0; break;//Hera Syndulla - Not Fighting Alone (Leader Unit)
     case "TS26_01": amount += !LeaderAbilitiesIgnored() ? 2 : 0; break;//Count Dooku - Offering Aid (Leader Unit)
     case "SOR_034": amount += 1; break;//Del Meeko
+    case "IC27_063": amount += 1; break;//Kylo's TIE Silencer - Follow My Lead
     case "SOR_044": amount += 1; break;//Restored Arc 170
     case "SOR_045": amount += 2; break;//Yoda - Old Master
     case "SOR_051": amount += 3; break;//Luke Skywalker - Jedi Knight

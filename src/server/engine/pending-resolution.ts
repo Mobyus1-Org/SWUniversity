@@ -148,6 +148,11 @@ export interface ThrawnReplayPending {
   deployed: boolean;
   /** Whether the unit died to combat damage — a replay must see what the original saw (ASH_028). */
   causedByCombatDamage?: boolean;
+  /**
+   * JTL_169 Shadow Caster: this offer is HIS reuse, not Thrawn's — "You may use all of its 'When
+   * Defeated' abilities again." No cost, no once-a-round limit. The playId of the Shadow Caster.
+   */
+  shadowCasterPlayId?: string;
   continuation: PendingResolution | null;
 }
 
@@ -685,6 +690,8 @@ export interface IndirectDamagePending {
    * rather than per player. Absent for events.
    */
   sourcePlayId?: string;
+  /** JTL_152 Tactical Heavy Bomber: "If a base is damaged this way, draw a card" — the source player draws. */
+  drawIfBaseDamaged?: boolean;
   continuation: PendingResolution | null;
 }
 
@@ -712,6 +719,8 @@ export interface BudgetSelectPending {
   maxTotalPower?: number;
   /** The unit whose ability this is, when the resolution needs it (Sando damages himself). */
   sourcePlayId?: string;
+  /** "In the same arena" (IC27_159 Princess Leia): every chosen unit must share one arena. */
+  sameArena?: boolean;
   /**
    * HMW_125 The Marauder — this selection is part of PAYING for `cardId` (already out of hand):
    * its cost before the per-unit discount. Resolving it pays and plays the card.

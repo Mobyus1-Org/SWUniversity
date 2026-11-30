@@ -5,7 +5,7 @@ import { onlyHopeCost, aspectPenalty, palpatinesReturnCost, spendableFor, playCo
 import { WhenPlayedLostWithWhenDefeated, buildActOfAggressionBuff, DrawCardForPlayer, DrawCardsForPlayer, DefeatableNonLeadersWithPowerAtMost, ReadyableUnitsWithPowerAtMost, UpgradesOnEnemyUnits } from "@/server/engine/core-functions";
 import { chooseFriendlyForPowerDamage } from "@/server/engine/actions/deal-power-damage";
 import { IsTokenUpgrade, PilotlessVehiclePlayIds, UpgradeDestinationsOnControlChange, PilotlessFighterOrTransportPlayIds, PilotlessEnemyVehiclePlayIds, IsPilotUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
-import { PendingResolution, ChooseOnePending, AbilityOptionPending, AbilityTargetPending, ReturnFromDiscardPending, SpreadDamagePending, SpreadTokensPending, SpreadHealPending, GiveXpMultiplePending, ChooseIndirectTargetPending, PeekHandPending, RevealFromHandPending, DiscardFromHandPending, RevealDiscardPending, ChooseAspectEffectPending, BudgetSelectPending, PlayFromHandPending } from "@/server/engine/pending-resolution";
+import { PendingResolution, ChooseOnePending, AbilityOptionPending, AbilityTargetPending, ReturnFromDiscardPending, SpreadDamagePending, SpreadTokensPending, SpreadHealPending, GiveXpMultiplePending, ChooseIndirectTargetPending, PeekHandPending, RevealFromHandPending, DiscardFromHandPending, RevealDiscardPending, ChooseAspectEffectPending, BudgetSelectPending, PlayFromHandPending, ViewCardsPending } from "@/server/engine/pending-resolution";
 import { Unit } from "@/server/engine/unit";
 import { CreateBattleDroid, CreateBeast, CreateCloneTrooper, CreateXWing, CreateTieFighter, CreateSpy, CreateCreditToken, CreateMandalorianToken, GiveAdvantageTokens, GiveWeaknessToken } from "@/server/engine/token-helpers";
 import { AllCardTitles, CardTitle, CardType, CardCost, CardAspects, CardIsUnique, CardArena, CardTraits, GetAllCardIds } from "@/server/engine/card-db/generated";
@@ -41,6 +41,29 @@ export function jabbasRancorDamage(
       continuation,
     } satisfies AbilityTargetPending,
   } satisfies AbilityTargetPending;
+}
+
+/**
+ * IC27_159 Princess Leia — "Exhaust up to 2 units in the same arena with combined cost 4 or less."
+ * Unqualified "units", so either side; cost is printed cost. The same-arena rule and both budgets
+ * are enforced when the choice is made (budget-select), the same shape as Jyn Erso's.
+ */
+export function leiaCalculatedDistractionPick(
+  player: PlayerId,
+  continuation: PendingResolution | null,
+): PendingResolution | null {
+  const eligible = AllUnits().filter(u => (CardCost(u.cardId) ?? 0) <= 4);
+  if (eligible.length === 0) return continuation;
+  return {
+    type: "budget-select",
+    cardId: "IC27_159",
+    player,
+    eligiblePlayIds: eligible.map(u => u.playId),
+    maxCount: 2,
+    maxTotalCost: 4,
+    sameArena: true,
+    continuation,
+  } satisfies BudgetSelectPending;
 }
 
 /**
@@ -1848,6 +1871,8 @@ export function resolveWhenPlayed(
       GiveWeaknessToken(gs237, theirBeast237, game.gameLog, player, cardId);
       return null;
     }
+    case "IC27_159": // Princess Leia (Calculated Distraction) — When Played/On Attack
+      return leiaCalculatedDistractionPick(player, null);
     case "IC27_123": { // Jyn Erso (Her Father's Revenge) — "Ready up to 3 units with combined cost 7 or
                        // less. They each gain Saboteur for this phase." Unqualified: either side. The
                        // budget is printed cost, so Jyn (8) is never a legal pick.
@@ -1888,6 +1913,63 @@ export function resolveWhenPlayed(
         eligiblePlayIds: resources167.map(r => r.playId),
         continuation: resourceStep167,
       } satisfies GiveXpMultiplePending;
+    }
+    case "IC27_119": { // Sabine Wren (Liberator of Krownest) — "Discard 2 cards from a deck. You may deal
+                       // damage to a unit equal to the difference in those cards' costs." Which deck
+                       // is a choice (either player's); the discard and the damage offer follow.
+      const gs119 = game.currentGameState;
+      if (GetPlayer(gs119, player).deck.length + GetPlayer(gs119, GetOtherPlayer(player)).deck.length === 0) return null;
+      return {
+        type: "choose-one",
+        cardId,
+        player,
+        options: [{ id: "self", label: "Your deck" }, { id: "opponent", label: "Opponent's deck" }],
+        continuation: null,
+      } satisfies ChooseOnePending;
+    }
+    case "JTL_194": { // Heartless Tactics (Event) — "Exhaust a unit and give it –2/–0 for this phase. Then,
+                      // if it has 0 power and isn't a leader, you may return it to its owner's hand."
+                      // The conditional half is decided in the target handler, after the –2/–0 lands.
+      const units194 = AllUnits();
+      if (units194.length === 0) return null;
+      return mandatoryTarget(cardId, player, units194.map(u => u.playId));
+    }
+    case "JTL_122": { // All Wings Report In (Event) — "Exhaust up to 2 friendly space units. For each unit
+                      // exhausted this way, create an X-Wing token." Counted in the handler: a unit that
+                      // was already exhausted is a legal pick but is not exhausted "this way".
+      const space122 = AllSpaceUnits().filter(u => u.controller === player);
+      if (space122.length === 0) return null;
+      return {
+        type: "budget-select",
+        cardId,
+        player,
+        eligiblePlayIds: space122.map(u => u.playId),
+        maxCount: 2,
+        continuation: null,
+      } satisfies BudgetSelectPending;
+    }
+    case "IC27_087": { // Issue a Command (Event) — "Reveal the top card of your deck. If it's a unit,
+                       // draw it. Give an Experience token to a friendly unit. Resource this event."
+                       // The last sentence is EVENTS_THAT_RESOURCE_THEMSELVES. The reveal is shown
+                       // as a view (the opponent sees it too); the draw is applied now since the
+                       // card on top is the one revealed.
+      const gs087 = game.currentGameState;
+      const friendly087 = GetUnitsForPlayer(player);
+      const xp087 = friendly087.length > 0
+        ? mandatoryTarget(cardId, player, friendly087.map(u => u.playId)) : null;
+      const deck087 = GetPlayer(gs087, player).deck;
+      if (deck087.length === 0) return xp087;
+      const top087 = deck087[deck087.length - 1].cardId;
+      if (CardType(top087) === "Unit") DrawCardForPlayer(gs087, game.gameLog, player);
+      return {
+        type: "view-cards",
+        cardId,
+        player,
+        helperText: `Revealed ${CardTitle(top087)}${CardType(top087) === "Unit" ? " — it's a unit, so it is drawn." : "."}`,
+        cards: [top087],
+        viewedPlayer: player,
+        continuation: xp087,
+      } satisfies ViewCardsPending;
     }
     case "IC27_127": { // Act of Aggression (Event) — "Draw a card. You may deal 3 damage to a unit.
                        // Give a friendly unit +3/+0 and Overwhelm for this phase." The buff's pool is
@@ -2834,6 +2916,20 @@ export function resolveWhenPlayed(
         player,
       };
     }
+    case "JTL_119": { // Resupply Carrier — "You may put the top card of your deck into play as a resource."
+      if (GetPlayer(game.currentGameState, player).deck.length === 0) return null;
+      return {
+        type: "ability-option",
+        cardId,
+        player,
+        sourcePlayId: playId,
+        helperText: "Put the top card of your deck into play as a resource?",
+        yesLabel: "Put into play",
+        noLabel: "Skip",
+        onYes: null,
+        continuation: null,
+      };
+    }
     case "JTL_164": { // Cham Syndulla — "If an opponent controls more resources than you, you may put
                       // the top card of your deck into play as a resource." Only offered (never
                       // applied) here, so the unit preview's second run is harmless.
@@ -3575,6 +3671,12 @@ export function resolveWhenPlayed(
       if (units202.length === 0) return null;
       return optionalTarget("HMW_202", player, units202.map(u => u.playId),
         "Deal 1 damage to a unit and give it a Weakness token?", { yesLabel: "Deal 1 + Weakness" });
+    }
+    case "JTL_199": { // Blade Squadron B-Wing — "If another player controls 3 or more exhausted units,
+                      // give a Shield token to a unit." Any unit (itself included); mandatory.
+      const exhausted199 = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => !u.ready).length;
+      if (exhausted199 < 3) return null;
+      return mandatoryTarget("JTL_199", player, AllUnits().map(u => u.playId));
     }
     case "HMW_072": { // Grand Army Marine — "When Played: Give a Shield token to a friendly Gungan
                       // unit." Mandatory, and she is already in play, so she is a legal target.

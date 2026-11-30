@@ -622,6 +622,12 @@ export const Cards = {
       contractedHunter: "JTL_216",
       tantiveIV: "JTL_252",
       retrofittedAirspeeder: "JTL_259",
+      resupplyCarrier: "JTL_119",          // 4/5 Space, cost 6 — WP: top of deck → resource
+      tacticalHeavyBomber: "JTL_152",      // 3/5 Space, cost 5 — OA: indirect = power; base hit → draw
+      shadowCaster: "JTL_169",             // 4/7 Space, cost 6 — friendly unit defeated: re-use its When Defeated
+      zygerrianStarhopper: "JTL_183",      // 2/3 Space, cost 2 — WD: 2 indirect to a player
+      invincibleNavalAdversary: "JTL_191", // 6/6 Space, cost 6 — cheaper with a unique Separatist; leader deploy: bounce ≤3
+      bladeSquadronBWing: "JTL_199",       // 3/3 Space, cost 3 — WP: 3+ enemy exhausted → Shield
     },
     lof: {
       aurraSingPatientAndDeadly: "LOF_179", // 1/4 Ground, Cunning/Villainy, Hidden + Raid
@@ -1241,6 +1247,17 @@ export const Cards = {
       lukeOverplaying: "IC27_165",      // 9/9 Ground, cost 8 — WP: bottom an enemy unit, owner draws 2
       landoCalrissian: "IC27_167",      // 4/4 Ground, cost 3 — WP: return 3 resources, resource ≤3
       razorCrest: "IC27_172",           // 2/5 Space, cost 3 — each unit loses When Defeated
+      kylosTieSilencer: "IC27_063",     // 4/4 Space, cost 4 — Restore 1; discarded from hand: replay it this phase
+      enfysNest: "IC27_086",            // 4/6 Ground, cost 5 — Ambush; vs cost ≤3: +2/+0 and Overwhelm
+      mazKanataCallsToYou: "IC27_089",  // 2/1 Ground, cost 2 — Hidden; you resource a card: XP to her
+      generalHux: "IC27_101",           // 3/4 Ground, cost 3 — Overwhelm; other First Order: +1/+0 and Overwhelm
+      thirdSisterReckless: "IC27_102",  // 3/5 Ground, cost 3 — OA: 1 to a friendly ground and 1 to an enemy ground
+      inquisitorsTie: "IC27_104",       // 4/5 Space, cost 4 — OA: each player with 4+ cards discards one
+      sabineKrownest: "IC27_119",       // 5/4 Ground, cost 4 — Saboteur; WP: discard 2 from a deck, damage = cost gap
+      theGhostWhaleWatching: "IC27_122", // 7/7 Space, cost 7 — Overwhelm; friendly hits enemy base: draw (≤7 in hand)
+      bansheeScreamMachine: "IC27_138", // 2/3 Space, cost 2 — OA: search top 5 for a non-unit, put on top
+      theMandalorianShadows: "IC27_157", // 5/3 Ground, cost 4 — Shielded; OA: exhausted defender –4/–0
+      princessLeiaDistraction: "IC27_159", // 5/5 Ground, cost 5 — WP/OA: exhaust up to 2 same-arena units, cost ≤4 total
     },
   },
   upgrades: {
@@ -1566,6 +1583,8 @@ export const Cards = {
       airSuperiority: "JTL_125", // cost 2 Command Tactic
       timelyReinforcements: "JTL_130",
       diversion: "JTL_229",
+      allWingsReportIn: "JTL_122",  // cost 1 — exhaust up to 2 friendly space units; X-Wing per unit
+      heartlessTactics: "JTL_194",  // cost 2 — exhaust + –2/–0; at 0 power, may bounce
     },
     ts26: {
       backedByThePykes: "TS26_58",
@@ -1676,6 +1695,7 @@ export const Cards = {
       sandstorm: "HMW_240",
       howl: "HMW_241",
       growth: "HMW_272",
+      overgrowth: "HMW_151",        // cost 5 — Kashyyyk: friendly deals power to enemy; resources itself
     },
     ic27: {
       lethalCrackdown: "IC27_030",  // reprint of TWI_041
@@ -1688,6 +1708,7 @@ export const Cards = {
       openFire: "IC27_136",         // reprint of SOR_172
       cunningPloy: "IC27_168",      // cost 4 — opp hand discard; exhaust enemy; attack +3/+0
       youreMyOnlyHope: "IC27_194",  // reprint of SOR_246
+      issueACommand: "IC27_087",    // cost 4 — reveal top, draw if unit; XP; resource this event
     },
   },
 }

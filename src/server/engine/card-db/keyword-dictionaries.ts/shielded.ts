@@ -58,6 +58,7 @@ export function HasShielded(cardId: string, playId?: string, player?: PlayerId, 
     case "SOR_085"://Rukh
     case "SOR_185"://Chimaera
     case "SOR_177"://Bib Fortuna
+    case "IC27_157"://The Mandalorian - From the Shadows
       return true;
     //Shadows of the Galaxy
     case "SHD_185"://Doctor Evazan

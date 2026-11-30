@@ -1738,6 +1738,8 @@ export function UnitHasWhenDefeatedAbility(unit: Unit): boolean {
   if (unit.upgrades.some(u => ["TWI_218", "TWI_169", "SHD_053", "SHD_104", "IC27_085", "SEC_156", "LAW_201", "TS26_52", "TS26_35"].includes(u.cardId))) return true;
   // TWI_129 In Defense of Kamino — granted for the phase to each friendly Republic unit.
   if (GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "TWI_129" && e.targetPlayId === unit.playId)) return true;
+  // TWI_103 Pyrrhic Assault — "For this phase, each friendly unit gains 'When Defeated: …'."
+  if (GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "TWI_103" && e.affectedPlayer === unit.controller)) return true;
   return GetUnitsForPlayer(unit.controller)
     .some(u => u.cardId === "SOR_105" && u.playId !== unit.playId);
 }
@@ -2271,6 +2273,7 @@ export function buildIndirectDamage(
   amount: number,
   continuation: PendingResolution | null,
   sourcePlayId?: string,
+  opts?: { drawIfBaseDamaged?: boolean },
 ): PendingResolution | null {
   const gs = GetGameState();
   const total = amount + IndirectDamageBonus(sourcePlayer, targetPlayer);
@@ -2280,6 +2283,7 @@ export function buildIndirectDamage(
   if (units.length === 0) {
     DealDamageToBase(gs, targetPlayer, total, sourcePlayer);
     RecordIndirectDealt(gs, sourcePlayer);
+    if (opts?.drawIfBaseDamaged) DrawCardForPlayer(gs, GetGame()?.gameLog ?? [], sourcePlayer);
     GetGame()?.gameLog.push(
       `${CardTitle(sourceCardId)}: ${total} indirect damage — Player ${targetPlayer} has no units, so it all hits their base.`,
     );
@@ -2294,6 +2298,7 @@ export function buildIndirectDamage(
     totalDamage: total,
     eligibleUnitPlayIds: units.map(u => u.playId),
     sourcePlayId,
+    ...(opts?.drawIfBaseDamaged ? { drawIfBaseDamaged: true } : {}),
     continuation,
   } as PendingResolution;
 }
@@ -2422,6 +2427,12 @@ export function QueueWhenDiscardedTrigger(
 ): void {
   gs.roundState.cardsDiscardedThisPhase.push({ player: owner, cardId, playId: discardPlayId, from });
   if (from === "Hand") QueueHandRevealedOrDiscardedReaction(gs, owner);
+  // IC27_063 Kylo's TIE Silencer — "When this unit is discarded from your HAND: For this phase, you
+  // may play it from your discard pile (paying its cost)." No choice is made now (the "may" is the
+  // later play), so the grant is written here rather than queued; a mill from the deck doesn't count.
+  if (from === "Hand" && cardId === "IC27_063") {
+    GrantPlayFromDiscardThisPhase(gs, owner, discardPlayId, false, "IC27_063");
+  }
   if (!WHEN_DISCARDED_CARDS.has(cardId)) return;
   gs.triggerBag.push({
     triggerType: "when-discarded",
@@ -2762,6 +2773,12 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "IC27_031": //BB-8 — On Attack: heal 1 from a friendly unit, then 1 damage to an enemy unit
     case "IC27_040": //Rose Tico — On Attack: may Shield another Resistance unit
     case "IC27_062": //Admiral Motti — On Attack: XP to each other friendly Imperial unit
+    case "IC27_102": //Third Sister (Reckless) — On Attack: 1 damage to a friendly ground unit and 1 to an enemy ground unit
+    case "IC27_104": //The Inquisitor's TIE — On Attack: each player with 4+ cards in hand discards one
+    case "IC27_159": //Princess Leia (Calculated Distraction) — When Played/On Attack: exhaust up to 2 units
+    case "IC27_138": //Banshee (Scream Machine) — On Attack: may search the top 5 for a non-unit card, put it on top
+    case "JTL_152": //Tactical Heavy Bomber — On Attack: indirect damage equal to its power; a base hit → draw
+    case "IC27_157": //The Mandalorian — On Attack: an exhausted defender gets –4/–0 for this attack
     case "HMW_248": //Defoliator Tank — On Attack: may pay 2 to give the defender 2 Weakness tokens
     case "LAW_214": //Boba Fett (For a Price) — On Attack: may pay 1 to deal 3 to a ground unit
     case "ASH_248": //Neel — On Attack: next unit with 1 or less power enters play ready

@@ -148,6 +148,7 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
     case "ASH_193"://Emperor's Champion
     case "ASH_222"://Unsanctioned Patrol
     case "ASH_256"://Rebel Infiltrators
+    case "IC27_119"://Sabine Wren - Liberator of Krownest
     case "HMW_234"://Ritual Dragon
     case "HMW_043"://Darth Vader - Any Methods Necessary
     case "HMW_017"://Osha (Haunted By Her Past) Leader Unit

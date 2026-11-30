@@ -95,6 +95,7 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
     case "HMW_002"://Maz Kanata (deployed leader unit)
     case "ASH_225"://Tatooine Sand Beast
     case "ASH_244"://Remnant Trooper Corps
+    case "IC27_089"://Maz Kanata - It Calls to You
     case "HMW_134"://Zam Wesell - Not What She Seems
     case "HMW_056"://Yoda - Trickster in Exile
     case "HMW_183"://Nightsister Prodigy

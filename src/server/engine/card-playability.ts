@@ -1,7 +1,7 @@
 import type { AbilityOptionPending } from "@/server/engine/pending-resolution";
 import type { GameState } from "@/lib/engine/game";
 import type { PlayerId, Resource, Unit as UnitInterface } from "@/lib/engine/core-models";
-import { CardAspects, CardCost, CardHasWhenDefeated, CardHp, CardSubtitle, CardTitle, CardType } from "@/server/engine/card-db/generated";
+import { CardAspects, CardCost, CardHasWhenDefeated, CardHp, CardIsUnique, CardSubtitle, CardTitle, CardType } from "@/server/engine/card-db/generated";
 import { UpgradeEligibleTargets, PilotingEligibleVehicles, IsPilotUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { ExploitAmount } from "@/server/engine/card-db/keyword-dictionaries.ts/exploit";
 import { PilotingCost } from "@/server/engine/card-db/keyword-dictionaries.ts/piloting";
@@ -707,6 +707,15 @@ function jtlConditionalSelfDiscount(game: GameState, player: PlayerId, cardId: s
       return [...game.player1.groundArena, ...game.player2.groundArena].filter(u => u.damage > 0).length;
     case "JTL_204":
       return opp.spaceArena.length >= 3 ? 3 : 0;
+    case "JTL_191": { // Invincible — "If you control a unique Separatist card": a unit in play, your leader
+                      // card (deployed or not), or an upgrade you control.
+      const own = player === 1 ? game.player1 : game.player2;
+      const isUniqueSeparatist = (id: string) => CardIsUnique(id) && TraitContains(id, "Separatist", player);
+      const onBoard = [...own.groundArena, ...own.spaceArena];
+      return isUniqueSeparatist(own.leader.cardId)
+        || onBoard.some(u => isUniqueSeparatist(u.cardId))
+        || onBoard.some(u => u.upgrades.some(up => up.controller === player && isUniqueSeparatist(up.cardId))) ? 1 : 0;
+    }
     case "HMW_240": { // Sandstorm — "While you control a Tatooine base, this event costs 1 resource less to play."
       const own = player === 1 ? game.player1 : game.player2;
       return TraitContains(own.base.cardId, "Tatooine", player) ? 1 : 0;

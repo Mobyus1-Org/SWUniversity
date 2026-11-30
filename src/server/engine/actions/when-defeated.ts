@@ -575,6 +575,14 @@ function resolveOwnWhenDefeated(
     case "JTL_041": // Annihilator — the When Defeated half. "Enemy" is relative to the player who
                     // controlled Annihilator when it was defeated.
       return buildAnnihilatorOffer(player);
+    case "JTL_183": // Zygerrian Starhopper — "When Defeated: Deal 2 indirect damage to a player."
+      return {
+        type: "choose-indirect-target",
+        cardId: "JTL_183",
+        sourcePlayer: player,
+        totalDamage: 2,
+        continuation: null,
+      };
     case "JTL_162": // Droid Missile Platform — "When Defeated: Deal 3 indirect damage to a player."
       // Fires mid-combat, so the continuation the caller appends to this chain is what carries the
       // rest of the attack. That is why choose-indirect-target has a continuation at all.

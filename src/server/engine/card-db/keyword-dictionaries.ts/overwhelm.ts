@@ -51,6 +51,10 @@ export function HasOverwhelm(cardId: string,
         case "TWI_114"://Clone Commander Cody
           if(u.playId !== playId && IsCoordinateActive(player)) return true;
           break;
+        case "IC27_101"://General Hux - Fire Ventral Cannons: "Each other friendly First Order unit gains Overwhelm."
+          if (u.playId !== playId && !Unit.FromInterface(u).LostAbilities()
+              && TraitContains(unit.cardId, "First Order", player, playId)) return true;
+          break;
         case "JTL_161"://Captain Tarkin
           if(TraitContains(unit.cardId, "Vehicle", player)) return true;
           break;
@@ -123,6 +127,10 @@ export function HasOverwhelm(cardId: string,
       case "SHD_138"://Jango Fett - Renowned Bounty Hunter "While attacking a unit with a Bounty, this unit gets +3/+0 and gains Overwhelm."
         if (!defenderPlayId || !defenderPlayer) break;
         return GetUnitInPlay(defenderPlayId, defenderPlayer)?.HasBounty();
+      case "IC27_086"://Enfys Nest (No More!) — "While attacking a unit that costs 3 or less, +2/+0 and gains Overwhelm."
+        if (!defenderPlayId || !defenderPlayer) break;
+        { const d086 = GetUnitInPlay(defenderPlayId, defenderPlayer);
+          return !!d086 && (CardCost(d086.cardId) ?? 0) <= 3; }
       case "HMW_118"://Ryyk Blademaster — same condition as its Ambush half (see ambush.ts)
         return GetResources(player).length >= 6;
       case "HMW_117"://Chewbacca - Resourceful Wookiee — "While each resource you control is exhausted"
@@ -239,6 +247,8 @@ export function HasOverwhelm(cardId: string,
     case "IC27_006"://Luke Skywalker - I Have to Face Him (deployed side)
     case "IC27_068"://Devastator - Lord Vader's Flagship
     case "IC27_109"://Supreme Leader Snoke - Darkness Rising
+    case "IC27_101"://General Hux - Fire Ventral Cannons!
+    case "IC27_122"://The Ghost - Whale Watching
       return true;
     default: break;
   }
