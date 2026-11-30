@@ -2372,6 +2372,23 @@ function thrawnReplayPending(game: GameState, unit: Unit, player: PlayerId, caus
 }
 
 /**
+ * Whether Thrawn's own offer (not Shadow Caster's) can still be paid for RIGHT NOW. The offer is
+ * built when the When Defeated ability is used, but it is answered later — and in between, another
+ * When Defeated ability can resolve nested inside the first (a Droid Missile Platform's indirect
+ * damage killing an OOM-Series Officer) and spend the very same exhaust / once-a-round allowance.
+ * Both the prompt and the Yes answer re-check it, so one allowance can't be spent twice.
+ */
+function thrawnOfferStillPayable(game: GameState, pending: ThrawnReplayPending): boolean {
+  if (pending.shadowCasterPlayId) return true; // Shadow Caster's reuse is free and unlimited
+  const leader = GetPlayer(game, pending.player).leader;
+  if (leader.cardId !== "JTL_002" || LeaderAbilitiesIgnored()) return false;
+  if (pending.deployed) {
+    return !game.currentEffects.some(e => e.cardId === "JTL_002_usedThisRound" && e.affectedPlayer === pending.player);
+  }
+  return leader.ready;
+}
+
+/**
  * A damage-prevention offer for ability damage (ASH_062, SEC_101) has to survive the round trip to
  * the client as an AbilityOptionPending / AbilityTargetPending, which carry no free-form payload.
  * The held-back instance is therefore packed into the cardId (`<prefix><source>|<sourcePlayer>`);
@@ -13913,7 +13930,7 @@ function handleChooseOption(
     if (option !== "Yes" && option !== "No") {
       return { response: invalidResponse(`Unknown option: ${option}`), pending, stateChanged: false };
     }
-    if (option === "No") {
+    if (option === "No" || !thrawnOfferStillPayable(game, pending)) {
       const cont = pending.continuation;
       if (cont) return { response: resolutionResponse(pendingToResolution(cont, game)), pending: cont, stateChanged: false };
       const bagNo = drainTriggerBag(game, log);
@@ -25558,6 +25575,8 @@ function skipUnsatisfiableDiscards(game: GameState, log: string[], result: Handl
       return `Player ${p.targetPlayer} has no cards to discard.`;
     if (p?.type === "play-from-hand" && p.cardId === "HMW_008" && PlayableUnitHandIndices(game, p.player).length === 0)
       return `${CardTitle("HMW_008")}: no unit left to play.`;
+    if (p?.type === "thrawn-replay" && !thrawnOfferStillPayable(game, p))
+      return `${CardTitle("JTL_002")}: ${p.deployed ? "already used this round" : "leader is exhausted"} — no replay offered.`;
     pruneLeftPlay(p);
     if (p?.type === "ability-target" && p.unitsInPlay && p.fromPlayIds.length === 0)
       return `${CardTitle(p.cardId.match(/^[A-Z0-9]+_\d+/)?.[0] ?? p.cardId)}: no unit left to choose.`;
@@ -25567,7 +25586,7 @@ function skipUnsatisfiableDiscards(game: GameState, log: string[], result: Handl
     log.push(why);
 
     // Every shape that reaches here carries an optional continuation.
-    const skipped = current.pending as DiscardFromHandPending | PlayFromHandPending | AbilityTargetPending;
+    const skipped = current.pending as DiscardFromHandPending | PlayFromHandPending | AbilityTargetPending | ThrawnReplayPending;
     const next = skipped.continuation ?? null;
     if (next) {
       current = { response: resolutionResponse(pendingToResolution(next, game)), pending: next, stateChanged: current.stateChanged };

@@ -215,3 +215,145 @@ describe("JTL_002 Grand Admiral Thrawn — Deployed leader unit", () => {
     expect(g.lastDispatchResponse?.resolutionNeeded).toBeUndefined();
   });
 });
+
+describe("JTL_002 Grand Admiral Thrawn — two When Defeated abilities at once", () => {
+  // Superlaser Blast defeats both K-2SOs together, so both When Defeated abilities (and both
+  // Thrawn offers) are queued before either is answered. The cost / once-a-round limit has to be
+  // re-checked when the second offer comes up — answering Yes to the first spends it.
+  function wipeSetup(deployed: boolean) {
+    return new GameStateBuilder()
+      .MyBase(Cards.bases.common.green30HP)
+      .MyLeader(Cards.leaders.jtl.grandAdmiralThrawn, true, deployed)
+      .TheirBase(Cards.bases.common.green30HP)
+      .TheirLeader(Cards.leaders.sor.sabineWren)
+      .FillResourcesForPlayer(1, Cards.units.sor.battlefieldMarine, 20)
+      .FillResourcesForPlayer(2, Cards.units.sor.battlefieldMarine, 20)
+      .WithGroundUnitForPlayer(1, Cards.units.sor.k2so)
+      .WithGroundUnitForPlayer(1, Cards.units.sor.k2so)
+      .WithCardInHandForPlayer(2, Cards.events.sor.superlaserBlast)
+      .WithActivePlayer(2);
+  }
+
+  /** Answers every prompt the wipe raises, saying `thrawnAnswer` whenever Thrawn is offered. */
+  async function drive(g: GameTestAdapter, thrawnAnswer: "yes" | "no") {
+    let thrawnOffers = 0;
+    for (let i = 0; i < 12 && g.lastDispatchResponse?.resolutionNeeded; i++) {
+      const needed = g.lastDispatchResponse.resolutionNeeded as { type: string; options?: string[] };
+      if (needed.type !== "Option") break;
+      const opts = needed.options ?? [];
+      if (opts.includes("Yes") && opts.includes("No")) {
+        thrawnOffers++;
+        if (thrawnAnswer === "yes") await g.chooseYesAsync(1); else await g.chooseNoAsync(1);
+      } else {
+        await g.chooseOptionAsync(1, opts.find(o => o.startsWith("deal_base_damage")) ?? opts[0]);
+      }
+    }
+    return thrawnOffers;
+  }
+
+  it("leader side: exhausting for the first replay means the second unit's offer is not made", async () => {
+    const g = new GameTestAdapter();
+    g.loadNewState(wipeSetup(false).Build());
+    await g.playCardFromHandAsync(2, 0);
+
+    const offers = await drive(g, "yes");
+
+    expect(offers).toBe(1);
+    expect(g.state.player1.leader.ready).toBe(false);
+    // 2 K-2SOs used once each (3 + 3) plus ONE replay (3) = 9, never 12.
+    expect(g.state.player2.base.damage).toBe(9);
+  });
+
+  it("deployed side: once each round holds across simultaneous defeats", async () => {
+    const g = new GameTestAdapter();
+    g.loadNewState(wipeSetup(true).Build());
+    await g.playCardFromHandAsync(2, 0);
+
+    const offers = await drive(g, "yes");
+
+    expect(offers).toBe(1);
+    expect(g.state.player2.base.damage).toBe(9);
+  });
+
+  it("control: declining the first offer leaves the second one available", async () => {
+    const g = new GameTestAdapter();
+    g.loadNewState(wipeSetup(false).Build());
+    await g.playCardFromHandAsync(2, 0);
+
+    const offers = await drive(g, "no");
+
+    expect(offers).toBe(2);
+    expect(g.state.player1.leader.ready).toBe(true);
+  });
+});
+
+describe("JTL_002 Grand Admiral Thrawn — nested When Defeated (Faulty Programming)", () => {
+  // The Droid Missile Platform's When Defeated is still waiting for its Thrawn offer when its
+  // indirect damage kills an OOM-Series Officer. The Officer's offer comes up first; once Thrawn
+  // has paid for it, the Platform's already-built offer must not be answerable a second time.
+  function nestedSetup(deployed: boolean) {
+    return new GameStateBuilder()
+      .MyBase(Cards.bases.common.green30HP)
+      .MyLeader(Cards.leaders.jtl.grandAdmiralThrawn, true, deployed)
+      .TheirBase(Cards.bases.common.green30HP)
+      .TheirLeader(Cards.leaders.sor.sabineWren)
+      .FillResourcesForPlayer(1, Cards.units.sor.battlefieldMarine, 20)
+      .WithSpaceUnitForPlayer(1, Cards.units.jtl.droidMissilePlatform)
+      .WithGroundUnitForPlayer(1, Cards.units.twi.oomSeriesOfficer)
+      .WithCardInHandForPlayer(1, Cards.events.sor.vanquish)
+      .WithActivePlayer(1);
+  }
+
+  async function runNested(deployed: boolean) {
+    const g = new GameTestAdapter();
+    const s = nestedSetup(deployed).Build();
+    g.loadNewState(s);
+    await g.playCardFromHandAsync(1, 0);
+    await g.chooseSpaceUnitAsync(1, 0); // Vanquish my own Platform
+    await g.dispatchAsync(1, "choose-option", { option: "Yourself" });
+    // 1 damage kills the 2/1 Officer (its When Defeated nests inside the Platform's); 2 to my base.
+    await g.dispatchAsync(1, "choose-target", { spreadDamageAssignments: [
+      { playId: "player1.base", damage: 2 },
+      { playId: s.player1.groundArena[0].playId, damage: 1 },
+    ] });
+    // The Officer's "deal 2 damage to a base" — aim it at the opponent.
+    await g.chooseBaseAsync(1, 2);
+    return g;
+  }
+
+  /** Thrawn offers still outstanding, answering Yes to each. */
+  async function acceptAllThrawnOffers(g: GameTestAdapter) {
+    const offered: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const needed = g.lastDispatchResponse?.resolutionNeeded as { type: string; helperText?: string; options?: string[] } | undefined;
+      if (!needed) break;
+      if (needed.type === "Option" && needed.options?.includes("Yes")) {
+        offered.push(needed.helperText ?? "");
+        await g.chooseYesAsync(1);
+      } else if (needed.type === "Option") {
+        await g.chooseOptionAsync(1, needed.options![0]);
+      } else if (needed.type === "Target") {
+        await g.chooseBaseAsync(1, 2);
+      } else break;
+    }
+    return offered;
+  }
+
+  it("leader side: once exhausted for the Officer, the Platform's offer is withdrawn", async () => {
+    const g = await runNested(false);
+    const offered = await acceptAllThrawnOffers(g);
+
+    expect(offered).toHaveLength(1);
+    expect(offered[0]).toContain("OOM-Series Officer");
+    expect(g.state.player1.leader.ready).toBe(false);
+    expect(g.lastDispatchResponse?.resolutionNeeded).toBeFalsy();
+  });
+
+  it("deployed side: the once-each-round allowance spent on the Officer is not spent again", async () => {
+    const g = await runNested(true);
+    const offered = await acceptAllThrawnOffers(g);
+
+    expect(offered).toHaveLength(1);
+    expect(g.lastDispatchResponse?.resolutionNeeded).toBeFalsy();
+  });
+});
