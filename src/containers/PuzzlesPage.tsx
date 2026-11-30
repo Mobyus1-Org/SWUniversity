@@ -210,6 +210,7 @@ const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
   "IC27_120": "Pay 1, discard: attack +2/+0", // Rey — Embracing Destiny
   // Deployed leaders are units in the arena, so their Action button comes from this list too.
   "LAW_015": "Play an Underworld unit", // Jabba the Hutt (Crime Boss), deployed
+  "HMW_009": "Attack with a unit (free, once a round)", // Chewbacca — Relentless Rebel, deployed
 };
 
 /** The Action buttons to render for a unit, normalising the single- and multi-Action shapes. */

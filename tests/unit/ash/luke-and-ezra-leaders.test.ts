@@ -166,6 +166,27 @@ describe("ASH_005 Luke Skywalker — deployed", () => {
     expect(g.state.player1.base.damage).toBe(2);
   });
 
+  it("still heals your base when LUKE HIMSELF is the attacker and is defeated", async () => {
+    // Deployed Luke is the dying attacker: the leader goes back to the leader zone, but his
+    // "attack ends" ability still resolves, and the base half of it has a legal target.
+    const g = new GameTestAdapter();
+    g.loadNewState(
+      base(LUKE, 4).WithGroundUnitForPlayer(2, "HMW_093").Build(), // 8/8 outclasses 6/7 Luke
+    );
+    await g.deployLeaderAsync(1);
+    await g.dispatchAsync(2, "pass-action", {});
+    const idx = g.state.player1.groundArena.findIndex(u => u.cardId === LUKE);
+
+    await g.attackWithGroundUnitAsync(1, idx);
+    await g.dispatchAsync(1, "choose-target", { targetPlayIds: [at(g, 2, "HMW_093")!.playId] });
+
+    expect(at(g, 1, LUKE)).toBeUndefined();                       // he died
+    expect(g.state.player1.leader.deployed).toBe(false);          // and went back to the leader zone
+    expect(g.lastDispatchResponse?.resolutionNeeded?.type).toBe("Target");
+    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] });
+    expect(g.state.player1.base.damage).toBe(2);                  // 4 - 2
+  });
+
   it("fizzles cleanly when nothing is damaged", async () => {
     const g = await deployedBoard(0);
     const idx = g.state.player1.groundArena.findIndex(u => u.cardId === SECURITY);

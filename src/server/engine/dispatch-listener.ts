@@ -4941,7 +4941,11 @@ function resolveWhenAttackEnds(
       const rest005 = attackerOwnWhenAttackEnds(game, attacker, continuation, defDefeated, excessDamage, baseDamagedPlayer, combatDamagedPlayId, abilitySources);
       const stillHere = GetUnitByPlayId(game, attacker.playId);
       const baseDamaged = GetPlayer(game, attacker.controller).base.damage > 0;
-      if (luke.deployed) {
+      // A deployed Luke who is himself the dying attacker has already gone back to the leader
+      // zone (`luke.deployed` is false by now), but he was deployed when the attack ended, so he
+      // still sees his own attack end — the same lookback as a When Defeated (cf. SEC_013 Luthen).
+      const lukeWasDeployed = luke.deployed || attacker.cardId === "ASH_005";
+      if (lukeWasDeployed) {
         // Deployed: no cost, and it still does something when the attacker died — the base half
         // survives it.
         const canHealUnit = !!stillHere && stillHere.damage > 0;

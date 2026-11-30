@@ -183,6 +183,24 @@ describe("HMW_009 Chewbacca — Relentless Rebel", () => {
       expect(chewie.ready).toBe(true);        // a plain "Action:", no Exhaust in the cost
     });
 
+    it("works with the client's real dispatch shape: { cardId, playId } together", async () => {
+      // The Puzzles UI's unit-action modal always sends both. cardId equals the LEADER's card id,
+      // which must not route to the leader branch ("Leader is already deployed as a unit").
+      const g = await deployed(
+        setup()
+          .WithGroundUnitForPlayer(1, MARINE, false)
+          .WithGroundUnitForPlayer(2, CSF),
+      );
+      const chewiePlayId = g.state.player1.groundArena.find(u => u.cardId === CHEWIE)!.playId;
+
+      await g.dispatchAsync(1, "use-ability", { cardId: CHEWIE, playId: chewiePlayId });
+      expect(g.lastDispatchResponse?.invalidAction).toBeFalsy();
+      await g.chooseGroundUnitAsync(1, 0);
+      await g.chooseGroundUnitAsync(2, 0);
+
+      expect(g.state.player2.groundArena[0].damage).toBe(3);
+    });
+
     it("can be used only ONCE each round", async () => {
       const g = await deployed(
         setup()
