@@ -1,6 +1,6 @@
 import { PilotingCost } from "@/server/engine/card-db/keyword-dictionaries.ts/piloting";
 import { PlayerId } from "@/lib/engine/core-models";
-import { CheapUpgradeBounceOffer, ReadyUnit, BaylanTargets, EliteSquadOffer, NuteGunrayOffer, buildIndirectDamage, CreateForceToken, PlayerHasUnitsInHand, buildCaptainRexSentinel, AllCaptives, AllGroundUnits, AllSpaceUnits, AllUnits, GetOtherPlayer, CanDisclose, DealDamageToBase, GetGame, GetUnitByPlayId, GetUnitsForPlayer, GetPlayer, TraitContains, CardIsLeader, IsLeaderUnit, chooseAndDefeatUnit, mandatoryTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, HasTheForce, HealBaseForPlayer, GetHand, UseTheForce, DefeatableUpgradePlayIds, UnitHasWhenDefeatedAbility, PlayerHasAspectInDiscard, FindUpgradeByPlayId, ReadyUnitByPlayId, LAWBRINGER_ASPECTS, UnitImmuneToEnemyDefeat, UnitImmuneToEnemyBounce, UnitImmuneToEnemyCapture, DealDamageToUnit, CanUnitAttack, optionalPayResource, buildMultiAttack, ArenasWhereYouControlTheMostUnits, GiveStatModForPhase, UnitWasDefeatedThisPhase, EnemyNonLeadersThatAttackedBase, UnitRemainingHp, buildPurrgilUltraOffer, buildPhasmaOnMyCommandOffer, buildInvisibleHandOffer, UnitArenaOf, IsVehicleUnitCard, DiscardFromTopOfDeck, buildAnnihilatorOffer, UnitTraits, CanUnitReady, buildThrawnExperience, buildBadFeelingShield, BossNassOffer, DefeatableNonLeaderUnitsAtOrBelowHp, CovetousRivalsOffer, XanaduBloodOffer, PlayerControlsCardWithTitle, EnfysNest198Offer, ProfundityChoice, SavageOpressChoice } from "@/server/engine/core-functions";
+import { CheapUpgradeBounceOffer, ReadyUnit, BaylanTargets, EliteSquadOffer, NuteGunrayOffer, buildIndirectDamage, CreateForceToken, PlayerHasUnitsInHand, buildCaptainRexSentinel, AllCaptives, AllGroundUnits, AllSpaceUnits, AllUnits, GetOtherPlayer, CanDisclose, DealDamageToBase, GetGame, GetUnitByPlayId, GetUnitsForPlayer, GetPlayer, TraitContains, CardIsLeader, IsLeaderUnit, chooseAndDefeatUnit, mandatoryTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, HasTheForce, HealBaseForPlayer, GetHand, UseTheForce, DefeatableUpgradePlayIds, UnitHasWhenDefeatedAbility, PlayerHasAspectInDiscard, FindUpgradeByPlayId, ReadyUnitByPlayId, LAWBRINGER_ASPECTS, UnitImmuneToEnemyDefeat, UnitImmuneToEnemyBounce, UnitImmuneToEnemyCapture, DealDamageToUnit, CanUnitAttack, optionalPayResource, buildMultiAttack, ArenasWhereYouControlTheMostUnits, GiveStatModForPhase, UnitWasDefeatedThisPhase, EnemyNonLeadersThatAttackedBase, UnitRemainingHp, buildPurrgilUltraOffer, buildPhasmaOnMyCommandOffer, buildInvisibleHandOffer, UnitArenaOf, IsVehicleUnitCard, DiscardFromTopOfDeck, buildAnnihilatorOffer, UnitTraits, CanUnitReady, buildThrawnExperience, buildBadFeelingShield, BossNassOffer, DefeatableNonLeaderUnitsAtOrBelowHp, CovetousRivalsOffer, XanaduBloodOffer, PlayerControlsCardWithTitle, EnfysNest198Offer, ProfundityChoice, SavageOpressChoice, GetResources, FriendlyNonLeaderSharesTraitWithLeader, BossLyonieOffer, BogaDiscardPick, BaseUpgradeHolder } from "@/server/engine/core-functions";
 import { onlyHopeCost, aspectPenalty, palpatinesReturnCost, spendableFor, playCost, CardIsPlayable, DiscardUnitsPlayableAtDiscount, DefeatedThisPhaseDiscardUnitsAtDiscount } from "@/server/engine/card-playability";
 import { WhenPlayedLostWithWhenDefeated, buildActOfAggressionBuff, DrawCardForPlayer, DrawCardsForPlayer, DefeatableNonLeadersWithPowerAtMost, ReadyableUnitsWithPowerAtMost, UpgradesOnEnemyUnits } from "@/server/engine/core-functions";
 import { chooseFriendlyForPowerDamage } from "@/server/engine/actions/deal-power-damage";
@@ -131,6 +131,35 @@ export function buildThirdSisterStep(actor: PlayerId, amount: number): PendingRe
   const pend = optionalTarget(`HMW_051_${amount}`, actor, units.map(u => u.playId),
     `Deal ${amount} damage to a unit?`, { yesLabel: `Deal ${amount}` });
   return pend;
+}
+
+/**
+ * HMW_105 Nute Gunray — the next prompt in the "each friendly unit deals 1 damage to a different
+ * enemy unit" chain. Friendly units that have left play are skipped; the chain ends (returning the
+ * continuation) when no friendly unit is left to act or no enemy unit not already hit remains.
+ */
+export function buildNuteGunrayStep(
+  player: PlayerId,
+  queue: string[],
+  hit: string[],
+  continuation: PendingResolution | null,
+): PendingResolution | null {
+  const alive = new Set(AllUnits().map(u => u.playId));
+  const rest = queue.filter(id => alive.has(id));
+  const enemies = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => !hit.includes(u.playId));
+  if (rest.length === 0 || enemies.length === 0) return continuation;
+  const [actor, ...after] = rest;
+  return {
+    type: "ability-target",
+    cardId: "HMW_105",
+    player,
+    sourcePlayId: actor,
+    helperText: `Choose a different enemy unit for ${CardTitle(GetUnitByPlayId(GetGame()!.currentGameState, actor)!.cardId)} to deal 1 damage to`,
+    fromPlayIds: enemies.map(u => u.playId),
+    damageChain: { queue: after, hit },
+    unitsInPlay: true,
+    continuation,
+  } satisfies AbilityTargetPending;
 }
 
 function allUnitsAndBasesPlayIds(): string[] {
@@ -3547,6 +3576,143 @@ export function resolveWhenPlayed(
       return optionalTarget("HMW_202", player, units202.map(u => u.playId),
         "Deal 1 damage to a unit and give it a Weakness token?", { yesLabel: "Deal 1 + Weakness" });
     }
+    case "HMW_072": { // Grand Army Marine — "When Played: Give a Shield token to a friendly Gungan
+                      // unit." Mandatory, and she is already in play, so she is a legal target.
+      const gungans072 = GetUnitsForPlayer(player)
+        .filter(u => TraitContains(u.cardId, "Gungan", u.controller, u.playId));
+      if (gungans072.length === 0) return null;
+      return mandatoryTarget("HMW_072", player, gungans072.map(u => u.playId));
+    }
+    case "HMW_105": { // Nute Gunray (Perfectly Legal) — "Each friendly unit (including this one) deals
+                      // 1 damage to a different enemy unit." Pure construction (a unit's When Played
+                      // is previewed too); the damage lands one prompt at a time in dispatch.
+      return buildNuteGunrayStep(player, GetUnitsForPlayer(player).map(u => u.playId), [], null);
+    }
+    case "HMW_250": { // Imperial Cavalry — "Create a Beast token and deal 1 damage to an enemy unit."
+                      // The Beast is made once per play (a unit's When Played can run twice), then
+                      // the damage prompt is built; the damage lands in dispatch.
+      const game250 = GetGame();
+      if (!game250 || !playId) return null;
+      const made250 = game250.currentGameState.currentEffects.some(
+        e => e.cardId === "HMW_250_beast" && e.targetPlayId === playId);
+      if (!made250) {
+        game250.currentGameState.currentEffects.push({ cardId: "HMW_250_beast", duration: "Phase", affectedPlayer: player, targetPlayId: playId });
+        CreateBeast(game250.currentGameState, player, game250.gameLog, "HMW_250");
+      }
+      const enemies250 = GetUnitsForPlayer(GetOtherPlayer(player));
+      if (enemies250.length === 0) return null;
+      return mandatoryTarget("HMW_250", player, enemies250.map(u => u.playId));
+    }
+    case "HMW_249": { // Frenzied Tri-Fighters — "You may defeat an upgrade that costs 3 or less." A
+                      // token upgrade has no cost, so it qualifies.
+      const eligible249 = DefeatableUpgradePlayIds(player).filter(id => {
+        const upgrade = FindUpgradeByPlayId(id);
+        return !!upgrade && (CardCost(upgrade.cardId) ?? 0) <= 3;
+      });
+      if (eligible249.length === 0) return null;
+      return optionalTarget(cardId, player, eligible249, "Defeat an upgrade that costs 3 or less?", { yesLabel: "Defeat", sourcePlayId: playId });
+    }
+    case "HMW_270": { // Wild Space Wanderer — "You may defeat an upgrade on a base." Either base.
+      const gs270 = GetGame()?.currentGameState;
+      if (!gs270) return null;
+      const onBases270 = DefeatableUpgradePlayIds(player).filter(id => BaseUpgradeHolder(gs270, id) !== null);
+      if (onBases270.length === 0) return null;
+      return optionalTarget(cardId, player, onBases270, "Defeat an upgrade on a base?", { yesLabel: "Defeat", sourcePlayId: playId });
+    }
+    case "IC27_019": { // Soulless One — "Choose an enemy ground unit." The –3/–0 is a Permanent effect
+                       // on it, switched on only while a Soulless One is in play.
+      const enemies019 = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => UnitArenaOf(GetGame()!.currentGameState, u.playId) === "Ground");
+      if (enemies019.length === 0) return null;
+      return mandatoryTarget("IC27_019", player, enemies019.map(u => u.playId));
+    }
+    case "HMW_261": { // Ben Kenobi — "When Played: You may exhaust a unit with 3 or less power." Current
+                      // power, either side; he is 5, so never himself.
+      const weak261 = AllUnits().filter(u => Unit.FromInterface(u).CurrentPower() <= 3);
+      if (weak261.length === 0) return null;
+      return optionalTarget(cardId, player, weak261.map(u => u.playId),
+        "Exhaust a unit with 3 or less power?", { yesLabel: "Exhaust", sourcePlayId: playId });
+    }
+    case "HMW_255": { // C-3PO — two INDEPENDENT offers: +2/+2 to an Ewok, then +2/+2 to a Rebel.
+      const rebels255 = AllUnits().filter(u => TraitContains(u.cardId, "Rebel", u.controller, u.playId));
+      const rebelOffer = rebels255.length === 0 ? null
+        : optionalTarget("HMW_255_rebel", player, rebels255.map(u => u.playId),
+          "Give a Rebel unit +2/+2 for this phase?", { yesLabel: "Give +2/+2" });
+      const ewoks255 = AllUnits().filter(u => TraitContains(u.cardId, "Ewok", u.controller, u.playId));
+      if (ewoks255.length === 0) return rebelOffer;
+      return optionalTarget("HMW_255_ewok", player, ewoks255.map(u => u.playId),
+        "Give an Ewok unit +2/+2 for this phase?", { yesLabel: "Give +2/+2", continuation: rebelOffer });
+    }
+    case "HMW_267": { // Renew — "You may defeat a Condition upgrade. Heal 3 damage from your base."
+                      // The heal is its own sentence, so it happens with or without the defeat. An
+                      // event resolves once, so it is safe to heal here.
+      const game267 = GetGame();
+      if (game267) HealBaseForPlayer(game267.currentGameState, player, 3, game267.gameLog, cardId);
+      const conditions267 = DefeatableUpgradePlayIds(player).filter(id => {
+        const upgrade = FindUpgradeByPlayId(id);
+        return !!upgrade && TraitContains(upgrade.cardId, "Condition", player);
+      });
+      if (conditions267.length === 0) return null;
+      return optionalTarget(cardId, player, conditions267, "Defeat a Condition upgrade?", { yesLabel: "Defeat" });
+    }
+    case "HMW_266": { // Familiar Strategem — "Attack with a unit." The Trait bonus is read when it is chosen.
+      const ready266 = GetUnitsForPlayer(player, true);
+      if (ready266.length === 0) return null;
+      return mandatoryTarget(cardId, player, ready266.map(u => u.playId));
+    }
+    case "HMW_262": // Mylaya Rider — Beast + heal 2: automatic, so it lives in resolveWhenPlayedTrigger.
+      return null;
+    case "HMW_173": { // Rebel Operation — "Draw 2 cards." (The cost reduction is in card-playability.)
+      const game173 = GetGame();
+      if (game173) DrawCardsForPlayer(game173.currentGameState, game173.gameLog, player, 2);
+      return null;
+    }
+    case "HMW_192": { // Volley Fire — step 1: which friendly unit deals the damage (its Raid).
+      return chooseFriendlyForPowerDamage("HMW_192", player);
+    }
+    case "HMW_098": { // Resonate — "If a friendly non-leader unit shares a Trait with a friendly
+                      // leader, heal 4 damage from a unit or base." Unmet: the event still plays.
+      if (!FriendlyNonLeaderSharesTraitWithLeader(player)) return null;
+      return {
+        type: "ability-target",
+        cardId,
+        player,
+        fromPlayIds: allUnitsAndBasesPlayIds(),
+        continuation: null,
+      };
+    }
+    case "HMW_046": { // Krrsantan (Santo) — "When Played: You may deal damage equal to the number of
+                      // resources you control minus 3 to a ground unit." Ready and exhausted both
+                      // count; the amount is read when the damage lands (see the dispatch case).
+      if (GetResources(player).length - 3 <= 0) return null;
+      const ground046 = AllGroundUnits();
+      if (ground046.length === 0) return null;
+      return optionalTarget("HMW_046", player, ground046.map(u => u.playId),
+        "Deal damage equal to your resources minus 3 to a ground unit?", { yesLabel: "Deal damage" });
+    }
+    case "HMW_242": { // Occupation Officer — "When Played: If you control 6 or more resources, you may
+                      // give a Weakness token to a unit." Any unit; herself included.
+      if (GetResources(player).length < 6) return null;
+      const units242 = AllUnits();
+      if (units242.length === 0) return null;
+      return optionalTarget("HMW_242", player, units242.map(u => u.playId),
+        "Give a Weakness token to a unit?", { yesLabel: "Give" });
+    }
+    case "HMW_199": { // Geonosian Picador — "When Played: Create a Beast token. Then, give a Weakness
+                      // token to a friendly unit." The Beast is a legal target, so it must exist
+                      // before the choice — but a unit's When Played can run twice (preview, then
+                      // the real run), so the Beast is made once per play, guarded by a marker.
+      const game199 = GetGame();
+      if (!game199 || !playId) return null;
+      const made199 = game199.currentGameState.currentEffects.some(
+        e => e.cardId === "HMW_199_beast" && e.targetPlayId === playId);
+      if (!made199) {
+        game199.currentGameState.currentEffects.push({ cardId: "HMW_199_beast", duration: "Phase", affectedPlayer: player, targetPlayId: playId });
+        CreateBeast(game199.currentGameState, player, game199.gameLog, "HMW_199");
+      }
+      const friendly199 = GetUnitsForPlayer(player);
+      if (friendly199.length === 0) return null;
+      return mandatoryTarget("HMW_199", player, friendly199.map(u => u.playId));
+    }
     case "HMW_062": { // Nuvo Vindi — "When Played: You may give a Weakness token to a unit."
                       // "A unit", not "an enemy unit", so his own side is fair game — himself
                       // included, since he is already in play by the time this resolves.
@@ -4373,6 +4539,15 @@ export function resolveWhenPlayed(
       const count150 = Math.floor(GetPlayer(game.currentGameState, player).resources.length / 3);
       for (let i = 0; i < count150; i++) CreateBeast(game.currentGameState, player, game.gameLog, cardId);
       return null;
+    }
+    case "HMW_122": { // Boga — "When Played/When Defeated: Choose a non-vehicle unit in your discard pile
+                      // not named Boga. For this phase, you may play that unit from your discard pile.
+                      // It costs 1 resource less." Pure construction; the grant is made on the answer.
+      return BogaDiscardPick(player);
+    }
+    case "HMW_057": { // Boss Lyonie — "When Played: You may choose a token upgrade attached to another
+                      // unit. Give another one of those tokens to that unit." Shared with On Attack.
+      return BossLyonieOffer(player, playId, null);
     }
     case "HMW_077": { // Boss Nass — "When Played: You may defeat a Shield token on a friendly Gungan
                       // unit." The offer; the swap itself is shared with his On Attack.

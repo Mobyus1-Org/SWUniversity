@@ -212,6 +212,8 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
 
   //Self Sentinel
   switch(cardId) {
+    case "HMW_251"://Blockade Ship
+    case "IC27_037"://Finn - Stand and Fight
     case "IC27_080": // reprint of IBH_014
     case "IC27_181": // reprint of JTL_241
     case "IC27_075"://Red Leader - Wait For My Signal

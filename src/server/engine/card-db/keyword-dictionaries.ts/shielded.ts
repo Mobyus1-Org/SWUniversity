@@ -108,6 +108,7 @@ export function HasShielded(cardId: string, playId?: string, player?: PlayerId, 
     case "ASH_T01"://Mandalorian token
     case "HMW_055"://Mae - Kill the Dream
     case "HMW_066"://Carrion Spike - Harbinger of Tyranny
+    case "IC27_040"://Rose Tico - In the Fight
     case "HMW_213"://Tribubble Bongo Sub
     case "HMW_254"://Captain Tarpals - Grand Army Captain
     case "IC27_041"://Captain Rex - Staunch Advocate

@@ -5,6 +5,7 @@ import { UpgradeHpOf, UpgradePowerOf } from "@/server/engine/card-db/upgrade-sta
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
 import { HasKeyword } from "@/server/engine/card-db/dictionaries";
 import { HasGrit } from "./card-db/keyword-dictionaries.ts/grit";
+import { HasSentinel } from "./card-db/keyword-dictionaries.ts/sentinel";
 
 /**
  * Re-entrancy guard for ASH_206 Kelleran Beq, whose power depends on other units' current power.
@@ -245,6 +246,12 @@ export class Unit implements UnitInterface {
         case "SOR_103": //Rebel Assault
           power += 1;
           break;
+        // IC27_019 Soulless One — the chosen enemy ground unit gets –3/–0 WHILE a Soulless One of the
+        // opposing side is in play. Re-checked live, so it ends when she leaves or loses abilities.
+        case "IC27_019":
+          power -= GetUnitsForPlayer(this.controller === 1 ? 2 : 1)
+            .some(s => s.cardId === "IC27_019" && !Unit.FromInterface(s).LostAbilities()) ? 3 : 0;
+          break;
         case "SOR_168": //Precision Fire
           power += TraitContains(this.cardId, "Trooper", this.controller, this.playId) ? 2 : 0;
           break;
@@ -454,10 +461,31 @@ export class Unit implements UnitInterface {
       power += 2;
     }
 
+    // HMW_251 Blockade Ship — "Enemy ground units get –1/–0 while attacking." Power only, one per
+    // active Ship (the source scan comes first so the arena check only runs while one is out).
+    if (isAttacking && !isSpaceUnit(this)) {
+      power -= GetUnitsForPlayer(this.controller === 1 ? 2 : 1)
+        .filter(s => s.cardId === "HMW_251" && !Unit.FromInterface(s).LostAbilities()).length;
+    }
+
     if (isAttacking) {
       // EffectiveRaid folds in HMW_001 Asajj Ventress's replacement: with "replace Restore with
       // Raid" active the unit's Restore is ADDED here, and with the other direction its Raid is
       // zero. Read live, which is what makes "any Raid it has OR GAINS" work.
+      power += EffectiveRaid(this.cardId, this.playId, this.controller);
+    }
+
+    // HMW_129 Child of Dathomir — "While you control 3 or more units (including this one), this
+    // unit gets +2/+0." Every unit counts: ground, space, leader units, tokens.
+    if (this.cardId === "HMW_129" && !this.LostAbilities() && GetUnitsForPlayer(this.controller).length >= 3) {
+      power += 2;
+    }
+
+    // HMW_212 The Chieftain — "While a friendly Tusken unit is defending, it gets +1/+0 for each
+    // Raid it has." The Chieftain is a Tusken himself, so he is covered. Read live off the unit's
+    // effective Raid, which already folds in every grant (and Asajj's Restore swap).
+    if (isDefending && TraitContains(this.cardId, "Tusken", this.controller, this.playId)
+        && GetUnitsForPlayer(this.controller).some(c => c.cardId === "HMW_212" && !Unit.FromInterface(c).LostAbilities())) {
       power += EffectiveRaid(this.cardId, this.playId, this.controller);
     }
 
@@ -506,6 +534,10 @@ export class Unit implements UnitInterface {
           break;
         case "SOR_100": // Wedge Antilles — each friendly VEHICLE unit gets +1/+1
           hp += TraitContains(this.cardId, "Vehicle", this.controller, this.playId) ? 1 : 0;
+          break;
+        case "IC27_034": // Obi-Wan's Interceptor — other friendly Republic units get +0/+1
+          hp += isOtherUnit && !Unit.FromInterface(unit).LostAbilities()
+            && TraitContains(this.cardId, "Republic", this.controller, this.playId) ? 1 : 0;
           break;
         default: break;
        }
@@ -779,6 +811,7 @@ function otherFriendlyUnitsWithTrait(unit: Unit, trait: string): number {
  * LAW_139 Admiral Motti — "Friendly leader units get +2/+2."
  * HMW_141 Rex (Outserved His Purpose) — "Friendly units with no abilities get +1/+1."
  */
+let tarkinDepth = 0;
 function friendlyAuraBonus(unit: Unit): number {
   const friendly = GetUnitsForPlayer(unit.controller);
   const active = (u: UnitInterface) => !Unit.FromInterface(u).LostAbilities();
@@ -799,6 +832,21 @@ function friendlyAuraBonus(unit: Unit): number {
   // The source scan comes first so the no-abilities check only runs while a Rex is in play.
   const rexes = friendly.filter(u => u.cardId === "HMW_141" && active(u)).length;
   if (rexes > 0 && UnitHasNoAbilities(unit)) bonus += rexes;
+
+  // IC27_023 Grand Moff Tarkin — "Each friendly unit with Sentinel gets +1/+1." Whether a unit HAS
+  // Sentinel can itself read stats (a "5+ power" condition), which would read this aura back, so
+  // the re-entrant call is served without it.
+  if (tarkinDepth === 0) {
+    const tarkins = friendly.filter(u => u.cardId === "IC27_023" && active(u)).length;
+    if (tarkins > 0) {
+      tarkinDepth++;
+      try {
+        if (HasSentinel(unit.cardId, unit.playId, unit.controller)) bonus += tarkins;
+      } finally {
+        tarkinDepth--;
+      }
+    }
+  }
 
   // Padmé Amidala (IC27_083): "Other friendly Heroism units get +3/+3." The aspect is printed, so
   // it is read off the card.

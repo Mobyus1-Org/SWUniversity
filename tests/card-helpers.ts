@@ -74,6 +74,7 @@ export const Cards = {
     hmw: {
       duneSea: "HMW_019",          // Vigilance, Tatooine — no ability text
       greatGrassPlains: "HMW_020", // Vigilance, Naboo — no ability text
+      kachirho: "HMW_021",         // Vigilance, Kashyyyk — no ability text
     },
   },
   leaders: {
@@ -1081,7 +1082,31 @@ export const Cards = {
       chiefChirpa: "HMW_164",       // 1/5 Ground Ewok — +1/+0 for each other friendly Ewok unit
       duneSeaNomads: "HMW_167",     // 3/5 Ground — Raid 3, nothing else
       outerRimGarrison: "HMW_146",  // 6/6 Ground, cost 7 — Ambush + Overwhelm, nothing else
-      grandArmyMarine: "HMW_072",   // 2/2 Ground Gungan, cost 2, no abilities
+      grandArmyMarine: "HMW_072",   // 2/2 Ground Gungan, cost 2 — WP: Shield a friendly Gungan
+      krrsantanSanto: "HMW_046",      // 4/4 Ground — WP: may deal (resources − 3) damage to a ground unit
+      bossLyonie: "HMW_057",          // 5/5 Ground — WP/OA: copy a token upgrade onto another unit
+      nuteGunrayPerfectlyLegal: "HMW_105", // 2/2 Ground — WP: each friendly unit pings a different enemy unit
+      boga: "HMW_122",                // 6/6 Ground — WP/WD: replay a non-vehicle unit from discard for 1 less
+      childOfDathomir: "HMW_129",     // 1/2 Ground — +2/+0 while you control 3+ units
+      soaringCanCell: "HMW_131",      // 1/4 Ground — Raid 1; Ambush with a Kashyyyk base
+      geonosianPicador: "HMW_199",    // 2/2 Ground — WP: Beast token, then Weakness a friendly unit
+      lukeDreamingFarmboy: "HMW_208", // 1/3 Ground — Raid 1; enters play ready in round 1
+      theChieftain: "HMW_212",        // 2/5 Ground — Raid per other Tusken; Tusken defenders +1/+0 per Raid
+      pheeGenoa: "HMW_214",           // 5/4 Ground — Hidden; enemy leader deploys: pay 2 or exhaust it
+      l337ProgrammedToLearn: "HMW_215", // 5/7 Ground — replay a cheap event from discard, once a phase
+      bobaFettFamilyFound: "HMW_225", // 1/5 Ground — Ambush; friendly Ambush units gain Raid 1 + Saboteur
+      lakesideShaaks: "HMW_228",      // 4/4 Ground — WP: ready a friendly resource
+      awakenedExogorth: "HMW_233",    // 7/7 Space — Hidden; defender gets -3/-0 while it attacks
+      occupationOfficer: "HMW_242",   // 3/2 Ground — WP: with 6+ resources, may give a Weakness token
+      defoliatorTank: "HMW_248",      // 4/6 Ground Vehicle — Overwhelm; OA: pay 2 → 2 Weakness (non-Droid/Vehicle)
+      frenziedTriFighters: "HMW_249", // 5/3 Space — WP: may defeat an upgrade costing 3 or less
+      imperialCavalry: "HMW_250",     // 4/4 Ground — WP: Beast token + 1 damage to an enemy unit
+      blockadeShip: "HMW_251",        // 5/8 Space — Sentinel; enemy ground units get -1/-0 attacking
+      c3poCaptivatingStoryteller: "HMW_255", // 2/3 Ground — WP: +2/+2 to an Ewok and/or a Rebel
+      ewokArchers: "HMW_257",         // 2/5 Ground Ewok — Ambush while another unit costs 3 or less
+      benKenobiDontBeAfraid: "HMW_261", // 5/5 Ground — WP exhaust ≤3 power unit; OA heal 3 from another
+      mylayaRider: "HMW_262",         // 4/4 Ground — WP: Beast token + heal 2 from your base
+      wildSpaceWanderer: "HMW_270",   // 3/2 Space — WP: may defeat an upgrade on a base
       fambaaShieldTeam: "HMW_080",  // 4/7 Ground — When Played: Shield each unshielded friendly ground unit
       bossNass: "HMW_077",          // 4/6 Ground Gungan — WP/OA: swap a friendly Gungan's Shield for a shielded Beast
       n1Patroller: "HMW_086",       // 2/2 Space — When Played: may defeat a non-leader with ≤1 remaining HP
@@ -1123,6 +1148,15 @@ export const Cards = {
       wrecker: "HMW_263",
     },
     ic27: {
+      nuteGunrayRingRing: "IC27_013",    // 1/4 Ground — other friendly Separatists gain Restore 1
+      drydenVos: "IC27_014",             // 1/4 Ground — OA: 1 damage to a friendly; XP if it survives
+      soullessOne: "IC27_019",           // 3/5 Space — WP: chosen enemy ground unit gets -3/-0 while in play
+      grandMoffTarkinLothal: "IC27_023", // 3/6 Ground — friendly Sentinel units get +1/+1
+      bb8FrazzledFriend: "IC27_031",     // 0/4 Ground — OA: heal 1 from a friendly → 1 damage to an enemy
+      obiWansInterceptor: "IC27_034",    // 2/3 Space — other friendly Republic units get +0/+1
+      finnStandAndFight: "IC27_037",     // 4/5 Ground — Sentinel; Restore 2 while upgraded
+      roseTicoInTheFight: "IC27_040",    // 6/6 Ground — Shielded; OA: Shield another Resistance unit
+      admiralMotti: "IC27_062",          // 2/6 Ground — Hidden; OA: XP to each other friendly Imperial
       // Keyword-only (new and reprinted).
       redLeader: "IC27_075",            // 2/4 Space — Sentinel, Restore 2
       commanderPyre: "IC27_098",        // 3/3 Ground — Saboteur
@@ -1342,6 +1376,8 @@ export const Cards = {
       bactaTank: "HMW_037",              // Fortify — Action [defeat this upgrade]: recur a unit to the deck
       heavyIonCannon: "HMW_172",         // Fortify — draw on play; base Action [discard]: 2 damage to a unit, once per phase
       tarkinDoctrine: "HMW_206",         // unique Fortify — base gains "play a Fortification: exhaust an enemy"
+      twilekKalikori: "HMW_265",         // +2/+2 Item, cost 4 — an upgrade costing MORE than 3
+      enraged: "HMW_190",                // +1/+1 Innate — attached unit gains Raid 2
       direProwess: "HMW_097",            // +1/+1 Learned — When Played: may give a Weakness token
       devotion: "HMW_096",               // +1/+1 Innate — attached unit gains Restore 2
       huntersInstinct: "HMW_191",
@@ -1621,6 +1657,11 @@ export const Cards = {
       improvisedDetonation: "IBH_021", improvisedDetonationB: "IBH_030",
     },
     hmw: {
+      familiarStrategem: "HMW_266", // Attack with a unit; +2/+0 if it shares a Trait with another friendly unit
+      renew: "HMW_267",             // May defeat a Condition upgrade; heal 3 from your base
+      resonate: "HMW_098",          // Shared leader trait → heal 4 from a unit or base
+      rebelOperation: "HMW_173",    // Costs 1 less per friendly Rebel unit/leader; draw 2
+      volleyFire: "HMW_192",        // A friendly unit deals damage equal to its Raid to an enemy unit
       dragonsMight: "HMW_102",      // Defeat a non-leader unit with 4 or less power
       breach: "HMW_114",            // A friendly unit deals its power; Overwhelm spills to a base
       alwaysABiggerFish: "HMW_099", // Defeat a friendly Creature, play a bigger one free

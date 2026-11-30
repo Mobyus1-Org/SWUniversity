@@ -40,6 +40,8 @@ export interface AbilityOptionPending {
   reuseOnAttack?: { kind: "innate" | "upgrade" | "effect"; cardId: string; upgradePlayId?: string };
   /** HMW_060 Vice Admiral Rampart's offer: the base upgrade whose defeat he would replace. */
   replacedUpgradePlayId?: string;
+  /** HMW_215 L3-37's offer: the discard-pile playId of the event that may be played again for free. */
+  replayFromDiscardPlayId?: string;
   /**
    * An "If you do" damage clause that follows a defeat this offer may replace. CR 9.2: replaced or
    * not, the text before "If you do" counts as resolved, so it is dealt either way (HMW_171).
@@ -84,6 +86,12 @@ export interface AbilityTargetPending {
    * mandatoryUnitTarget.
    */
   unitsInPlay?: boolean;
+  /**
+   * HMW_105 Nute Gunray — "Each friendly unit deals 1 damage to a DIFFERENT enemy unit." One prompt
+   * per friendly unit, in turn: `sourcePlayId` is the one acting now, `queue` the friendly units
+   * still to go, and `hit` the enemy units already chosen (which later prompts must not offer).
+   */
+  damageChain?: { queue: string[]; hit: string[] };
   continuation: PendingResolution | null;
 }
 

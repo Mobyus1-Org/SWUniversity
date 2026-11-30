@@ -1,7 +1,7 @@
 import { Unit } from "@/server/engine/unit";
 import { AbilityTargetPending, DeckSearchPending, MillPending, PendingResolution, SpreadDamagePending, SpreadTokensPending } from "@/server/engine/pending-resolution";
 import { PlayerId } from "@/lib/engine/core-models";
-import { AhsokasLightsabersOffer, WhenDefeatedAbilitiesSuppressed, buildAnnihilatorOffer, UnitTraits, AllUnits, HealBaseForPlayer, CanDisclose, DealDamageToBase, CaptureVictimsExistFor, IsLeaderUnit, DefeatableUpgradePlayIds, DrawCardForPlayer, DrawCardsForPlayer, GetGame, GetGameState, GetPlayer, GetUnitsForPlayer, HasTheForce, InitiativePlayer, UnitsWithAspect, mandatoryTarget, mandatoryUnitTarget, optionalTarget, buildTakeControlOfUpgrade, CreateForceToken, GrantPlayFromDiscardThisPhase, searchDeck, buildPurrgilUltraOffer, TraitContains, buildThrawnExperience, negotiatorResourceShuffle, ProfundityChoice, SavageOpressChoice } from "@/server/engine/core-functions";
+import { AhsokasLightsabersOffer, BogaDiscardPick, WhenDefeatedAbilitiesSuppressed, buildAnnihilatorOffer, UnitTraits, AllUnits, HealBaseForPlayer, CanDisclose, DealDamageToBase, CaptureVictimsExistFor, IsLeaderUnit, DefeatableUpgradePlayIds, DrawCardForPlayer, DrawCardsForPlayer, GetGame, GetGameState, GetPlayer, GetUnitsForPlayer, HasTheForce, InitiativePlayer, UnitsWithAspect, mandatoryTarget, mandatoryUnitTarget, optionalTarget, buildTakeControlOfUpgrade, CreateForceToken, GrantPlayFromDiscardThisPhase, searchDeck, buildPurrgilUltraOffer, TraitContains, buildThrawnExperience, negotiatorResourceShuffle, ProfundityChoice, SavageOpressChoice } from "@/server/engine/core-functions";
 import { ArmInvisibleHandDiscount } from "@/server/engine/card-playability";
 import { IsTokenUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { CardCost, CardIsUnique, CardPower, CardTitle, CardType } from "@/server/engine/card-db/generated";
@@ -401,6 +401,10 @@ function resolveOwnWhenDefeated(
       return optionalTarget("HMW_087", player, damaged087.map(u => u.playId),
         "Give a Weakness token to a damaged unit?", { yesLabel: "Give Weakness" });
     }
+    case "HMW_122": // Boga — "When Played/When Defeated: choose a non-vehicle unit in your discard pile
+                    // not named Boga; for this phase you may play it from there for 1 less." She is
+                    // already in the pile by now, and her own name keeps her out of it.
+      return BogaDiscardPick(player);
     case "HMW_144": { // Howler Pack — "When Played/When Defeated: Create a Beast token."
       const game144 = GetGame();
       if (!game144) return null;

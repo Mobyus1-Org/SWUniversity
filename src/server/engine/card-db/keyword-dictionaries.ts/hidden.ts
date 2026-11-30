@@ -100,6 +100,8 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
     case "HMW_183"://Nightsister Prodigy
     case "HMW_187"://Dathomiri Rancor
     case "HMW_229"://Lurking Wampa
+    case "HMW_214"://Phee Genoa (Liberator of Ancient Wonders)
+    case "HMW_233"://Awakened Exogorth
     case "SEC_138"://Enforcer Squadron
     case "SEC_146"://Rebellious Functionary
     case "SEC_217"://Zenuas Shadow Fighter
@@ -108,6 +110,7 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
     case "TS26_74"://Pre Vizsla - For Mandalore!
     case "ASH_249"://Covert Veteran
     case "IC27_112": // reprint of SEC_146
+    case "IC27_062"://Admiral Motti - Conan in Command
     case "IC27_114"://Cassian Andor - Blending In
     case "IC27_141": // reprint of LOF_181
     case "IC27_106"://Kylo Ren - Relentless

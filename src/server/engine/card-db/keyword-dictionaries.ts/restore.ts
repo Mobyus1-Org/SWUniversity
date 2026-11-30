@@ -45,6 +45,9 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
       switch(u.cardId) {
         // "Each other friendly unit gains Restore 1." — an aura, so it stops while the source has
         // lost its abilities.
+        case "IC27_013": //Nute Gunray (Ring Ring, Space Calling) — "Each other friendly SEPARATIST unit"
+          if (u.playId !== playId && TraitContains(cardId, "Separatist", player, playId) && !Unit.FromInterface(u).LostAbilities()) amount += 1;
+          break;
         case "SOR_102": //Home One
         case "HMW_039": //Mother Talzin (Pledged to the Sisterhood)
         case "SEC_047": //Coronet - Stately Vessel
@@ -99,6 +102,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
         }
         break;
       case "SEC_116": amount += PlayerHasUnitWithTraitInPlay(player, "Official") ? 2 : 0; break;//Nubian Star Skiff
+      case "IC27_037": amount += unit.upgrades.length > 0 ? 2 : 0; break;//Finn (Stand and Fight) — while upgraded
       default: break;
     }
   }

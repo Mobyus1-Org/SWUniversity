@@ -110,6 +110,9 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
         case "LAW_012"://Sebulba leader Action — a friendly unit gains Raid 1 for this phase
           amount += 1;
           break;
+        case "HMW_225"://Boba Fett (Family Found) — an entering Ambush unit gains Raid 1 for this phase
+          amount += 1;
+          break;
         case "IC27_113"://Ezra Bridger (Down With the Freedom) On Attack — Raid 2 for this phase; grants stack
           amount += 2;
           break;
@@ -124,6 +127,9 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
           break;
         case "JTL_211"://Independent Smuggler
           amount += 1;
+          break;
+        case "HMW_190"://Enraged — "Attached unit gains Raid 2."
+          amount += 2;
           break;
         case "LOF_261"://Constructed Lightsaber
           if(CardAspects(cardId).includes("Villainy")) amount += 2;
@@ -154,6 +160,9 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
         break;
       case "SEC_134"://Hunting Assassin Droid — while an enemy unit is damaged, gains Raid 2.
         amount += GetUnitsForPlayer(otherPlayer).some(u => u.damage > 0) ? 2 : 0;
+        break;
+      case "HMW_212"://The Chieftain — "gains Raid 1 for each OTHER friendly Tusken unit"
+        amount += units.filter(u => u.playId !== playId && TraitContains(u.cardId, "Tusken", player, u.playId)).length;
         break;
       case "HMW_117"://Chewbacca - Resourceful Wookiee — "gains Raid 1 for each exhausted resource you control"
         amount += GetPlayer(GetGameState(), player).resources.filter(r => !r.ready).length;
@@ -207,6 +216,8 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     case "SOR_248": //Volunteer Soldier
     case "TWI_254": amount += 1; break; //Volunteer Soldier (TWI reprint)
     case "HMW_039": amount += 1; break; //Mother Talzin (Pledged to the Sisterhood)
+    case "HMW_131": amount += 1; break; //Soaring Can-Cell
+    case "HMW_208": amount += 1; break; //Luke Skywalker (Dreaming Farmboy)
     case "HMW_167": amount += 3; break; //Dune Sea Nomads
     case "HMW_106": amount += 1; break; //Secessionist Convert
     case "HMW_120": amount += 2; break; //Auzituck Avenger

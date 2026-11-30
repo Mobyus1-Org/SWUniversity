@@ -1,4 +1,4 @@
-import { GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, PlayerHasUnitWithAspectInPlay, PlayerHasUnitWithTraitInPlay, TraitContains , ImperialUnitInDiscardHasKeyword , FriendlyLeaderUnitCount } from "@/server/engine/core-functions";
+import { GetCurrentEffectsForPlayer, GetGameState, GetPlayer, GetPlayIdForUniqueUnitInPlay, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, PlayerHasUnitWithAspectInPlay, PlayerHasUnitWithTraitInPlay, TraitContains , ImperialUnitInDiscardHasKeyword , FriendlyLeaderUnitCount } from "@/server/engine/core-functions";
 import { PlayerId, Zones } from "@/lib/engine/core-models";
 import { CardCost, CardTitle, CardType } from "@/server/engine/card-db/generated";
 import { EnemyUnitsLoseAmbushAndSupport } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
@@ -74,6 +74,10 @@ export function HasAmbush(cardId: string, playId?: string, playedFrom?: Zones, p
       case "SHD_204"://Millennium Falcon (Lando's Pride) — "If you play this unit from your hand, it gains Ambush."
         if (playedFrom === "Hand") return true;
         break;
+      case "HMW_257"://Ewok Archers — "While you control another unit that costs 3 or less"
+        return units.some(u => u.playId !== playId && (CardCost(u.cardId) ?? 0) <= 3);
+      case "HMW_131"://Soaring Can-Cell — "While you control a Kashyyyk base"
+        return TraitContains(GetPlayer(GetGameState(), player).base.cardId, "Kashyyyk", player);
       case "HMW_118"://Ryyk Blademaster — "while you control 6 or more resources"; control, not ready
         return GetResources(player).length >= 6;
       case "TWI_106"://Coruscant Guard
@@ -170,6 +174,7 @@ export function HasAmbush(cardId: string, playId?: string, playedFrom?: Zones, p
     case "HMW_018"://The Warrior (Deft Duelist) Leader Unit
     case "HMW_055"://Mae - Kill the Dream
     case "HMW_146"://Outer Rim Garrison
+    case "HMW_225"://Boba Fett (Family Found)
     case "TWI_117"://Baktoid Spider Droid
     case "SEC_100"://Dressellian Commandos
     case "HMW_143"://Banking Clan Warship

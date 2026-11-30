@@ -59,6 +59,8 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "SOR_184", // Fett's Firespray — ready itself if you control Boba Fett or Jango Fett
   "HMW_103", // Disposable B1 — draw if another friendly unit entered play this phase
   "HMW_144", // Howler Pack — create a Beast token
+  "HMW_228", // Lakeside Shaaks — ready a friendly resource
+  "HMW_262", // Mylaya Rider — Beast token + heal 2 from your base
 ]);
 
 export function WhenPlayedHasAutoEffect(cardId: string): boolean {
@@ -178,6 +180,19 @@ export function resolveWhenPlayedTrigger(
         DrawCardForPlayer(gs, log, trigger.fromPlayer);
       }
       break;
+    case "HMW_262": // Mylaya Rider — "When Played: Create a Beast token and heal 2 damage from your base."
+      CreateBeast(gs, trigger.fromPlayer, log, "HMW_262");
+      HealBaseForPlayer(gs, trigger.fromPlayer, 2, log, "HMW_262");
+      break;
+    case "HMW_228": { // Lakeside Shaaks — "When Played: Ready a friendly resource." Which one is
+                      // immaterial (they are interchangeable), so it resolves without a prompt.
+      const res228 = player.resources.find(r => !r.ready);
+      if (res228) {
+        res228.ready = true;
+        log.push(`${CardTitle("HMW_228")}: readied a resource.`);
+      }
+      break;
+    }
     case "HMW_144": // Howler Pack — "When Played/When Defeated: Create a Beast token."
       CreateBeast(gs, trigger.fromPlayer, log, "HMW_144");
       break;

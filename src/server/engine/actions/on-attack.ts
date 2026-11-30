@@ -3,7 +3,7 @@ import { Unit } from "@/server/engine/unit";
 import { ChooseIndirectTargetPending, OnAttackOrderPending, OnAttackTriggerEntry, PendingResolution, ResolveAttackPending, SpreadDamagePending, GiveXpMultiplePending, SpreadHealPending, MillPending, AbilityTargetPending, AbilityOptionPending, DiscardFromHandPending } from "@/server/engine/pending-resolution";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
 import { CreateTieFighter } from "@/server/engine/token-helpers";
-import { ExhaustUnitByAbility, AhsokasLightsabersOffer, NuteGunrayOffer, DefeatableUpgradePlayIds, EnfysNest198Offer, CovetousRivalsOffer, XanaduBloodOffer, PreventBaseHealingThisPhase, BossNassOffer, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, GetUnitByPlayId, GetOtherPlayer, ReadyUnit, CardsDrawnThisPhase, buildIndirectDamage, AllGroundUnits, AllSpaceUnits, AllUnits, IsCoordinateActive, DealDamageToBase, GetBaseDamage, GetGame, GetHand, GetUnitsForPlayer, GetPlayer, GetLeaderForPlayer, InitiativePlayer, TraitContains, IsLeaderUnit, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, CardWasPlayedThisPhase, HasOnAttack, UpgradeGrantsOnAttack, GetCurrentEffectsForPlayer, CanDisclose, chooseAndDefeatUnit, mandatoryTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, DealDamageToUnit, DrawCardForPlayer, PlayerControlsCardWithTitle, PlayerHasUnitWithAspectInPlay, CanDiscloseAnyOf, SEC_004_ASPECTS, LAWBRINGER_ASPECTS, GivePowerMod, QueueWhenDiscardedTrigger, ResourceTopCardOfDeck, optionalPayResource, CreateForceToken, GiveStatModForPhase, UnitRemainingHp, NumberOfUnitsInArena, UpgradesYouControl, FriendlyUnitsAloneInArena, buildPhasmaOnMyCommandOffer, UnitArenaOf, UnitTraits, buildJarJarDamageAndHeal, AfterNonCombatUnitDamage, FriendlyUnitsWithTrait, DiscardFromTopOfDeck, buildThrawnExperience, buildLeiaDrawAndReturn, buildHanTokenDefeat, buildMaulChoice, OtherFriendlyUnitsThatEnteredPlayThisPhase, LeaderAbilitiesIgnored, negotiatorResourceShuffle } from "@/server/engine/core-functions";
+import { ExhaustUnitByAbility, AhsokasLightsabersOffer, NuteGunrayOffer, DefeatableUpgradePlayIds, EnfysNest198Offer, CovetousRivalsOffer, XanaduBloodOffer, PreventBaseHealingThisPhase, BossNassOffer, BossLyonieOffer, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, GetUnitByPlayId, GetOtherPlayer, ReadyUnit, CardsDrawnThisPhase, buildIndirectDamage, AllGroundUnits, AllSpaceUnits, AllUnits, IsCoordinateActive, DealDamageToBase, GetBaseDamage, GetGame, GetHand, GetUnitsForPlayer, GetPlayer, GetLeaderForPlayer, InitiativePlayer, TraitContains, IsLeaderUnit, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, CardWasPlayedThisPhase, HasOnAttack, UpgradeGrantsOnAttack, GetCurrentEffectsForPlayer, CanDisclose, chooseAndDefeatUnit, mandatoryTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, DealDamageToUnit, DrawCardForPlayer, PlayerControlsCardWithTitle, PlayerHasUnitWithAspectInPlay, CanDiscloseAnyOf, SEC_004_ASPECTS, LAWBRINGER_ASPECTS, GivePowerMod, QueueWhenDiscardedTrigger, ResourceTopCardOfDeck, optionalPayResource, CreateForceToken, GiveStatModForPhase, UnitRemainingHp, NumberOfUnitsInArena, UpgradesYouControl, FriendlyUnitsAloneInArena, buildPhasmaOnMyCommandOffer, UnitArenaOf, UnitTraits, buildJarJarDamageAndHeal, AfterNonCombatUnitDamage, FriendlyUnitsWithTrait, DiscardFromTopOfDeck, buildThrawnExperience, buildLeiaDrawAndReturn, buildHanTokenDefeat, buildMaulChoice, OtherFriendlyUnitsThatEnteredPlayThisPhase, LeaderAbilitiesIgnored, negotiatorResourceShuffle } from "@/server/engine/core-functions";
 import { HasSaboteur } from "@/server/engine/card-db/keyword-dictionaries.ts/saboteur";
 import { AttackAbilityCardIds } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
 import { CardCost, CardTitle, CardIsUnique, CardAspects, CardType, AllCardTitles, AllCardTraits } from "@/server/engine/card-db/generated";
@@ -1494,6 +1494,56 @@ function resolveInnateOnAttack(
       return optionalTarget("JTL_007_OA", attacker.controller, eligible007.map(u => u.playId),
         "Give another Resistance unit +2/+2 for this phase?", { yesLabel: "Give +2/+2", continuation });
     }
+    case "IC27_014": { // Dryden Vos — "You may deal 1 damage to a friendly unit. If it survives, give an
+                       // Experience token to it." Any friendly unit, himself included.
+      const friendly014 = GetUnitsForPlayer(attacker.controller);
+      return optionalTarget("IC27_014", attacker.controller, friendly014.map(u => u.playId),
+        "Deal 1 damage to a friendly unit (it gets an Experience token if it survives)?", { yesLabel: "Deal 1", continuation });
+    }
+    case "IC27_031": { // BB-8 — mandatory. Only a damaged friendly unit can be healed; the enemy
+                       // damage is offered by the heal's handler, since it needs the heal to happen.
+      const damaged031 = GetUnitsForPlayer(attacker.controller).filter(u => u.damage > 0);
+      if (damaged031.length === 0) return continuation;
+      return mandatoryTarget("IC27_031", attacker.controller, damaged031.map(u => u.playId), continuation);
+    }
+    case "IC27_040": { // Rose Tico — "On Attack: You may give a Shield token to another Resistance unit."
+      const resistance040 = GetUnitsForPlayer(attacker.controller).filter(u => u.playId !== attacker.playId
+        && TraitContains(u.cardId, "Resistance", attacker.controller, u.playId));
+      if (resistance040.length === 0) return continuation;
+      return optionalTarget("IC27_040", attacker.controller, resistance040.map(u => u.playId),
+        "Give a Shield token to another Resistance unit?", { yesLabel: "Give Shield", continuation });
+    }
+    case "IC27_062": { // Admiral Motti — automatic: an Experience token for each other friendly Imperial unit.
+      const game062 = GetGame();
+      if (!game062) return continuation;
+      for (const u of GetUnitsForPlayer(attacker.controller)) {
+        if (u.playId === attacker.playId || !TraitContains(u.cardId, "Imperial", attacker.controller, u.playId)) continue;
+        GiveExperienceTokens(game062.currentGameState, u, 1, game062.gameLog, attacker.controller);
+      }
+      return continuation;
+    }
+    case "HMW_261": { // Ben Kenobi — "On Attack: You may heal 3 damage from another unit."
+      const others261 = AllUnits().filter(u => u.playId !== attacker.playId);
+      if (others261.length === 0) return continuation;
+      return optionalTarget("HMW_261_OA", attacker.controller, others261.map(u => u.playId),
+        "Heal 3 damage from another unit?", { yesLabel: "Heal 3", continuation });
+    }
+    case "HMW_248": { // Defoliator Tank — "If the defending unit isn't a Droid or Vehicle, you may pay 2
+                      // resources. If you do, give 2 Weakness tokens to it." A base has no defender.
+      if (continuation.target.type !== "unit") return continuation;
+      const defender248 = AllUnits().find(u => u.playId === (continuation.target as { playId: string }).playId);
+      if (!defender248 || TraitContains(defender248.cardId, "Droid", defender248.controller, defender248.playId)
+        || TraitContains(defender248.cardId, "Vehicle", defender248.controller, defender248.playId)) return continuation;
+      const gs248 = GetGame()?.currentGameState;
+      if (!gs248) return continuation;
+      const p248 = GetPlayer(gs248, attacker.controller);
+      if (p248.resources.filter(r => r.ready).length + (p248.supplemental.creditTokens ?? 0) < 2) return continuation;
+      return { type: "ability-option", cardId: "HMW_248", player: attacker.controller, sourcePlayId: defender248.playId,
+        helperText: `Pay 2 resources to give ${CardTitle(defender248.cardId)} 2 Weakness tokens?`, yesLabel: "Pay 2", noLabel: "Skip",
+        onYes: null, continuation } satisfies AbilityOptionPending;
+    }
+    case "HMW_057": // Boss Lyonie — "On Attack: You may choose a token upgrade attached to another unit…"
+      return BossLyonieOffer(attacker.controller, attacker.playId, continuation) ?? continuation;
     case "HMW_077": // Boss Nass — "On Attack: You may defeat a Shield token on a friendly Gungan unit."
       return BossNassOffer(attacker.controller, continuation) ?? continuation;
     case "HMW_065": { // Clone of the Zillo Beast — "On Attack: You may give a Weakness token to a

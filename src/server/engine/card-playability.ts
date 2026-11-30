@@ -6,7 +6,7 @@ import { UpgradeEligibleTargets, PilotingEligibleVehicles, IsPilotUpgrade } from
 import { ExploitAmount } from "@/server/engine/card-db/keyword-dictionaries.ts/exploit";
 import { PilotingCost } from "@/server/engine/card-db/keyword-dictionaries.ts/piloting";
 import { Unit } from "@/server/engine/unit";
-import { INDIRECT_DEALT_THIS_PHASE, LeaderAbilitiesIgnored, LeaderSideAspects, LeaderSideTitle, TraitContains, UnitTitle, UnitTraits } from "@/server/engine/core-functions";
+import { INDIRECT_DEALT_THIS_PHASE, LeaderAbilitiesIgnored, LeaderSideAspects, LeaderSideTraits, LeaderSideTitle, TraitContains, UnitTitle, UnitTraits } from "@/server/engine/core-functions";
 import { HasFortify } from "@/server/engine/card-db/keyword-dictionaries.ts/fortify";
 import { SmuggleCost, SmuggleAspects } from "@/server/engine/card-db/keyword-dictionaries.ts/smuggle";
 import { SharesKeyword } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
@@ -209,12 +209,12 @@ export function HostDependentUpgradeCost(
  *     condition holds.
  * Pure over GameState, so the client asks it too (the discard pile's Play button).
  */
-export function DiscardPlayPermission(game: GameState, player: PlayerId, playId: string): { free: boolean } | null {
+export function DiscardPlayPermission(game: GameState, player: PlayerId, playId: string): { free: boolean; discount?: number } | null {
   const p = player === 1 ? game.player1 : game.player2;
   const card = p.discard.find(c => c.playId === playId);
   if (!card) return null;
   const grant = game.roundState.discardPlayGrants.find(g => g.player === player && g.playId === playId);
-  if (grant) return { free: grant.free };
+  if (grant) return grant.discount ? { free: grant.free, discount: grant.discount } : { free: grant.free };
   switch (card.cardId) {
     case "SHD_038": // Brutal Traditions — "Action: If an enemy unit was defeated this phase, play
                     // this upgrade from your discard pile (paying its cost)."
@@ -231,6 +231,13 @@ export function DiscardPlayPermission(game: GameState, player: PlayerId, playId:
   }
 }
 
+/** What playing `cardId` from the discard under `permission` costs: nothing if free, else the
+ * normal cost less any granted discount (HMW_122 Boga), never below 0. */
+export function DiscardPlayCost(game: GameState, player: PlayerId, cardId: string, permission: { free: boolean; discount?: number }): number {
+  if (permission.free) return 0;
+  return Math.max(0, playCost(game, player, cardId) - (permission.discount ?? 0));
+}
+
 /** The cards `player` could play from their discard pile right now: permitted, affordable, and
  * (for an upgrade) with somewhere to attach. */
 export function DiscardPlayableCards(game: GameState, player: PlayerId): { playId: string; cardId: string; cost: number }[] {
@@ -238,7 +245,7 @@ export function DiscardPlayableCards(game: GameState, player: PlayerId): { playI
   return p.discard.flatMap(c => {
     const permission = DiscardPlayPermission(game, player, c.playId);
     if (!permission) return [];
-    const cost = permission.free ? 0 : playCost(game, player, c.cardId);
+    const cost = DiscardPlayCost(game, player, c.cardId, permission);
     if (spendableFor(game, player) < cost) return [];
     if (CardType(c.cardId) === "Upgrade" && UpgradeEligibleTargets(c.cardId, game, player).length === 0) return [];
     return [{ playId: c.playId, cardId: c.cardId, cost }];
@@ -540,6 +547,19 @@ function takeChargeDiscount(game: GameState, player: PlayerId, cardId: string): 
     .length;
 }
 
+// HMW_173 Rebel Operation: costs 1 resource less to play for each friendly Rebel unit and leader.
+// A deployed leader IS a unit, so it is counted once (as the unit); an undeployed one counts as the
+// leader. Traits are read live (TraitContains) so a granted or suppressed Rebel trait is honoured.
+function rebelOperationDiscount(game: GameState, player: PlayerId, cardId: string): number {
+  if (cardId !== "HMW_173") return 0;
+  const p = player === 1 ? game.player1 : game.player2;
+  const units = [...p.groundArena, ...p.spaceArena]
+    .filter(u => TraitContains(u.cardId, "Rebel", player, u.playId)).length;
+  const leaderCounts = !p.leader.deployed
+    && LeaderSideTraits(p.leader.cardId, p.leader.flipped === true).includes("Rebel");
+  return units + (leaderCounts ? 1 : 0);
+}
+
 // JTL_101 Red Leader: costs 1 resource less to play for each friendly Pilot unit and upgrade.
 function redLeaderPilotDiscount(game: GameState, player: PlayerId, cardId: string): number {
   if (cardId !== "JTL_101") return 0;
@@ -659,6 +679,7 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - jabbasRancorDiscount(game, player, cardId)
     - volunteerSoldierDiscount(game, player, cardId)
     - takeChargeDiscount(game, player, cardId)
+    - rebelOperationDiscount(game, player, cardId)
     - originTreeShyyyoDiscount(game, player, cardId)
     - moffGideonDiscount(game, player, cardId)
     - nextEventDiscount(game, player, cardId)

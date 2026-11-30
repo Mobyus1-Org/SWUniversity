@@ -11,7 +11,7 @@ import { RestoreAmount } from "@/server/engine/card-db/keyword-dictionaries.ts/r
 import { DistinctKeywordCount } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
 import { GiveTokenUpgrade } from "@/server/engine/token-helpers";
-import { AbilityOptionPending, AbilityTargetPending, ChooseOnePending, DeckSearchPending, HandToDeckPending, PendingResolution } from "@/server/engine/pending-resolution";
+import { AbilityOptionPending, AbilityTargetPending, ChooseOnePending, DeckSearchPending, HandToDeckPending, PendingResolution, ReturnFromDiscardPending } from "@/server/engine/pending-resolution";
 import { UpgradeEligibleTargets, IsTokenUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { UpgradeGrantsHostAction } from "@/server/engine/actions/action-ability";
 
@@ -456,6 +456,27 @@ export function UnitSubtitle(unit: { cardId: string }): string {
 
 export function UnitTraits(unit: { cardId: string }): string[] {
   return (CardIsLeader(unit.cardId) ? LeaderUnitSideOf(unit.cardId)?.traits : undefined) ?? CardTraits(unit.cardId);
+}
+
+/**
+ * HMW_098 Resonate — "a friendly non-leader unit shares a Trait with a friendly leader."
+ *
+ * The leader is read as whatever it is right now: its leader face while undeployed (a flipped
+ * double-sided leader shows its back), or its unit side once deployed. The unit side must be
+ * non-leader, so a leader unit (or a pilot-leader's host) never matches itself; its traits are read
+ * live so a granted or suppressed trait counts.
+ */
+export function FriendlyNonLeaderSharesTraitWithLeader(player: PlayerId): boolean {
+  const game = GetGame();
+  if (!game) return false;
+  const leader = GetLeaderForPlayer(player);
+  const leaderTraits = leader.deployed
+    ? UnitTraits(leader)
+    : LeaderSideTraits(leader.cardId, leader.flipped === true);
+  if (leaderTraits.length === 0) return false;
+  return GetUnitsForPlayer(player)
+    .filter(u => !IsLeaderUnit(u))
+    .some(u => leaderTraits.some(t => TraitContains(u.cardId, t, player, u.playId)));
 }
 
 /**
@@ -2341,8 +2362,24 @@ export function GrantPlayFromDiscardThisPhase(
   discardPlayId: string,
   free: boolean,
   source: string,
+  discount?: number,
 ): void {
-  gs.roundState.discardPlayGrants.push({ player, playId: discardPlayId, free, source });
+  gs.roundState.discardPlayGrants.push({ player, playId: discardPlayId, free, source, ...(discount ? { discount } : {}) });
+}
+
+/**
+ * HMW_122 Boga — the "choose a non-vehicle unit in your discard pile not named Boga" prompt. The
+ * answer (handled where return-from-discard choices are) grants a play from the discard for 1
+ * less this phase. Null when no unit qualifies, so nothing is asked.
+ */
+export function BogaDiscardPick(player: PlayerId): ReturnFromDiscardPending | null {
+  const game = GetGame();
+  if (!game) return null;
+  const eligible = GetPlayer(game.currentGameState, player).discard
+    .filter(c => CardType(c.cardId) === "Unit" && !IsVehicleUnitCard(c.cardId, player) && CardTitle(c.cardId) !== "Boga")
+    .map(c => c.playId);
+  if (eligible.length === 0) return null;
+  return { type: "return-from-discard", cardId: "HMW_122", player, maxCount: 1, eligiblePlayIds: eligible, continuation: null };
 }
 
 /**
@@ -2714,11 +2751,18 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "LOF_006": //Supreme Leader Snoke (deployed) — On Attack: XP to the most powerful friendly Villainy unit
     case "JTL_016": //Admiral Ackbar (deployed) — On Attack: may exhaust a unit → its controller creates an X-Wing
     case "HMW_077": //Boss Nass — On Attack: may swap a Gungan's Shield onto a new Beast
+    case "HMW_057": //Boss Lyonie — On Attack: may copy a token upgrade from another unit
     case "HMW_065": //Clone of the Zillo Beast — On Attack: may give a Weakness token to a unit
     case "HMW_003": //Doctor Hemlock (deployed) — On Attack: may give a Weakness token to a unit
     case "HMW_012": //Poggle the Lesser (deployed) — On Attack: may ready a friendly Creature and deal 1 to it
     case "HMW_015": //Bossk (deployed) — On Attack: may deal 2 damage to a unit with a token upgrade
     case "HMW_010": //Tarfful (deployed) — On Attack: may pay 1 to create a Beast token
+    case "HMW_261": //Ben Kenobi (Don't Be Afraid) — On Attack: may heal 3 from another unit
+    case "IC27_014": //Dryden Vos — On Attack: may deal 1 to a friendly unit, XP if it survives
+    case "IC27_031": //BB-8 — On Attack: heal 1 from a friendly unit, then 1 damage to an enemy unit
+    case "IC27_040": //Rose Tico — On Attack: may Shield another Resistance unit
+    case "IC27_062": //Admiral Motti — On Attack: XP to each other friendly Imperial unit
+    case "HMW_248": //Defoliator Tank — On Attack: may pay 2 to give the defender 2 Weakness tokens
     case "LAW_214": //Boba Fett (For a Price) — On Attack: may pay 1 to deal 3 to a ground unit
     case "ASH_248": //Neel — On Attack: next unit with 1 or less power enters play ready
     case "SEC_188": //Darth Traya — On Attack: may ready a non-unit leader
@@ -4146,6 +4190,29 @@ export function BossNassOffer(player: PlayerId, continuation: PendingResolution 
   if (hosts.length === 0) return null;
   return optionalTarget("HMW_077", player, hosts.map(u => u.playId),
     "Defeat a Shield token on a friendly Gungan to create a shielded Beast?", { yesLabel: "Swap", continuation });
+}
+
+/**
+ * HMW_057 Boss Lyonie (When Played/On Attack) — "You may choose a token upgrade attached to ANOTHER
+ * unit. Give another one of those tokens to that unit." The choice is the token (an upgrade play id),
+ * since a unit can carry a Shield and an Experience and the player decides which to copy. Identical
+ * tokens on one unit are one choice. Either side's units count; Lyonie's own tokens do not.
+ * Null when there is no such token, so nothing is asked.
+ */
+export function BossLyonieOffer(player: PlayerId, selfPlayId: string | undefined, continuation: PendingResolution | null): AbilityOptionPending | null {
+  const choices: string[] = [];
+  for (const unit of AllUnits()) {
+    if (unit.playId === selfPlayId) continue;
+    const seen = new Set<string>();
+    for (const upg of unit.upgrades) {
+      if (!IsTokenUpgrade(upg.cardId) || seen.has(upg.cardId)) continue;
+      seen.add(upg.cardId);
+      choices.push(upg.playId);
+    }
+  }
+  if (choices.length === 0) return null;
+  return optionalTarget("HMW_057", player, choices,
+    "Give another one of a token upgrade on another unit to that unit?", { yesLabel: "Copy a token", sourcePlayId: selfPlayId, continuation });
 }
 
 export function optionalTarget(

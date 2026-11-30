@@ -1,3 +1,4 @@
+import { HasAmbush } from "@/server/engine/card-db/keyword-dictionaries.ts/ambush";
 import { CardArena, CardTitle } from "@/server/engine/card-db/generated";
 import { Unit } from "@/server/engine/unit";
 import { GetUnitsForPlayer, QueueUnitEnteredPlayReaction, TraitContains, UnitsEnterPlayReady } from "@/server/engine/core-functions";
@@ -68,7 +69,20 @@ export function RecordEnteredPlay(game: GameState, entry: EnteredPlayEntry, game
   game.roundState.cardsEnteredPlayThisPhase.push(entry);
   const pState = entry.fromPlayer === 1 ? game.player1 : game.player2;
   const unit = [...pState.groundArena, ...pState.spaceArena].find(u => u.playId === entry.playId);
-  if (!unit || !TraitContains(unit.cardId, "Republic", unit.controller, unit.playId)) return;
+  if (!unit) return;
+
+  // HMW_225 Boba Fett (Family Found) — "When a friendly unit with Ambush enters play: Give it Raid 1
+  // and Saboteur for this phase." Mandatory and targetless, so it lands here, before the entering
+  // unit's own Ambush attack is offered — the Raid has to be there for that attack. Boba reacts to
+  // his own entry too (he is in the arena by now, with Ambush printed on him).
+  const bobas = [...pState.groundArena, ...pState.spaceArena]
+    .filter(u => u.cardId === "HMW_225" && !Unit.FromInterface(u).LostAbilities());
+  if (bobas.length > 0 && HasAmbush(unit.cardId, unit.playId, entry.reason === "played" ? "Hand" : undefined, unit.controller)) {
+    game.currentEffects.push({ cardId: "HMW_225", duration: "Phase", affectedPlayer: unit.controller, targetPlayId: unit.playId });
+    gameLog?.push(`${CardTitle("HMW_225")}: ${CardTitle(unit.cardId)} gains Raid 1 and Saboteur for this phase.`);
+  }
+
+  if (!TraitContains(unit.cardId, "Republic", unit.controller, unit.playId)) return;
   const codys = [...pState.groundArena, ...pState.spaceArena]
     .filter(u => u.cardId === "IC27_076" && u.playId !== unit.playId && !Unit.FromInterface(u).LostAbilities());
   for (let i = 0; i < codys.length; i++) {

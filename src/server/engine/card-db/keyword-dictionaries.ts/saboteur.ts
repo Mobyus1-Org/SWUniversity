@@ -28,6 +28,7 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
         case "IC27_123": return true;//Jyn Erso (Her Father's Revenge) — for this phase
         case "TWI_224": return true;//Breaking In
         case "TWI_249": return true;//Heroes on Both Sides
+        case "HMW_225": return true;//Boba Fett (Family Found) — an entering Ambush unit, this phase
         //Jump to Lightspeed
         case "JTL_077": return false;//In The Heat of Battle
         case "JTL_015": return true;//Rio Durant leader
