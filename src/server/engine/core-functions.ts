@@ -2273,7 +2273,7 @@ export function buildIndirectDamage(
   amount: number,
   continuation: PendingResolution | null,
   sourcePlayId?: string,
-  opts?: { drawIfBaseDamaged?: boolean },
+  opts?: { drawIfBaseDamaged?: boolean; readyUnitIfBaseDamaged?: string },
 ): PendingResolution | null {
   const gs = GetGameState();
   const total = amount + IndirectDamageBonus(sourcePlayer, targetPlayer);
@@ -2284,6 +2284,10 @@ export function buildIndirectDamage(
     DealDamageToBase(gs, targetPlayer, total, sourcePlayer);
     RecordIndirectDealt(gs, sourcePlayer);
     if (opts?.drawIfBaseDamaged) DrawCardForPlayer(gs, GetGame()?.gameLog ?? [], sourcePlayer);
+    if (opts?.readyUnitIfBaseDamaged) {
+      const unit = GetUnitByPlayId(gs, opts.readyUnitIfBaseDamaged);
+      if (unit) ReadyUnit(gs, unit);
+    }
     GetGame()?.gameLog.push(
       `${CardTitle(sourceCardId)}: ${total} indirect damage — Player ${targetPlayer} has no units, so it all hits their base.`,
     );
@@ -2299,6 +2303,7 @@ export function buildIndirectDamage(
     eligibleUnitPlayIds: units.map(u => u.playId),
     sourcePlayId,
     ...(opts?.drawIfBaseDamaged ? { drawIfBaseDamaged: true } : {}),
+    ...(opts?.readyUnitIfBaseDamaged ? { readyUnitIfBaseDamaged: opts.readyUnitIfBaseDamaged } : {}),
     continuation,
   } as PendingResolution;
 }
@@ -2368,8 +2373,14 @@ export function GrantPlayFromDiscardThisPhase(
   free: boolean,
   source: string,
   discount?: number,
+  /** The card is in its OWNER's discard pile even when that is not `player`'s (JTL_221). */
+  fromOwnerDiscard = false,
 ): void {
-  gs.roundState.discardPlayGrants.push({ player, playId: discardPlayId, free, source, ...(discount ? { discount } : {}) });
+  gs.roundState.discardPlayGrants.push({
+    player, playId: discardPlayId, free, source,
+    ...(discount ? { discount } : {}),
+    ...(fromOwnerDiscard ? { fromOwnerDiscard: true } : {}),
+  });
 }
 
 /**
@@ -2777,6 +2788,12 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "IC27_104": //The Inquisitor's TIE — On Attack: each player with 4+ cards in hand discards one
     case "IC27_159": //Princess Leia (Calculated Distraction) — When Played/On Attack: exhaust up to 2 units
     case "IC27_138": //Banshee (Scream Machine) — On Attack: may search the top 5 for a non-unit card, put it on top
+    case "JTL_243": //Quasar TIE Carrier — On Attack: create a TIE Fighter token
+    case "LAW_037": //Han Solo (Hibernation Sick) — On Attack: XP to this unit
+    case "LAW_032": //Cad Bane (Now It's My Turn) — On Attack: defeat Credits → XP per Credit
+    case "LAW_031": //Bossk (Join Our Merry Band) — On Attack: +1/+1 to a unit, may give –1/–1
+    case "JTL_240": //Fett's Firespray — When Played/On Attack: indirect damage to a player
+    case "JTL_250": //Sabine's Masterpiece — On Attack: one effect per aspect you control
     case "JTL_152": //Tactical Heavy Bomber — On Attack: indirect damage equal to its power; a base hit → draw
     case "IC27_157": //The Mandalorian — On Attack: an exhausted defender gets –4/–0 for this attack
     case "HMW_248": //Defoliator Tank — On Attack: may pay 2 to give the defender 2 Weakness tokens

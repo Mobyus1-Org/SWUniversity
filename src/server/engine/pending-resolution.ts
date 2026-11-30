@@ -665,6 +665,9 @@ export interface ChooseIndirectTargetPending {
   cardId: string;
   sourcePlayer: PlayerId;
   totalDamage: number;
+  /** JTL_218 Guerilla Soldier: carried through to the IndirectDamagePending this becomes. */
+  readyUnitIfBaseDamaged?: string;
+  sourcePlayId?: string;
   /**
    * Carried through to the IndirectDamagePending this becomes. Required for any indirect effect
    * that fires mid-resolution — a When Defeated (JTL_162) leaves an attack and other triggers
@@ -692,6 +695,8 @@ export interface IndirectDamagePending {
   sourcePlayId?: string;
   /** JTL_152 Tactical Heavy Bomber: "If a base is damaged this way, draw a card" — the source player draws. */
   drawIfBaseDamaged?: boolean;
+  /** JTL_218 Guerilla Soldier: "If a base is damaged this way, ready this unit" — the playId to ready. */
+  readyUnitIfBaseDamaged?: string;
   continuation: PendingResolution | null;
 }
 

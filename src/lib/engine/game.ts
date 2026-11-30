@@ -98,7 +98,7 @@ export interface GameState {
      * Chance, SHD_115 Cobb Vanth). Keyed by the card's discard playId, so the grant dies with the
      * card leaving the pile; consumed when the card is played. See DiscardPlayPermission.
      */
-    discardPlayGrants: { player: PlayerId; playId: string; free: boolean; source: string; /** "It costs N less" (HMW_122 Boga). */ discount?: number }[];
+    discardPlayGrants: { player: PlayerId; playId: string; free: boolean; source: string; /** "It costs N less" (HMW_122 Boga). */ discount?: number; /** The card sits in its OWNER's discard pile, which may be the other player's (JTL_221 Stolen AT-Hauler). */ fromOwnerDiscard?: boolean }[];
     lastActionWasPass: boolean;
     regroupResourcedPlayers: PlayerId[];
     /** Number of times either player has Used the Force this phase (e.g. LOF_007 Avar Kriss). */

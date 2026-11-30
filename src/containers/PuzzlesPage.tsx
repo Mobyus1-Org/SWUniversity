@@ -2701,7 +2701,8 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
               {discardCards.map(d => {
                 const isSelectable = selectableDiscardPlayIds.has(d.playId);
                 const isSelected = selectedTargetPlayIds.includes(d.playId);
-                const playCostHere = discardModalPlayer === 1 ? discardPlayable.get(d.playId) : undefined;
+                // Either pile can hold a playable card: a grant may open up the OTHER player's discard (JTL_221 Stolen AT-Hauler).
+                const playCostHere = discardPlayable.get(d.playId);
                 if (playCostHere !== undefined) {
                   return <div key={d.playId} className="flex w-24 flex-col gap-1">
                     <CardVisual

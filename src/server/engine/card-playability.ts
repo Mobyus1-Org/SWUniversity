@@ -202,6 +202,19 @@ export function HostDependentUpgradeCost(
 }
 
 /**
+ * The discard-pile card `playId` that `player` could be playing: one in their own pile, or — when a
+ * grant says so (JTL_221 Stolen AT-Hauler: "from its owner's discard pile") — in the other
+ * player's pile.
+ */
+export function DiscardCardFor(game: GameState, player: PlayerId, playId: string) {
+  const own = (player === 1 ? game.player1 : game.player2).discard.find(c => c.playId === playId);
+  if (own) return own;
+  const grant = game.roundState.discardPlayGrants.find(g => g.player === player && g.playId === playId);
+  if (!grant?.fromOwnerDiscard) return undefined;
+  return (player === 1 ? game.player2 : game.player1).discard.find(c => c.playId === playId);
+}
+
+/**
  * Whether `player` may play the card `playId` from THEIR OWN discard pile right now — its
  * permission and condition, not its cost — and whether that play is free. Two sources:
  *   - a per-phase grant (roundState.discardPlayGrants): SHD_053 Second Chance, SHD_115 Cobb Vanth;
@@ -210,8 +223,7 @@ export function HostDependentUpgradeCost(
  * Pure over GameState, so the client asks it too (the discard pile's Play button).
  */
 export function DiscardPlayPermission(game: GameState, player: PlayerId, playId: string): { free: boolean; discount?: number } | null {
-  const p = player === 1 ? game.player1 : game.player2;
-  const card = p.discard.find(c => c.playId === playId);
+  const card = DiscardCardFor(game, player, playId);
   if (!card) return null;
   const grant = game.roundState.discardPlayGrants.find(g => g.player === player && g.playId === playId);
   if (grant) return grant.discount ? { free: grant.free, discount: grant.discount } : { free: grant.free };
@@ -242,7 +254,10 @@ export function DiscardPlayCost(game: GameState, player: PlayerId, cardId: strin
  * (for an upgrade) with somewhere to attach. */
 export function DiscardPlayableCards(game: GameState, player: PlayerId): { playId: string; cardId: string; cost: number }[] {
   const p = player === 1 ? game.player1 : game.player2;
-  return p.discard.flatMap(c => {
+  const other = player === 1 ? game.player2 : game.player1;
+  // The other player's pile only ever offers cards a grant opened up to this player.
+  const granted = other.discard.filter(c => game.roundState.discardPlayGrants.some(g => g.player === player && g.playId === c.playId && g.fromOwnerDiscard));
+  return [...p.discard, ...granted].flatMap(c => {
     const permission = DiscardPlayPermission(game, player, c.playId);
     if (!permission) return [];
     const cost = DiscardPlayCost(game, player, c.cardId, permission);
@@ -687,6 +702,7 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - republicDefenseCarrierDiscount(game, player, cardId)
     - forTheRepublicDiscount(game, player, cardId)
     - krennicFirstWhenDefeatedDiscount(game, player, cardId)
+    - deathStarPlansDiscount(game, player, cardId)
     - jtlConditionalSelfDiscount(game, player, cardId)
     - nextResistanceCardDiscount(game, player, cardId)
   );
@@ -752,6 +768,25 @@ function forTheRepublicDiscount(game: GameState, player: PlayerId, cardId: strin
  * JTL_032 Director Krennic (On the Verge of Greatness) — "The first unit you play each round that has
  * a 'When Defeated' ability costs 1 resource less." Once per Krennic; spent by the round ledger.
  */
+/**
+ * JTL_260 Death Star Plans — "Attached unit gains: 'The first unit you play each round costs 2
+ * resources less.'" One 2-resource discount per copy attached to a unit you control (the unit must
+ * still have its abilities), spent for the round once you have played any unit.
+ */
+function deathStarPlansDiscount(game: GameState, player: PlayerId, cardId: string): number {
+  if (CardType(cardId) !== "Unit") return 0;
+  const p = player === 1 ? game.player1 : game.player2;
+  let copies = 0;
+  for (const u of [...p.groundArena, ...p.spaceArena]) {
+    if (!u.upgrades.some(up => up.cardId === "JTL_260") || Unit.FromInterface(u).LostAbilities()) continue;
+    copies += u.upgrades.filter(up => up.cardId === "JTL_260").length;
+  }
+  if (copies === 0) return 0;
+  const alreadyPlayedUnit = game.roundState.cardsPlayedThisRound
+    .some(c => c.fromPlayer === player && c.playedAs === "Unit");
+  return alreadyPlayedUnit ? 0 : 2 * copies;
+}
+
 function krennicFirstWhenDefeatedDiscount(game: GameState, player: PlayerId, cardId: string): number {
   if (CardType(cardId) !== "Unit" || !CardHasWhenDefeated(cardId)) return 0;
   const p = player === 1 ? game.player1 : game.player2;

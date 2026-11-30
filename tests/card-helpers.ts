@@ -628,6 +628,16 @@ export const Cards = {
       zygerrianStarhopper: "JTL_183",      // 2/3 Space, cost 2 — WD: 2 indirect to a player
       invincibleNavalAdversary: "JTL_191", // 6/6 Space, cost 6 — cheaper with a unique Separatist; leader deploy: bounce ≤3
       bladeSquadronBWing: "JTL_199",       // 3/3 Space, cost 3 — WP: 3+ enemy exhausted → Shield
+      jediLightCruiser: "JTL_251",         // 6/7 Space, cost 6 — no abilities
+      echoBaseEngineer: "JTL_044",         // 2/3 Ground, cost 2 — WP: may Shield a damaged Vehicle unit
+      blackSquadronScoutWing: "JTL_202",   // 4/6 Space, cost 5 — you play an upgrade on it: may attack, +1/+0
+      guerillaSoldier: "JTL_218",          // 2/3 Ground, cost 3 — WP: 3 indirect to a player; base hit → ready
+      stolenATHauler: "JTL_221",           // 4/5 Space, cost 3 — WD: opponent may play it from the discard free
+      razorCrestRideForHire: "JTL_223",    // 3/5 Space, cost 4 — Pilot attaches: bounce a cheap/exhausted unit
+      tieDaggerVanguard: "JTL_239",        // 2/2 Space, cost 3 — WP: may deal 2 to a damaged unit
+      fettsFirespray: "JTL_240",           // 4/4 Space, cost 4 — WP/OA: 1 indirect (2 with Boba Fett)
+      quasarTieCarrier: "JTL_243",         // 5/7 Space, cost 6 — OA: TIE Fighter token
+      sabinesMasterpiece: "JTL_250",       // 3/3 Space, cost 3 — OA: one effect per aspect you control
     },
     lof: {
       aurraSingPatientAndDeadly: "LOF_179", // 1/4 Ground, Cunning/Villainy, Hidden + Raid
@@ -878,6 +888,13 @@ export const Cards = {
       bobaFettForAPrice: "LAW_214", // 6/5 Ground Underworld/Bounty Hunter, pay 1 → 3 damage
       chewbaccaMightyRescuer: "LAW_034", // 4/4 Ground Rebel/Wookiee, Overwhelm + When Attack Ends
       theStranger: "LAW_086",
+      shieldDriveOutfitter: "LAW_113",        // 1/3 Ground, cost 1 — WP: may pay 1 → Shield token to a unit
+      bosskJoinOurMerryBand: "LAW_031",       // 3/5 Ground — OA: +1/+1 to a unit, may give –1/–1 to a unit
+      cadBaneNowItsMyTurn: "LAW_032",         // 6/6 Ground — Shielded, Overwhelm; OA: defeat Credits → XP
+      ezraBridgerSpectreSix: "LAW_035",       // 4/5 Ground — Raid 1; WP: may heal 2 (4 with Aggression/Cunning)
+      obiWanKenobiProtectorOfFelucia: "LAW_036", // 7/7 Ground — Sentinel; 7+ units → printed 7/7
+      hanSoloHibernationSick: "LAW_037",      // 1/1 Ground — Shielded; OA: XP to himself
+      lattsRazziDeadlyWhipmaster: "LAW_039",  // 2/1 Ground — WP: Shield or XP, then damage = power to enemy ground
     },
     ash: {
       deathTrooperSquad: "ASH_242", // 5/4 Ground Villainy, no abilities
@@ -1312,6 +1329,7 @@ export const Cards = {
       dorsalTurret: "JTL_120",
       jarekYeager: "JTL_109",
       targetingComputer: "JTL_171",
+      deathStarPlans: "JTL_260",   // +0/+0 — swaps hands when attacked; first unit each round costs 2 less
     },
     lof: {
       yodasLightsaber: "LOF_102",
@@ -1585,6 +1603,9 @@ export const Cards = {
       diversion: "JTL_229",
       allWingsReportIn: "JTL_122",  // cost 1 — exhaust up to 2 friendly space units; X-Wing per unit
       heartlessTactics: "JTL_194",  // cost 2 — exhaust + –2/–0; at 0 power, may bounce
+      itsATrap: "JTL_209",                  // cost 3 — more enemy space units: ready each of yours
+      electromagneticPulse: "JTL_230",      // cost 1 — 2 damage to a Droid/Vehicle and exhaust it
+      commandeer: "JTL_235",                // cost 5 — borrow a Vehicle ≤6 until regroup
     },
     ts26: {
       backedByThePykes: "TS26_58",

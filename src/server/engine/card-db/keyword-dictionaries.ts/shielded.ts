@@ -93,6 +93,8 @@ export function HasShielded(cardId: string, playId?: string, player?: PlayerId, 
     case "LOF_014"://Grand Inquisitor (deployed leader) — Shielded
       return true;
 
+    case "LAW_032"://Cad Bane (Now It's My Turn)
+    case "LAW_037"://Han Solo (Hibernation Sick)
     case "LAW_038"://Lepi Lookout
     case "LAW_042"://IG-88
     case "LAW_118"://Droid Laser Turret

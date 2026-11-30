@@ -133,9 +133,9 @@ describe("SHD_014 Cad Bane — the opponent's damage-target choice is automated 
   it("never prompts the solver and pings a non-Sentinel unit with the most remaining HP", () => {
     const ctx = newCtx(
       [{ cardId: "SOR_046", damage: 5 }, { cardId: "SOR_095" }], // 2 HP left vs 3 HP left
-      ["LAW_032"], // Cad Bane (Underworld unit) — playing it triggers the leader reaction
+      ["HMW_219"], // Jaxxon (plain Underworld unit) — playing it triggers the leader reaction
     );
-    const res = playFromHand(ctx, "LAW_032");
+    const res = playFromHand(ctx, "HMW_219");
     let cur = res;
     // Accept the optional leader reaction if the solver is offered it (that half is P1's choice).
     if (cur.response.resolutionNeeded?.type === "Option") {
@@ -152,9 +152,9 @@ describe("SHD_014 Cad Bane — the opponent's damage-target choice is automated 
   it("prefers a non-Sentinel unit even when a Sentinel has more remaining HP", () => {
     const ctx = newCtx(
       [{ cardId: "LAW_049" }, { cardId: "ASH_237" }], // Sentinel 3 HP vs non-Sentinel 1 HP
-      ["LAW_032"],
+      ["HMW_219"],
     );
-    let cur = playFromHand(ctx, "LAW_032");
+    let cur = playFromHand(ctx, "HMW_219");
     if (cur.response.resolutionNeeded?.type === "Option") {
       cur = dispatch(cur.context, "choose-option", { option: "Yes" });
     }

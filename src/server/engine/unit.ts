@@ -153,6 +153,9 @@ export class Unit implements UnitInterface {
    */
   UnflooredPower(isAttacking: boolean = false, isDefending: boolean = false): number {
     let power = CardPower(this.cardId) || 0;
+    // The "printed power is considered to be N" overrides replace the printed value BEFORE any
+    // modifier is added. A unit-specific one (Size Matters Not on this unit) wins over a blanket one.
+    if (this.ProtectorOfFeluciaActive()) power = 7; // LAW_036 Obi-Wan Kenobi
     if (this.HasUpgrade("LOF_056")) { //Size Matters Not
       power = 5;
     }
@@ -507,8 +510,20 @@ export class Unit implements UnitInterface {
     return this.TotalHP() - this.damage;
   }
 
+  /**
+   * LAW_036 Obi-Wan Kenobi (Protector of Felucia) — "While you control 7 or more units, their printed
+   * power is considered to be 7 and printed HP is considered to be 7." True when this unit's
+   * controller has a live Obi-Wan and at least 7 units (tokens and leader units included).
+   */
+  private ProtectorOfFeluciaActive(): boolean {
+    const units = GetUnitsForPlayer(this.controller);
+    if (units.length < 7) return false;
+    return units.some(u => u.cardId === "LAW_036" && !Unit.FromInterface(u).LostAbilities());
+  }
+
   TotalHP(): number {
     let hp = CardHp(this.cardId) || 0;
+    if (this.ProtectorOfFeluciaActive()) hp = 7; // LAW_036 Obi-Wan Kenobi
     if (this.HasUpgrade("LOF_056")) { //Size Matters Not
       hp = 5;
     }

@@ -31,7 +31,7 @@ import { HasOverwhelm } from "@/server/engine/card-db/keyword-dictionaries.ts/ov
 import { HasSentinel } from "@/server/engine/card-db/keyword-dictionaries.ts/sentinel";
 import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidden";
 import { CardKeywords, SharesKeyword } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
-import { ExhaustUnitByAbility, CheapUpgradeBounceOffer, EliteSquadOffer, QueueEliteSquadReaction, BaylanTargets, LOF_211_UNATTACKABLE, RecordIndirectDealt, RAZOR_CREST_DEFEAT_BATCH, RazorCrestActive, WhenDefeatedAbilitiesSuppressed, buildActOfAggressionBuff, optionalPayResource, GetAllUnits, ApplyDamagePrevention, CardIsLeader, DuplicateUniqueCopies, InPlayCopiesControlled, FindUpgradeByPlayId, IsLeaderUnit, CardsCanDisclose, CanDisclose, DealDamageToUnit, DrawCardForPlayer, GetGame, GetUnitsForPlayer, HasOnAttack, GetOtherPlayer, GetPlayer, SetGame, TraitContains, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, UnitsDefeatedThisPhaseCount, CardWasPlayedThisPhase, GetUnitByPlayId, AllGroundUnits, AllSpaceUnits, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, CreateForceToken, UseTheForce, HasTheForce, GetLeaderForPlayer, HealBaseForPlayer, DiscardRandomCardFromHand, ResourceTopCardOfDeck, GiveStatModForPhase, GivePowerMod, GrantKeywordForPhase, buildCaptainRexSentinel, DistinctAspectCount, DistinctAspectsAmongUnits, CanDiscloseAnyOf, SEC_004_ASPECTS, UnitsNotSharingAspectWith, QueueJangoDamageReaction, AttackedThisPhasePlayIds, AllCaptives, QueueFriendlyDamagedSurvivesReactions, JABBA_USED_THIS_ROUND, QueueSelfDamagedSurvivesReaction, QueueLograyReaction, QueueHeavyDamageReaction, MarkUnitDamaged, GetHand, GiveHpMod, ReadyUnit, ReadyUnitByPlayId, MoveUpgradeDestinations, DefeatableUpgradePlayIds, RemoveResourcePreservingReady, DealDamageToBase, DamageIsUnpreventable, UnitsEnterPlayReady, EffectiveRestore, SWAP_TO_RAID, SWAP_TO_RESTORE, DrawCardsForPlayer, PlayerHasLost, buildMultiAttack, parseMultiAttack, MarkPlayerLost, QueueMigsMayfeldReaction, UnitRemainingHp, DefeatableNonLeaderUnitsAtOrBelowHp, DiscardFromTopOfDeck, DiscardCardFromDeck, FriendlyTokenCardIds, buildHanDamage, buildHanCreditCount, MaulCanEmpower, buildMaulChoice, RevealFromHand, PlayedFromResources, FriendlyUnitsEnteredPlayThisPhase, OtherFriendlyUnitsThatEnteredPlayThisPhase, NumberOfUnitsInArena, EnemyNonLeadersThatAttackedBase, GrantPlayFromDiscardThisPhase, UpgradesYouControl, FriendlyUnitsAloneInArena, HealUnit, buildInvisibleHandOffer, buildBadFeelingShield, buildLeiaDrawAndReturn, UnitArenaOf, MoveUnitToArena, SuppressTraitForPlayer, AmbushMayAttackBases, UpgradeLeavesPlay, BaseUpgradeHolder, BaseUpgradeDefeatReplacer, RemoveUpgradeFromBase } from "@/server/engine/core-functions";
+import { mandatoryUnitTarget, ExhaustUnitByAbility, CheapUpgradeBounceOffer, EliteSquadOffer, QueueEliteSquadReaction, BaylanTargets, LOF_211_UNATTACKABLE, RecordIndirectDealt, RAZOR_CREST_DEFEAT_BATCH, RazorCrestActive, WhenDefeatedAbilitiesSuppressed, buildActOfAggressionBuff, optionalPayResource, GetAllUnits, ApplyDamagePrevention, CardIsLeader, DuplicateUniqueCopies, InPlayCopiesControlled, FindUpgradeByPlayId, IsLeaderUnit, CardsCanDisclose, CanDisclose, DealDamageToUnit, DrawCardForPlayer, GetGame, GetUnitsForPlayer, HasOnAttack, GetOtherPlayer, GetPlayer, SetGame, TraitContains, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, UnitsDefeatedThisPhaseCount, CardWasPlayedThisPhase, GetUnitByPlayId, AllGroundUnits, AllSpaceUnits, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, CreateForceToken, UseTheForce, HasTheForce, GetLeaderForPlayer, HealBaseForPlayer, DiscardRandomCardFromHand, ResourceTopCardOfDeck, GiveStatModForPhase, GivePowerMod, GrantKeywordForPhase, buildCaptainRexSentinel, DistinctAspectCount, DistinctAspectsAmongUnits, CanDiscloseAnyOf, SEC_004_ASPECTS, UnitsNotSharingAspectWith, QueueJangoDamageReaction, AttackedThisPhasePlayIds, AllCaptives, QueueFriendlyDamagedSurvivesReactions, JABBA_USED_THIS_ROUND, QueueSelfDamagedSurvivesReaction, QueueLograyReaction, QueueHeavyDamageReaction, MarkUnitDamaged, GetHand, GiveHpMod, ReadyUnit, ReadyUnitByPlayId, MoveUpgradeDestinations, DefeatableUpgradePlayIds, RemoveResourcePreservingReady, DealDamageToBase, DamageIsUnpreventable, UnitsEnterPlayReady, EffectiveRestore, SWAP_TO_RAID, SWAP_TO_RESTORE, DrawCardsForPlayer, PlayerHasLost, buildMultiAttack, parseMultiAttack, MarkPlayerLost, QueueMigsMayfeldReaction, UnitRemainingHp, DefeatableNonLeaderUnitsAtOrBelowHp, DiscardFromTopOfDeck, DiscardCardFromDeck, FriendlyTokenCardIds, buildHanDamage, buildHanCreditCount, MaulCanEmpower, buildMaulChoice, RevealFromHand, PlayedFromResources, FriendlyUnitsEnteredPlayThisPhase, OtherFriendlyUnitsThatEnteredPlayThisPhase, NumberOfUnitsInArena, EnemyNonLeadersThatAttackedBase, GrantPlayFromDiscardThisPhase, UpgradesYouControl, FriendlyUnitsAloneInArena, HealUnit, buildInvisibleHandOffer, buildBadFeelingShield, buildLeiaDrawAndReturn, UnitArenaOf, MoveUnitToArena, SuppressTraitForPlayer, AmbushMayAttackBases, UpgradeLeavesPlay, BaseUpgradeHolder, BaseUpgradeDefeatReplacer, RemoveUpgradeFromBase } from "@/server/engine/core-functions";
 import { Unit, ProjectsEnemyStatAura } from "@/server/engine/unit";
 
 import type {
@@ -667,6 +667,40 @@ function resolveChooseOne(
         next = buildHanDamage(pending.player, 1, null);
       } else {
         next = mandatoryTarget("LAW_017_cost", pending.player, FriendlyTokenCardIds(game, pending.player));
+      }
+      break;
+    }
+    case "LAW_039_token": { // Latts Razzi — Shield or Experience on herself, THEN damage equal to her power.
+      const latts = GetUnitByPlayId(game, String(pending.data?.lattsPlayId ?? ""));
+      if (latts) {
+        if (optionId === "shield") GiveTokenUpgrade(game, latts, "SOR_T02", pending.player);
+        else GiveExperienceTokens(game, latts, 1, log, pending.player, "LAW_039");
+        log.push(`${CardTitle("LAW_039")}: gave ${optionId === "shield" ? "a Shield" : "an Experience"} token to herself.`);
+        const grounds039 = GetUnitsForPlayer(GetOtherPlayer(pending.player))
+          .filter(u => UnitArenaOf(game, u.playId) === "Ground");
+        if (grounds039.length > 0) {
+          next = {
+            ...mandatoryUnitTarget("LAW_039_damage", pending.player, grounds039.map(u => u.playId)),
+            sourcePlayId: latts.playId,
+          } satisfies AbilityTargetPending;
+        }
+      }
+      break;
+    }
+    case "LAW_032_credits": { // Cad Bane — how many Credits to defeat; an Experience token per Credit.
+      const defeated032 = DefeatCreditTokens(game, pending.player, Number(optionId), log, "LAW_032");
+      const cadBane = defeated032 > 0 ? GetUnitByPlayId(game, String(pending.data?.cadBanePlayId ?? "")) : null;
+      if (cadBane) GiveExperienceTokens(game, cadBane, defeated032, log, pending.player, "LAW_032");
+      break;
+    }
+    case "JTL_250_cunning": { // Sabine's Masterpiece — exhaust or ready one resource, either player's.
+      const [mode250, who250] = optionId.split(":");
+      const resources250 = GetPlayer(game, Number(who250) as PlayerId).resources;
+      const wantReady = mode250 === "ready";
+      const resource250 = resources250.find(r => r.ready !== wantReady);
+      if (resource250) {
+        resource250.ready = wantReady;
+        log.push(`${CardTitle("JTL_250")}: ${wantReady ? "readied" : "exhausted"} one of Player ${who250}'s resources.`);
       }
       break;
     }
@@ -1484,10 +1518,14 @@ function playFromDiscard(
   player: PlayerId,
   playId: string,
 ): HandlerResult | null {
-  const pState = GetPlayer(game, player);
+  // The pile the card sits in: the player's own, or its owner's (JTL_221 Stolen AT-Hauler).
+  // The permission check below refuses the other player's pile unless a grant opened it.
+  const inOwnPile = GetPlayer(game, player).discard.some(c => c.playId === playId);
+  const pState = GetPlayer(game, inOwnPile ? player : GetOtherPlayer(player));
   const idx = pState.discard.findIndex(c => c.playId === playId);
   if (idx === -1) return null;
   const card = pState.discard[idx];
+  const fromOwnerPile = pState !== GetPlayer(game, player);
 
   const permission = DiscardPlayPermission(game, player, playId);
   if (!permission) {
@@ -1509,7 +1547,12 @@ function playFromDiscard(
   // HMW_109 Tireless Magnaguard's own grant — "…for free and give 2 Weakness tokens to it."
   const entry = grant?.source === "HMW_109" ? { entryWeakness: { sourceCardId: "HMW_109", count: 2 } } : undefined;
   // completePlayCard owns the ledgers, the play reactions, a unit's entry and an upgrade's attach prompt.
-  return completePlayCard(game, log, card.cardId, player, { ...entry, playedFrom: "Discard" });
+  return completePlayCard(game, log, card.cardId, player, {
+    ...entry,
+    playedFrom: "Discard",
+    // Played from its owner's pile: the playing player controls it, but it still belongs to its owner.
+    ...(fromOwnerPile ? { ownerOverride: card.owner as PlayerId } : {}),
+  });
 }
 
 /**
@@ -2019,6 +2062,17 @@ function defeatUpgradeAndSweep(
 }
 
 /**
+ * JTL_223 Razor Crest — "When a Pilot attaches to this unit". Queues its reaction when `upgradeCardId`
+ * (a Pilot) has just attached to `host` by something other than playing it: a relocation, or an
+ * ability that attaches a Pilot unit (Poe Dameron, Sidon Ithano, L3-37, Pantoran Starship Thief).
+ * Playing a Pilot / deploying a Pilot leader queues it in the upgrade-attach handler instead.
+ */
+function queuePilotAttachReaction(game: GameState, host: UnitInterface, upgradeCardId: string): void {
+  if (host.cardId !== "JTL_223" || !IsPilotUpgrade(upgradeCardId)) return;
+  game.triggerBag.push({ triggerType: "attach-reaction", cardId: "JTL_223", fromPlayer: host.controller as PlayerId, playId: host.playId });
+}
+
+/**
  * Moves an existing upgrade (by playId) off whatever unit it is currently on and attaches
  * it to the destination unit, transferring control of the upgrade to `abilityController`.
  * Handles Traitorous (SOR_122): the source unit reverts to its owner, and the destination
@@ -2045,6 +2099,7 @@ function moveUpgradeToUnit(
     moved.controller = abilityController;
     dest.upgrades.push(moved);
     log.push(`${CardTitle(sourceCardId)}: moved ${CardTitle(moved.cardId)} onto ${CardTitle(dest.cardId)}.`);
+    if (u.playId !== destPlayId) queuePilotAttachReaction(game, dest, moved.cardId);
     // Traitorous now on the destination: the ability's controller takes control of it.
     if (moved.cardId === "SOR_122" && dest.controller !== abilityController) {
       transferControl(game, log, dest, abilityController);
@@ -2271,6 +2326,7 @@ function triggerLabel(t: TriggerEntry): string {
     case "base-upgrade-defeat":   return `${name} — Defeated`;
     case "when-defeated":         return `${name} — When Defeated`;
     case "regroup-start":         return `${UnitTitle({ cardId: t.cardId })} — When the Regroup Phase Starts`;
+    case "attach-reaction":       return `${name} — Reaction`;
     default:                    return `${name} — ${t.triggerType}`;
   }
 }
@@ -2508,6 +2564,41 @@ function processSingleTrigger(trigger: TriggerEntry, game: GameState, log: strin
     if (!wdCtx?.defeatedUnit) return null;
     const unit = Unit.FromInterface(wdCtx.defeatedUnit);
     return resolveWhenDefeatedWithThrawn(game, unit, trigger.fromPlayer);
+  }
+
+  if (trigger.triggerType === "attach-reaction") {
+    // Queued when an upgrade attached to this unit; re-checked as it resolves — the unit must
+    // still be there with its abilities, and the offer must still be possible.
+    const host = GetUnitByPlayId(game, trigger.playId ?? "");
+    if (!host || host.cardId !== trigger.cardId || Unit.FromInterface(host).LostAbilities()) return null;
+    if (trigger.cardId === "JTL_223") {
+      // Razor Crest — "When a Pilot attaches to this unit: You may return a non-leader unit that
+      // costs 2 or less or an exhausted non-leader unit that costs 4 or less to its owner's hand."
+      const returnable = GetAllUnits(game).filter(u =>
+        !IsLeaderUnit(u)
+        && !(UnitImmuneToEnemyBounce(u) && u.controller !== trigger.fromPlayer)
+        && ((CardCost(u.cardId) ?? 0) <= 2 || (!u.ready && (CardCost(u.cardId) ?? 0) <= 4)));
+      if (returnable.length === 0) return null;
+      return optionalTarget("JTL_223", trigger.fromPlayer, returnable.map(u => u.playId),
+        "Return a unit to its owner's hand?", { yesLabel: "Return", sourcePlayId: host.playId });
+    }
+    if (trigger.cardId === "JTL_202") {
+      // Black Squadron Scout Wing — "When you play an upgrade on this unit: You may attack with
+      // this unit. It gets +1/+0 for this attack." An exhausted unit has nothing to offer.
+      if (!CanUnitAttack(host) || !host.ready) return null;
+      return {
+        type: "ability-option",
+        cardId: "JTL_202",
+        player: trigger.fromPlayer,
+        sourcePlayId: host.playId,
+        helperText: "Attack with this unit (+1/+0 for this attack)?",
+        yesLabel: "Attack",
+        noLabel: "Skip",
+        onYes: null,
+        continuation: null,
+      } satisfies AbilityOptionPending;
+    }
+    return null;
   }
 
   if (trigger.triggerType === "regroup-start" && trigger.cardId === "HMW_004") {
@@ -6957,6 +7048,8 @@ function completePlayCard(
     viaSmuggle?: boolean;
     /** Where the card was played from, when not the hand (SHD_161, SHD_204 read "from your hand"). */
     playedFrom?: "Hand" | "Discard" | "Deck";
+    /** JTL_221 Stolen AT-Hauler — the unit enters under the playing player's control but keeps this owner. */
+    ownerOverride?: PlayerId;
     /** TWI_116 Clone — the copy choice has been made (entering as `cardId`). */
     cloneResolved?: boolean;
     /** TWI_116 Clone — the unit enters as a copy: it gains the Clone trait and is not unique. */
@@ -7124,6 +7217,7 @@ function completePlayCard(
 
   if (CardType(cardId) === "Unit") {
     const unit = addToArena(game, player, cardId, opts?.enterReady ?? (neelReady || entersPlayReady(cardId, player)), opts?.asClone === true);
+    if (opts?.ownerOverride) unit.owner = opts.ownerOverride;
     if (sabineShieldedPending) {
       game.currentEffects.push({
         cardId: "ASH_006_shielded",
@@ -7399,6 +7493,17 @@ function completePlayCard(
         if (attackers123.length > 0) {
           const pick123 = mandatoryTarget("JTL_123", player, attackers123.map(u => u.playId));
           return { response: resolutionResponse(pendingToResolution(pick123, game)), pending: pick123, stateChanged: false };
+        }
+      } else if (cardId === "JTL_209") {
+        // It's a Trap — "If an opponent controls more space units than you, ready each space unit
+        // you control." The condition is checked now; with it unmet the event does nothing.
+        const spaceOf209 = (p: PlayerId) => GetUnitsForPlayer(p).filter(u => UnitArenaOf(game, u.playId) === "Space");
+        const mine209 = spaceOf209(player);
+        if (spaceOf209(GetOtherPlayer(player)).length > mine209.length) {
+          for (const u of mine209) ReadyUnit(game, u);
+          log.push(`${CardTitle("JTL_209")}: readied ${mine209.length} space unit(s).`);
+        } else {
+          log.push(`${CardTitle("JTL_209")}: the opponent doesn't control more space units — nothing happens.`);
         }
       } else if (cardId === "SEC_078") {
         // Hyperspace Disaster — "Defeat all space units." Same shape as the board wipes below
@@ -8568,6 +8673,16 @@ function attachChosenUpgrade(
       updateDefeatedPlayers(game);
       return { response: resolutionResponse(pendingToResolution(sabine208, game)), pending: sabine208, stateChanged: true };
     }
+  }
+
+  // JTL_223 Razor Crest ("When a Pilot attaches to this unit") and JTL_202 Black Squadron Scout Wing
+  // ("When you play an upgrade on this unit") are bagged rather than answered inline, so that the
+  // reactions below, and a Pilot's own "when played as an upgrade" ability, are not skipped.
+  if (targetUnit.cardId === "JTL_223" && IsPilotUpgrade(pending.upgradeCardId)) {
+    game.triggerBag.push({ triggerType: "attach-reaction", cardId: "JTL_223", fromPlayer: targetUnit.controller as PlayerId, playId: targetUnit.playId });
+  }
+  if (targetUnit.cardId === "JTL_202" && !IsTokenUpgrade(pending.upgradeCardId) && pending.player === targetUnit.controller) {
+    game.triggerBag.push({ triggerType: "attach-reaction", cardId: "JTL_202", fromPlayer: pending.player, playId: targetUnit.playId });
   }
 
   // SHD_133 Dengar: "When you play an upgrade on a unit: You may deal 1 damage to that unit."
@@ -11796,6 +11911,11 @@ function handleChooseTarget(
     }
     // JTL_152 Tactical Heavy Bomber — "If a base is damaged this way, draw a card."
     if (baseDamage > 0 && pending.drawIfBaseDamaged) DrawCardForPlayer(game, log, pending.sourcePlayer);
+    // JTL_218 Guerilla Soldier — "If a base is damaged this way, ready this unit."
+    if (baseDamage > 0 && pending.readyUnitIfBaseDamaged) {
+      const guerilla = GetUnitByPlayId(game, pending.readyUnitIfBaseDamaged);
+      if (guerilla) ReadyUnit(game, guerilla);
+    }
 
     log.push(`${CardTitle(pending.cardId)}: ${pending.totalDamage} indirect damage assigned by player ${pending.targetPlayer}.`);
     if (pending.totalDamage > 0 && pending.sourcePlayer) RecordIndirectDealt(game, pending.sourcePlayer);
@@ -12400,6 +12520,11 @@ function paidResourceFollowUp(
         if (game010) CreateBeast(game010.currentGameState, player, game010.gameLog, "HMW_010");
       }
       return pending.continuation ?? null;
+    case "LAW_113": { // Shield Drive Outfitter — the resource is paid; now "give a Shield token to a unit."
+      const units113 = [...AllGroundUnits(), ...AllSpaceUnits()].map(u => u.playId);
+      if (units113.length === 0) return pending.continuation ?? null;
+      return mandatoryTarget("LAW_113", player, units113, pending.continuation ?? null);
+    }
     case "LAW_214": // Boba Fett — "…deal 3 damage to a ground unit."
     case "LAW_198": { // Dogged Pursuers — "…deal 2 damage to a ground unit."
       const grounds214 = AllGroundUnits().map(u => u.playId);
@@ -12672,6 +12797,12 @@ function applyAbilityOptionEffect(
         log.push(`${CardTitle("SHD_010")}: ${CardTitle(t010b.cardId)} gets +1/+0 for this phase.`);
       }
       return pending.continuation ?? null;
+    }
+    case "JTL_202": { // Black Squadron Scout Wing Yes — it attacks, +1/+0 for this attack.
+      const wing = GetUnitByPlayId(game, pending.sourcePlayId ?? "");
+      if (!wing) return pending.continuation ?? null;
+      GivePowerMod("JTL_202", wing, 1, "ForAttack", log);
+      return { type: "attack-target", attackerPlayId: wing.playId, source: "JTL_202", continuation: pending.continuation ?? null };
     }
     case "SHD_133": { // Dengar Yes — deal 1 damage to the unit the upgrade was played on.
       DealDamageToUnit(game, "SHD_133", pending.sourcePlayId, 1, log, pending.player);
@@ -13759,6 +13890,8 @@ function handleChooseOption(
     // deals the whole lot to their base and hands back the continuation instead of a prompt.
     const next = buildIndirectDamage(
       pending.cardId, pending.sourcePlayer, targetPlayer, pending.totalDamage, pending.continuation ?? null,
+      pending.sourcePlayId,
+      pending.readyUnitIfBaseDamaged ? { readyUnitIfBaseDamaged: pending.readyUnitIfBaseDamaged } : undefined,
     );
     if (!next) {
       const bagCIT = drainTriggerBag(game, log);
@@ -14609,10 +14742,28 @@ function preventionCombatOffer(game: GameState, next: ResolveAttackPending): Abi
  *   SHD_035 Clan Saxon Gauntlet — "You may give an Experience token to a unit (before damage is dealt)."
  * Its controller answers. Null when the defender is a base or has no such ability.
  */
-function whenAttackedOffer(game: GameState, next: ResolveAttackPending): AbilityOptionPending | null {
+function whenAttackedOffer(game: GameState, next: ResolveAttackPending): PendingResolution | null {
   if (next.whenAttackedOffered || next.target.type !== "unit") return null;
   const defender = GetUnitByPlayId(game, next.target.playId);
-  if (!defender || Unit.FromInterface(defender).LostAbilities()) return null;
+  if (!defender) return null;
+  const own = whenAttackedOwnAbility(game, next, defender);
+  // JTL_260 Death Star Plans — "When attached unit is attacked: The attacking player takes control
+  // of this upgrade and attaches it to a unit they control." The UPGRADE's ability, so it is not
+  // lost with the unit's own abilities. One trigger per copy, each ahead of the unit's own ability.
+  const plans = defender.upgrades.filter(u => u.cardId === "JTL_260");
+  if (plans.length === 0) return own;
+  const attacker = GetUnitByPlayId(game, next.attackerPlayId);
+  if (!attacker) return own;
+  const mine = GetUnitsForPlayer(attacker.controller).map(u => u.playId);
+  let chain: PendingResolution = own ?? { ...next, whenAttackedOffered: true };
+  for (const plan of plans) {
+    chain = { ...mandatoryTarget("JTL_260", attacker.controller, mine, chain), sourcePlayId: plan.playId };
+  }
+  return chain;
+}
+
+function whenAttackedOwnAbility(game: GameState, next: ResolveAttackPending, defender: Unit): AbilityOptionPending | null {
+  if (Unit.FromInterface(defender).LostAbilities()) return null;
   const resume: ResolveAttackPending = { ...next, whenAttackedOffered: true };
   switch (defender.cardId) {
     case "SEC_098": { // Captain Typho (All Necessary Precautions) — "You may disclose Command Heroism. If you do, heal 1
@@ -15064,6 +15215,14 @@ function resolveStartOfRegroup(game: GameState, log: string[], delayedDefeatPlay
     }
   }
   game.currentEffects = game.currentEffects.filter(e => e.cardId !== JETPACK_SHIELD);
+  // JTL_235 Commandeer — "At the start of the next regroup phase, return that unit to its owner's
+  // hand." Fires once; a unit that has already left play has nothing to return.
+  let commandeerChain: PendingResolution | null = null;
+  for (const marker of game.currentEffects.filter(e => e.cardId === "JTL_235_return")) {
+    const bounced = marker.targetPlayId ? bounceUnitToHand(game, log, marker.targetPlayId, "JTL_235", null) : null;
+    if (bounced?.pending) commandeerChain = injectContinuation(bounced.pending, commandeerChain);
+  }
+  game.currentEffects = game.currentEffects.filter(e => e.cardId !== "JTL_235_return");
   // SHD_203 Zorii Bliss — "At the start of the regroup phase, discard a card from your hand." Once per
   // Zorii attack this round.
   let zoriiChain: PendingResolution | null = null;
@@ -15085,7 +15244,8 @@ function resolveStartOfRegroup(game: GameState, log: string[], delayedDefeatPlay
   updateDefeatedPlayers(game);
   const afterSweep = sweepDeadUnits(game, log, chain);
   const startRest = afterSweep ?? drainTriggerBag(game, log);
-  return zoriiChain ? injectContinuation(zoriiChain, startRest) : startRest;
+  const withZorii = zoriiChain ? injectContinuation(zoriiChain, startRest) : startRest;
+  return commandeerChain ? injectContinuation(commandeerChain, withZorii) : withZorii;
 }
 
 /**
@@ -18891,6 +19051,7 @@ function applyAbilityEffect(
         cardId: "JTL_083", playId: nextPlayId(gs083), owner: removed083.unit.owner, controller: pending.player,
       });
       game.gameLog.push(`${CardTitle("JTL_083")}: attached to ${CardTitle(vehicle083.cardId)} as a Pilot.`);
+      queuePilotAttachReaction(gs083, vehicle083, "JTL_083");
       if (vehicle083.controller !== pending.player) transferControl(gs083, game.gameLog, vehicle083, pending.player);
       break;
     }
@@ -21441,6 +21602,15 @@ function applyAbilityEffect(
       if (defeat037) return injectContinuation(defeat037, pending.continuation ?? null);
       return sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
     }
+    case "LAW_113":   // Shield Drive Outfitter — the paid-for half: a Shield token to the chosen unit.
+    case "JTL_044": { // Echo Base Engineer — a Shield token to the chosen damaged Vehicle.
+      if (!targetPlayId) break;
+      const shielded = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (!shielded) break;
+      GiveTokenUpgrade(game.currentGameState, shielded, "SOR_T02", pending.player!);
+      game.gameLog.push(`${CardTitle(pending.cardId)}: Shield token placed on ${CardTitle(shielded.cardId)}.`);
+      break;
+    }
     case "SOR_073": { // Moment of Peace — "Give a Shield token to a unit."
       if (!targetPlayId) break;
       const target073 = GetUnitByPlayId(game.currentGameState, targetPlayId);
@@ -22344,6 +22514,101 @@ function applyAbilityEffect(
           GiveTokenUpgrade(game.currentGameState, target010d, "SOR_T01", pending.player!);
         }
         game.gameLog.push(`${CardTitle("LAW_010")}: gave ${count010} Experience token(s) to ${CardTitle(target010d.cardId)}.`);
+      }
+      break;
+    }
+    case "JTL_260": { // Death Star Plans — the attacker takes control of the upgrade and attaches it to the chosen unit.
+      if (!targetPlayId || !pending.sourcePlayId || pending.player === undefined) break;
+      moveUpgradeToUnit(game.currentGameState, game.gameLog, pending.sourcePlayId, targetPlayId, pending.player, "JTL_260");
+      break;
+    }
+    case "JTL_223": { // Razor Crest — return the chosen unit to its owner's hand.
+      if (!targetPlayId) break;
+      const bounce223 = bounceUnitToHand(game.currentGameState, game.gameLog, targetPlayId, "JTL_223", pending.continuation ?? null);
+      if (bounce223?.pending) return bounce223.pending;
+      break;
+    }
+    case "JTL_230": { // Electromagnetic Pulse — 2 damage to the chosen Droid/Vehicle, then exhaust it.
+      if (!targetPlayId) break;
+      DealDamageToUnit(game.currentGameState, "JTL_230", targetPlayId, 2, game.gameLog, pending.player);
+      const emp = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      // A unit the damage defeated is swept by the tail; one that survived is exhausted.
+      if (emp && Unit.FromInterface(emp).CurrentHP() > 0) {
+        ExhaustUnitByAbility(emp, pending.player);
+        game.gameLog.push(`${CardTitle("JTL_230")}: exhausted ${CardTitle(emp.cardId)}.`);
+      }
+      break;
+    }
+    case "JTL_235": { // Commandeer — take control, ready it, and mark it to return at the next regroup.
+      if (!targetPlayId) break;
+      const stolen = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      // "If you do": a unit you already control isn't taken, so nothing further happens.
+      if (stolen && stolen.controller !== pending.player) {
+        transferControl(game.currentGameState, game.gameLog, stolen, pending.player!);
+        ReadyUnit(game.currentGameState, stolen);
+        game.currentGameState.currentEffects.push({
+          cardId: "JTL_235_return", duration: "Round", affectedPlayer: pending.player!, targetPlayId: stolen.playId,
+        });
+        game.gameLog.push(`${CardTitle("JTL_235")}: readied ${CardTitle(stolen.cardId)}; it returns to its owner's hand at the start of the regroup phase.`);
+      }
+      break;
+    }
+    case "JTL_239": { // TIE Dagger Vanguard — 2 damage to the chosen damaged unit.
+      if (!targetPlayId) break;
+      DealDamageToUnit(game.currentGameState, "JTL_239", targetPlayId, 2, game.gameLog, pending.player);
+      break;
+    }
+    case "LAW_035": { // Ezra Bridger (Spectre Six) — heal 2 from the chosen unit, 4 with an Aggression/Cunning unit.
+      if (!targetPlayId) break;
+      const healed035 = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (healed035) {
+        const amount035 = (PlayerHasUnitWithAspectInPlay(pending.player!, "Aggression") || PlayerHasUnitWithAspectInPlay(pending.player!, "Cunning")) ? 4 : 2;
+        const done035 = HealUnit(game.currentGameState, healed035, amount035);
+        game.gameLog.push(`${CardTitle("LAW_035")}: healed ${done035} damage from ${CardTitle(healed035.cardId)}.`);
+      }
+      break;
+    }
+    case "LAW_039_damage": { // Latts Razzi — she deals damage equal to her (current) power to the chosen enemy ground unit.
+      if (!targetPlayId || !pending.sourcePlayId) break;
+      dealPowerToEnemy(game.currentGameState, game.gameLog, "LAW_039", pending.sourcePlayId, targetPlayId);
+      break;
+    }
+    case "LAW_031_buff": { // Bossk — the chosen unit gets +1/+1 for this phase.
+      if (!targetPlayId) break;
+      const buffed031 = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (buffed031) GiveStatModForPhase("LAW_031", buffed031, 1, game.gameLog);
+      break;
+    }
+    case "LAW_031_debuff": { // Bossk — the chosen unit gets –1/–1 for this phase; it may die to it.
+      if (!targetPlayId) break;
+      const debuffed031 = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (debuffed031) GiveStatModForPhase("LAW_031", debuffed031, -1, game.gameLog);
+      break; // the tail sweeps a unit whose HP the –1 dropped to its damage
+    }
+    case "JTL_250_vigilance": { // Sabine's Masterpiece — heal 2 damage from the chosen base.
+      let basePlayer250: PlayerId | null = null;
+      if (targetPlayId === "player1.base") basePlayer250 = 1;
+      else if (targetPlayId === "player2.base") basePlayer250 = 2;
+      else if (targetIsBase) basePlayer250 = targetBasePlayer ?? null;
+      if (basePlayer250 !== null) HealBaseForPlayer(game.currentGameState, basePlayer250, 2, game.gameLog, "JTL_250");
+      break;
+    }
+    case "JTL_250_command": { // Sabine's Masterpiece — an Experience token to the chosen unit.
+      if (!targetPlayId) break;
+      const xp250 = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (xp250) GiveExperienceTokens(game.currentGameState, xp250, 1, game.gameLog, pending.player!, "JTL_250");
+      break;
+    }
+    case "JTL_250_aggression": { // Sabine's Masterpiece — 1 damage to the chosen unit or base.
+      let basePlayer250a: PlayerId | null = null;
+      if (targetPlayId === "player1.base") basePlayer250a = 1;
+      else if (targetPlayId === "player2.base") basePlayer250a = 2;
+      else if (targetIsBase) basePlayer250a = targetBasePlayer ?? null;
+      if (basePlayer250a !== null) {
+        dealBaseDamage(game.currentGameState, basePlayer250a, 1, pending.player);
+        game.gameLog.push(`${CardTitle("JTL_250")}: dealt 1 damage to player ${basePlayer250a}'s base.`);
+      } else if (targetPlayId) {
+        DealDamageToUnit(game.currentGameState, "JTL_250", targetPlayId, 1, game.gameLog, pending.player);
       }
       break;
     }
@@ -25217,6 +25482,7 @@ function applyAbilityEffect(
         controller: poe100.controller,
       });
       game.gameLog.push(`${CardTitle("JTL_100")} attached as a Pilot upgrade to ${CardTitle(vehicle100.cardId)}.`);
+      queuePilotAttachReaction(game.currentGameState, vehicle100, "JTL_100");
       updateDefeatedPlayers(game.currentGameState);
       return pending.continuation ?? null;
     }
@@ -25239,6 +25505,7 @@ function applyAbilityEffect(
         controller: sidon213.controller,
       });
       game.gameLog.push(`${CardTitle("JTL_213")} attached as a Pilot upgrade to ${CardTitle(vehicle213.cardId)}.`);
+      queuePilotAttachReaction(gs213, vehicle213, "JTL_213");
       // Unlike the friendly-side attaches above, this upgrade is a DEBUFF: -2/-2 can take the host
       // to 0 HP, so the board has to be swept before handing control back.
       return sweepDeadUnits(gs213, game.gameLog, pending.continuation ?? null);
@@ -25260,6 +25527,7 @@ function applyAbilityEffect(
         controller: pending.player!,
       });
       game.gameLog.push(`L3-37 attached as a pilot upgrade to ${CardTitle(vehicle.cardId)}.`);
+      queuePilotAttachReaction(game.currentGameState, vehicle, "JTL_049");
 
       updateDefeatedPlayers(game.currentGameState);
       const nextPendingL3 = pending.continuation ?? null;

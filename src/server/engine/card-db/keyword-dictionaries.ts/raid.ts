@@ -217,6 +217,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     case "TWI_254": amount += 1; break; //Volunteer Soldier (TWI reprint)
     case "HMW_039": amount += 1; break; //Mother Talzin (Pledged to the Sisterhood)
     case "HMW_131": amount += 1; break; //Soaring Can-Cell
+    case "LAW_035": amount += 1; break; //Ezra Bridger (Spectre Six)
     case "HMW_208": amount += 1; break; //Luke Skywalker (Dreaming Farmboy)
     case "HMW_167": amount += 3; break; //Dune Sea Nomads
     case "HMW_106": amount += 1; break; //Secessionist Convert

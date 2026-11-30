@@ -1,6 +1,6 @@
 import { PlayerId } from "@/lib/engine/core-models";
 import { Unit } from "@/server/engine/unit";
-import { ChooseIndirectTargetPending, OnAttackOrderPending, OnAttackTriggerEntry, PendingResolution, ResolveAttackPending, SpreadDamagePending, GiveXpMultiplePending, SpreadHealPending, MillPending, AbilityTargetPending, AbilityOptionPending, DiscardFromHandPending } from "@/server/engine/pending-resolution";
+import { ChooseOnePending, ChooseIndirectTargetPending, OnAttackOrderPending, OnAttackTriggerEntry, PendingResolution, ResolveAttackPending, SpreadDamagePending, GiveXpMultiplePending, SpreadHealPending, MillPending, AbilityTargetPending, AbilityOptionPending, DiscardFromHandPending } from "@/server/engine/pending-resolution";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
 import { CreateTieFighter } from "@/server/engine/token-helpers";
 import { ExhaustUnitByAbility, AhsokasLightsabersOffer, NuteGunrayOffer, DefeatableUpgradePlayIds, EnfysNest198Offer, CovetousRivalsOffer, XanaduBloodOffer, PreventBaseHealingThisPhase, BossNassOffer, BossLyonieOffer, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, GetUnitByPlayId, GetOtherPlayer, ReadyUnit, CardsDrawnThisPhase, buildIndirectDamage, AllGroundUnits, AllSpaceUnits, AllUnits, IsCoordinateActive, DealDamageToBase, GetBaseDamage, GetGame, GetHand, GetUnitsForPlayer, GetPlayer, GetLeaderForPlayer, InitiativePlayer, TraitContains, IsLeaderUnit, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, CardWasPlayedThisPhase, HasOnAttack, UpgradeGrantsOnAttack, GetCurrentEffectsForPlayer, CanDisclose, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, DealDamageToUnit, DrawCardForPlayer, PlayerControlsCardWithTitle, PlayerHasUnitWithAspectInPlay, CanDiscloseAnyOf, SEC_004_ASPECTS, LAWBRINGER_ASPECTS, GivePowerMod, QueueWhenDiscardedTrigger, ResourceTopCardOfDeck, optionalPayResource, CreateForceToken, GiveStatModForPhase, UnitRemainingHp, NumberOfUnitsInArena, UpgradesYouControl, FriendlyUnitsAloneInArena, buildPhasmaOnMyCommandOffer, UnitArenaOf, UnitTraits, buildJarJarDamageAndHeal, AfterNonCombatUnitDamage, FriendlyUnitsWithTrait, DiscardFromTopOfDeck, buildThrawnExperience, buildLeiaDrawAndReturn, buildHanTokenDefeat, buildMaulChoice, OtherFriendlyUnitsThatEnteredPlayThisPhase, LeaderAbilitiesIgnored, negotiatorResourceShuffle } from "@/server/engine/core-functions";
@@ -1054,6 +1054,55 @@ function resolveInnateOnAttack(
         continuation,
       } satisfies DiscardFromHandPending;
     }
+    case "JTL_243": { // Quasar TIE Carrier — "On Attack: Create a TIE Fighter token."
+      const game243 = GetGame();
+      if (game243) CreateTieFighter(game243.currentGameState, attacker.controller, game243.gameLog, "JTL_243");
+      return continuation;
+    }
+    case "LAW_037": { // Han Solo (Hibernation Sick) — "On Attack: Give an Experience token to this unit."
+      const game037 = GetGame();
+      if (game037) GiveExperienceTokens(game037.currentGameState, attacker, 1, game037.gameLog, attacker.controller, "LAW_037");
+      return continuation;
+    }
+    case "LAW_032": { // Cad Bane (Now It's My Turn) — "On Attack: Defeat any number of friendly Credit
+                      // tokens. Give an Experience token to this unit for each Credit defeated."
+                      // Skipped with no Credits; the count prompt carries the unit's playId.
+      const game032 = GetGame();
+      const credits032 = game032 ? (GetPlayer(game032.currentGameState, attacker.controller).supplemental.creditTokens ?? 0) : 0;
+      if (credits032 === 0) return continuation;
+      return {
+        type: "choose-one",
+        cardId: "LAW_032_credits",
+        player: attacker.controller,
+        options: Array.from({ length: credits032 + 1 }, (_, n) => ({
+          id: String(n),
+          label: n === 0 ? "No Credit tokens" : `${n} Credit token${n > 1 ? "s" : ""}`,
+        })),
+        data: { cadBanePlayId: attacker.playId },
+        continuation,
+      } satisfies ChooseOnePending;
+    }
+    case "LAW_031": { // Bossk (Join Our Merry Band) — "On Attack: Give a unit +1/+1 for this phase.
+                      // You may give a unit –1/–1 for this phase." Any unit for both halves — the
+                      // same unit may be picked twice, and neither half waits on the other.
+      const units031 = AllUnits();
+      if (units031.length === 0) return continuation;
+      const debuff031 = optionalTarget("LAW_031_debuff", attacker.controller, units031.map(u => u.playId),
+        "Give a unit –1/–1 for this phase?", { yesLabel: "Give –1/–1", continuation });
+      return mandatoryUnitTarget("LAW_031_buff", attacker.controller, units031.map(u => u.playId), debuff031);
+    }
+    case "JTL_240": // Fett's Firespray — the On Attack half of "When Played/On Attack: Deal 1 indirect
+                    // damage to a player. If you control Boba Fett (as a unit, upgrade, or leader),
+                    // deal 2 indirect damage instead."
+      return {
+        type: "choose-indirect-target",
+        cardId: "JTL_240",
+        sourcePlayer: attacker.controller,
+        totalDamage: PlayerControlsCardWithTitle(attacker.controller, "Boba Fett") ? 2 : 1,
+        continuation,
+      } satisfies ChooseIndirectTargetPending;
+    case "JTL_250": // Sabine's Masterpiece — one effect per aspect among the units you control.
+      return buildSabinesMasterpiece(attacker.controller, continuation);
     case "SEC_087": { // Dedra Meero — "On Attack: Create a Spy token."
       const game087 = GetGame();
       if (game087) CreateSpy(game087.currentGameState, attacker.controller, game087.gameLog, "SEC_087");
@@ -3127,4 +3176,50 @@ export function R2D2FirstProtagonistMode(
     default:
       return continuation;
   }
+}
+
+/**
+ * JTL_250 Sabine's Masterpiece — "On Attack: If you control a: Vigilance unit, heal 2 damage from a
+ * base. Command unit, give an Experience token to a unit. Aggression unit, deal 1 damage to a unit
+ * or a base. Cunning unit, exhaust or ready a resource."
+ *
+ * Every bullet is its own condition, so a board with several aspects does several things, in the
+ * printed order. Built back to front so each step's continuation is the next qualifying step.
+ */
+export function buildSabinesMasterpiece(
+  player: PlayerId,
+  continuation: PendingResolution | null,
+): PendingResolution | null {
+  const game = GetGame();
+  if (!game) return continuation;
+  const gs = game.currentGameState;
+  const bases = ["player1.base", "player2.base"];
+  let next: PendingResolution | null = continuation;
+
+  if (PlayerHasUnitWithAspectInPlay(player, "Cunning")) {
+    // "a resource" names no controller, so either player's may be exhausted or readied. Only the
+    // moves that would change something are offered; resources are interchangeable.
+    const options: { id: string; label: string }[] = [];
+    for (const p of ([player, player === 1 ? 2 : 1] as PlayerId[])) {
+      const resources = GetPlayer(gs, p).resources;
+      const whose = p === player ? "your" : "an opponent's";
+      if (resources.some(r => !r.ready)) options.push({ id: `ready:${p}`, label: `Ready one of ${whose} resources` });
+      if (resources.some(r => r.ready)) options.push({ id: `exhaust:${p}`, label: `Exhaust one of ${whose} resources` });
+    }
+    if (options.length > 0) {
+      next = { type: "choose-one", cardId: "JTL_250_cunning", player, options, continuation: next } satisfies ChooseOnePending;
+    }
+  }
+  if (PlayerHasUnitWithAspectInPlay(player, "Aggression")) {
+    // Plain mandatoryTarget: the list holds bases too, which the unitsInPlay pruning would drop.
+    next = mandatoryTarget("JTL_250_aggression", player, [...AllUnits().map(u => u.playId), ...bases], next);
+  }
+  if (PlayerHasUnitWithAspectInPlay(player, "Command")) {
+    const units = AllUnits();
+    if (units.length > 0) next = mandatoryUnitTarget("JTL_250_command", player, units.map(u => u.playId), next);
+  }
+  if (PlayerHasUnitWithAspectInPlay(player, "Vigilance")) {
+    next = mandatoryTarget("JTL_250_vigilance", player, bases, next);
+  }
+  return next;
 }

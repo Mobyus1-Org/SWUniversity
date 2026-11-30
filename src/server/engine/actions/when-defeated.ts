@@ -384,6 +384,16 @@ function resolveOwnWhenDefeated(
       // Collected first, her own Bounty can defeat the friendly units listed here.
       return mandatoryUnitTarget("SHD_058_wd", player, friends058.map(u => u.playId));
     }
+    case "JTL_221": { // Stolen AT-Hauler — "Choose an opponent. For this phase, they may play this unit from
+                      // its owner's discard pile for free." The one opponent is chosen automatically. A
+                      // token is set aside rather than discarded, so it has nothing to play.
+      const game221 = GetGame();
+      if (!game221 || unit.IsTokenUnit()) return null;
+      const opponent221 = player === 1 ? 2 : 1;
+      GrantPlayFromDiscardThisPhase(game221.currentGameState, opponent221, unit.playId, true, "JTL_221", undefined, true);
+      game221.gameLog.push(`${CardTitle("JTL_221")}: Player ${opponent221} may play ${CardTitle(unit.cardId)} from its owner's discard pile for free this phase.`);
+      return null;
+    }
     case "HMW_109": { // Tireless Magnaguard — "If this unit had 5 or more power, for this phase you may
                       // play this unit from your discard pile for free and give 2 Weakness tokens
                       // to it." Power as it left play; the Weakness pair is attached by

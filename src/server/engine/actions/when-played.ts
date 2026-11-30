@@ -1,6 +1,6 @@
 import { PilotingCost } from "@/server/engine/card-db/keyword-dictionaries.ts/piloting";
 import { PlayerId } from "@/lib/engine/core-models";
-import { CheapUpgradeBounceOffer, ReadyUnit, BaylanTargets, EliteSquadOffer, NuteGunrayOffer, buildIndirectDamage, CreateForceToken, PlayerHasUnitsInHand, buildCaptainRexSentinel, AllCaptives, AllGroundUnits, AllSpaceUnits, AllUnits, GetOtherPlayer, CanDisclose, DealDamageToBase, GetGame, GetUnitByPlayId, GetUnitsForPlayer, GetPlayer, TraitContains, CardIsLeader, IsLeaderUnit, chooseAndDefeatUnit, mandatoryTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, HasTheForce, HealBaseForPlayer, GetHand, UseTheForce, DefeatableUpgradePlayIds, UnitHasWhenDefeatedAbility, PlayerHasAspectInDiscard, FindUpgradeByPlayId, ReadyUnitByPlayId, LAWBRINGER_ASPECTS, UnitImmuneToEnemyDefeat, UnitImmuneToEnemyBounce, UnitImmuneToEnemyCapture, DealDamageToUnit, CanUnitAttack, optionalPayResource, buildMultiAttack, ArenasWhereYouControlTheMostUnits, GiveStatModForPhase, UnitWasDefeatedThisPhase, EnemyNonLeadersThatAttackedBase, UnitRemainingHp, buildPurrgilUltraOffer, buildPhasmaOnMyCommandOffer, buildInvisibleHandOffer, UnitArenaOf, IsVehicleUnitCard, DiscardFromTopOfDeck, buildAnnihilatorOffer, UnitTraits, CanUnitReady, buildThrawnExperience, buildBadFeelingShield, BossNassOffer, DefeatableNonLeaderUnitsAtOrBelowHp, CovetousRivalsOffer, XanaduBloodOffer, PlayerControlsCardWithTitle, EnfysNest198Offer, ProfundityChoice, SavageOpressChoice, GetResources, FriendlyNonLeaderSharesTraitWithLeader, BossLyonieOffer, BogaDiscardPick, BaseUpgradeHolder } from "@/server/engine/core-functions";
+import { CheapUpgradeBounceOffer, ReadyUnit, BaylanTargets, EliteSquadOffer, NuteGunrayOffer, buildIndirectDamage, CreateForceToken, PlayerHasUnitsInHand, buildCaptainRexSentinel, AllCaptives, AllGroundUnits, AllSpaceUnits, AllUnits, GetOtherPlayer, CanDisclose, DealDamageToBase, GetGame, GetUnitByPlayId, GetUnitsForPlayer, GetPlayer, TraitContains, CardIsLeader, IsLeaderUnit, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, HasTheForce, HealBaseForPlayer, GetHand, UseTheForce, DefeatableUpgradePlayIds, UnitHasWhenDefeatedAbility, PlayerHasAspectInDiscard, FindUpgradeByPlayId, ReadyUnitByPlayId, LAWBRINGER_ASPECTS, UnitImmuneToEnemyDefeat, UnitImmuneToEnemyBounce, UnitImmuneToEnemyCapture, DealDamageToUnit, CanUnitAttack, optionalPayResource, buildMultiAttack, ArenasWhereYouControlTheMostUnits, GiveStatModForPhase, UnitWasDefeatedThisPhase, EnemyNonLeadersThatAttackedBase, UnitRemainingHp, buildPurrgilUltraOffer, buildPhasmaOnMyCommandOffer, buildInvisibleHandOffer, UnitArenaOf, IsVehicleUnitCard, DiscardFromTopOfDeck, buildAnnihilatorOffer, UnitTraits, CanUnitReady, buildThrawnExperience, buildBadFeelingShield, BossNassOffer, DefeatableNonLeaderUnitsAtOrBelowHp, CovetousRivalsOffer, XanaduBloodOffer, PlayerControlsCardWithTitle, EnfysNest198Offer, ProfundityChoice, SavageOpressChoice, GetResources, FriendlyNonLeaderSharesTraitWithLeader, BossLyonieOffer, BogaDiscardPick, BaseUpgradeHolder } from "@/server/engine/core-functions";
 import { onlyHopeCost, aspectPenalty, palpatinesReturnCost, spendableFor, playCost, CardIsPlayable, DiscardUnitsPlayableAtDiscount, DefeatedThisPhaseDiscardUnitsAtDiscount } from "@/server/engine/card-playability";
 import { WhenPlayedLostWithWhenDefeated, buildActOfAggressionBuff, DrawCardForPlayer, DrawCardsForPlayer, DefeatableNonLeadersWithPowerAtMost, ReadyableUnitsWithPowerAtMost, UpgradesOnEnemyUnits } from "@/server/engine/core-functions";
 import { chooseFriendlyForPowerDamage } from "@/server/engine/actions/deal-power-damage";
@@ -3207,6 +3207,89 @@ export function resolveWhenPlayed(
       if (friendly170.length === 0 || enemy170.length === 0) return null; // needs one of each
       // Step 1 picks the friendly unit; its continuation picks the enemy unit.
       return mandatoryTarget("LAW_170_friendly", player, friendly170.map(u => u.playId));
+    }
+    case "LAW_113": // Shield Drive Outfitter — "When Played: You may pay 1 resource. If you do, give a
+                    // Shield token to a unit." No offer when the resource can't be paid; the unit
+                    // list is never empty, since the Outfitter itself is a legal target.
+      return optionalPayResource("LAW_113", player,
+        "Pay 1 resource to give a Shield token to a unit?", { sourcePlayId: playId });
+    case "JTL_044": { // Echo Base Engineer — "When Played: You may give a Shield token to a damaged
+                      // Vehicle unit." Either side's; nothing to offer without one.
+      const damagedVehicles044 = AllUnits().filter(u =>
+        u.damage > 0 && TraitContains(u.cardId, "Vehicle", u.controller, u.playId));
+      if (damagedVehicles044.length === 0) return null;
+      return optionalTarget("JTL_044", player, damagedVehicles044.map(u => u.playId),
+        "Give a Shield token to a damaged Vehicle unit?", { yesLabel: "Give Shield" });
+    }
+    case "JTL_230": { // Electromagnetic Pulse — "Deal 2 damage to a Droid or Vehicle unit and exhaust it."
+      const targets230 = AllUnits().filter(u =>
+        TraitContains(u.cardId, "Droid", u.controller, u.playId) || TraitContains(u.cardId, "Vehicle", u.controller, u.playId));
+      if (targets230.length === 0) return null;
+      return mandatoryUnitTarget("JTL_230", player, targets230.map(u => u.playId));
+    }
+    case "JTL_235": { // Commandeer — "Take control of a non-leader Vehicle unit that costs 6 or less
+                      // without a Pilot on it. If you do, ready it. At the start of the next regroup
+                      // phase, return that unit to its owner's hand." A Pilot is any upgrade that
+                      // can pilot — a Pilot unit played as one, or a leader attached as one.
+      const pilotless235 = new Set([
+        ...PilotlessVehiclePlayIds(game.currentGameState, player),
+        ...PilotlessEnemyVehiclePlayIds(game.currentGameState, player),
+      ]);
+      const targets235 = AllUnits().filter(u =>
+        pilotless235.has(u.playId) && !IsLeaderUnit(u) && (CardCost(u.cardId) ?? 0) <= 6);
+      if (targets235.length === 0) return null;
+      return mandatoryUnitTarget("JTL_235", player, targets235.map(u => u.playId));
+    }
+    case "JTL_218": // Guerilla Soldier — "When Played: Deal 3 indirect damage to a player. If a base is
+                    // damaged this way, ready this unit." The player is chosen; the ready rides along
+                    // on the indirect-damage pending so it fires only when a base actually took some.
+      return {
+        type: "choose-indirect-target",
+        cardId: "JTL_218",
+        sourcePlayer: player,
+        totalDamage: 3,
+        sourcePlayId: playId,
+        readyUnitIfBaseDamaged: playId,
+        continuation: null,
+      } satisfies ChooseIndirectTargetPending;
+    case "JTL_240": // Fett's Firespray — the When Played half (On Attack lives in on-attack.ts).
+      return {
+        type: "choose-indirect-target",
+        cardId: "JTL_240",
+        sourcePlayer: player,
+        totalDamage: PlayerControlsCardWithTitle(player, "Boba Fett") ? 2 : 1,
+        continuation: null,
+      } satisfies ChooseIndirectTargetPending;
+    case "JTL_239": { // TIE Dagger Vanguard — "When Played: You may deal 2 damage to a damaged unit."
+      const damaged239 = AllUnits().filter(u => u.damage > 0);
+      if (damaged239.length === 0) return null; // nothing damaged — no prompt
+      return optionalTarget("JTL_239", player, damaged239.map(u => u.playId),
+        "You may deal 2 damage to a damaged unit.", { yesLabel: "Deal 2" });
+    }
+    case "LAW_035": { // Ezra Bridger (Spectre Six) — "When Played: You may heal 2 damage from a unit. If
+                      // you control a Aggression or Cunning unit, you may heal 4 damage instead."
+      const damaged035 = AllUnits().filter(u => u.damage > 0);
+      if (damaged035.length === 0) return null;
+      const amount035 = (PlayerHasUnitWithAspectInPlay(player, "Aggression") || PlayerHasUnitWithAspectInPlay(player, "Cunning")) ? 4 : 2;
+      return optionalTarget("LAW_035", player, damaged035.map(u => u.playId),
+        `You may heal ${amount035} damage from a unit.`, { yesLabel: `Heal ${amount035}` });
+    }
+    case "LAW_039": { // Latts Razzi (Deadly Whipmaster) — "When Played: Give a Shield token or an
+                      // Experience token to this unit. Then, she deals damage equal to her power to
+                      // an enemy ground unit." The token is given on the choice, so her power then
+                      // includes an Experience token; the damage step is built there.
+      if (!playId) return null;
+      return {
+        type: "choose-one",
+        cardId: "LAW_039_token",
+        player,
+        options: [
+          { id: "shield", label: "Give a Shield token to this unit" },
+          { id: "experience", label: "Give an Experience token to this unit" },
+        ],
+        data: { lattsPlayId: playId },
+        continuation: null,
+      } satisfies ChooseOnePending;
     }
     case "JTL_143": { // Devastator — "When Played: Deal 4 indirect damage to each opponent."
       const opponent143: PlayerId = player === 1 ? 2 : 1;
