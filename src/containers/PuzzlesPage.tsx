@@ -211,6 +211,7 @@ const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
   // Deployed leaders are units in the arena, so their Action button comes from this list too.
   "LAW_015": "Play an Underworld unit", // Jabba the Hutt (Crime Boss), deployed
   "HMW_009": "Attack with a unit (free, once a round)", // Chewbacca — Relentless Rebel, deployed
+  "LAW_084": "Discard 2: return to hand", // Krrsantan — Hit and Run
   "HMW_001": "Attack with a unit (swap Raid/Restore)", // Asajj Ventress, deployed
   "HMW_017": "Play a Villainy unit from resources", // Osha, deployed
   "HMW_002": "Play a Fringe/Underworld unit (1 less)", // Maz Kanata, deployed

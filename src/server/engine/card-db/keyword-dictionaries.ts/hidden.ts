@@ -84,6 +84,7 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
       return true;
 
     case "LAW_082"://Urrr'k
+    case "LAW_185"://Ben Solo (Facing the Light)
     case "LAW_160"://Hidden Hunters
     case "LAW_188"://Savareen Survivor
     case "LAW_209"://Nihil Stormsower

@@ -634,6 +634,63 @@ function resolveAutoOption(
       : NOTHING_TO_DO;
   }
 
+  // LAW_099 Governor's Shuttle played by the solver: "Each player chooses a unit they control. Defeat those
+  // units." P2 offers the one they lose least by — the cheapest non-Sentinel unit.
+  if (pending.type === "ability-target" && pending.cardId === "LAW_099_p2" && pending.player === 2) {
+    const targetPlayId = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "give-up");
+    return targetPlayId
+      ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [targetPlayId] } }
+      : NOTHING_TO_DO;
+  }
+  // LAW_093 Rio Durant bounced one of P2's units: P2 (its owner) always replays it for free, with Shielded.
+  if (pending.type === "play-from-hand" && pending.cardId === "LAW_093_play" && pending.player === 2) {
+    const index = pending.eligibleHandIndices?.[0];
+    return index === undefined
+      ? NOTHING_TO_DO
+      : { dispatchType: "choose-target", dispatchData: { targetZones: ["Hand"], targetPlayers: [2], targetIndices: [index] } };
+  }
+  // LAW_142 Scarif Lieutenant / LAW_185 Ben Solo (P2's, When Defeated): the first legal friendly unit — a
+  // buff or ready for P2's own side that the solver can't influence beyond what the board already shows.
+  if (pending.type === "ability-target" && (pending.cardId === "LAW_142" || pending.cardId === "LAW_185") && pending.player === 2) {
+    return pending.fromPlayIds[0]
+      ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [pending.fromPlayIds[0]] } }
+      : NOTHING_TO_DO;
+  }
+  // LAW_195 Overcharged Transport (P2's, When Defeated): always defeat an upgrade on one of the solver's units.
+  if (pending.type === "ability-option" && pending.cardId === "LAW_195" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+  }
+  if (pending.type === "ability-target" && pending.cardId === "LAW_195" && pending.player === 2) {
+    const solverUpgrade = pending.fromPlayIds.find(id => gameState.player1.groundArena.concat(gameState.player1.spaceArena)
+      .some(u => u.upgrades.some(up => up.playId === id)));
+    return solverUpgrade
+      ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [solverUpgrade] } }
+      : NOTHING_TO_DO;
+  }
+  // LAW_080 Luke Skywalker (Profit or Be Destroyed) played by the solver: "An opponent chooses one: they
+  // create a Credit token and he readies, or you may deal 5 damage to a unit." P2 takes the Credit — it
+  // costs the solver nothing a one-turn puzzle can use, while the 5 damage is the solver's to use.
+  if (pending.type === "choose-one" && pending.cardId === "LAW_080" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "credit" } };
+  }
+  // LAW_091 Val (When Defeated, P2's): "Give a Shield token to an enemy unit" — P2's enemy is a solver unit.
+  if (pending.type === "ability-target" && pending.cardId === "LAW_091_wd" && pending.player === 2) {
+    const targetPlayId = pickOpponentTargetAmongMyUnits(pending.fromPlayIds, gameState, { preferUnguardedArena: true });
+    return targetPlayId
+      ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [targetPlayId] } }
+      : NOTHING_TO_DO;
+  }
+  // LAW_047 Baze Malbus (P2's) healed by the solver: always deal the damage, aimed at a solver unit.
+  if (pending.type === "ability-option" && pending.cardId === "LAW_047" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: solverHasAnyUnit(gameState) ? "Yes" : "No" } };
+  }
+  if (pending.type === "ability-target" && pending.cardId === "LAW_047" && pending.player === 2) {
+    const targetPlayId = pickOpponentTargetAmongMyUnits(pending.fromPlayIds, gameState, { preferUnguardedArena: true });
+    return targetPlayId
+      ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [targetPlayId] } }
+      : NOTHING_TO_DO;
+  }
+
   // SHD_014 Cad Bane (either side): "an opponent chooses a unit they control. Deal N damage to it."
   // P2 picks which of their own units eats it — see pickOpponentOwnUnit's "soak" mode.
   if (pending.type === "ability-target" && pending.cardId === "SHD_014" && pending.player === 2) {

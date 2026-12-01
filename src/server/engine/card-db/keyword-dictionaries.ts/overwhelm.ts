@@ -212,6 +212,8 @@ export function HasOverwhelm(cardId: string,
     case "LOF_120"://Trident Assault Ship
     case "SEC_081"://Major Partagaz
     case "LAW_032"://Cad Bane (Now It's My Turn)
+    case "LAW_054"://Maul (Master of the Shadow Collective)
+    case "LAW_084"://Krrsantan (Hit and Run)
     case "LAW_038"://Lepi Lookout
     case "LAW_081"://Sullustan Sapper
     case "LAW_162"://Beach Patrol AT-ACT

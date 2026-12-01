@@ -62,6 +62,21 @@ export function GetCardInPlay(playId: string, player?: PlayerId): CardInPlay | n
   return allCardsInPlay.find((card) => card.playId === playId) || null;
 }
 
+/**
+ * The Credit tokens `player` can actually SPEND. LAW_117 Conveyex Security Captain — "Enemy Credit tokens
+ * lose all abilities": a Credit's only ability is "defeat this to pay 1 resource less", so while the
+ * opponent controls a live Captain none of the player's Credits can be used to pay (they can still be
+ * defeated by other effects, e.g. Taramyn or Arvel).
+ */
+export function UsableCreditTokens(gs: GameState, player: PlayerId): number {
+  const held = (player === 1 ? gs.player1 : gs.player2).supplemental.creditTokens ?? 0;
+  if (held === 0) return 0;
+  const foe = player === 1 ? gs.player2 : gs.player1;
+  const silenced = [...foe.groundArena, ...foe.spaceArena]
+    .some(u => u.cardId === "LAW_117" && !Unit.FromInterface(u).LostAbilities());
+  return silenced ? 0 : held;
+}
+
 export function PlayerControlsCardWithTitle(player: PlayerId, title: string): boolean {
   const game = GetGame();
   if (!game) {
@@ -1735,7 +1750,7 @@ export function UnitHasWhenDefeatedAbility(unit: Unit): boolean {
   if (unit.LostAbilities() || WhenDefeatedAbilitiesSuppressed()) return false;
   if (CardText(unit.cardId).includes("When Defeated")) return true;
   // Upgrades whose text grants the attached unit a When Defeated.
-  if (unit.upgrades.some(u => ["TWI_218", "TWI_169", "SHD_053", "SHD_104", "IC27_085", "SEC_156", "LAW_201", "TS26_52", "TS26_35"].includes(u.cardId))) return true;
+  if (unit.upgrades.some(u => ["TWI_218", "TWI_169", "SHD_053", "SHD_104", "IC27_085", "SEC_156", "LAW_201", "LAW_141", "TS26_52", "TS26_35"].includes(u.cardId))) return true;
   // TWI_129 In Defense of Kamino — granted for the phase to each friendly Republic unit.
   if (GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "TWI_129" && e.targetPlayId === unit.playId)) return true;
   // TWI_103 Pyrrhic Assault — "For this phase, each friendly unit gains 'When Defeated: …'."
@@ -2532,6 +2547,12 @@ const OPPONENT_DREW_UNITS = new Set([
 export function QueueOpponentDrewReaction(gs: GameState, drawingPlayer: PlayerId): void {
   // "During the action phase" — the regroup draw must not trigger it.
   if (gs.gamePhase !== "ActionPhase") return;
+  // "When YOU draw 1 or more cards during the action phase" — LAW_052 The Mandalorian. One trigger
+  // per draw event, however many cards it drew, so it is queued here with the opponent's reactions.
+  for (const u of GetUnitsForPlayer(drawingPlayer)) {
+    if (u.cardId !== "LAW_052" || Unit.FromInterface(u).LostAbilities()) continue;
+    gs.triggerBag.push({ triggerType: "you-drew", cardId: u.cardId, fromPlayer: drawingPlayer, playId: u.playId, nested: true });
+  }
   const reactor: PlayerId = drawingPlayer === 1 ? 2 : 1;
   for (const u of GetUnitsForPlayer(reactor)) {
     if (!OPPONENT_DREW_UNITS.has(u.cardId) || Unit.FromInterface(u).LostAbilities()) continue;
@@ -2788,6 +2809,19 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "IC27_104": //The Inquisitor's TIE — On Attack: each player with 4+ cards in hand discards one
     case "IC27_159": //Princess Leia (Calculated Distraction) — When Played/On Attack: exhaust up to 2 units
     case "IC27_138": //Banshee (Scream Machine) — On Attack: may search the top 5 for a non-unit card, put it on top
+    case "LAW_095": //Finn (Looking Closer) — On Attack: may Shield a non-unique unit
+    case "LAW_107": //Swoop Bike Marauder — On Attack: draw a card
+    case "LAW_158": //Khetanna — When Played/On Attack: next Underworld unit costs 1 less
+    case "LAW_163": //The Sarlacc of Carkoon — On Attack: unit from discard to deck bottom → damage = its power
+    case "LAW_178": //Persecutor — When Played/On Attack: choose an arena, may deal 3 to each unit in it
+    case "LAW_182": //Weazel — On Attack: another friendly unit gains Raid 2
+    case "LAW_184": //Aerie — On Attack: 2 damage to an enemy ground unit and 2 to a base
+    case "LAW_191": //Arvel Skeen — When Played/On Attack: may defeat a Credit → 1 damage to a unit or base
+    case "LAW_221": //Lieutenant Gorn — On Attack: take control of an enemy Credit token
+    case "LAW_224": //Liberty — When Played/On Attack: exhaust an enemy unit, return its cheap upgrades
+    case "LAW_064": //Zuckuss (Dangerous) — On Attack: with another Bounty Hunter, may deal damage = power to a ground unit
+    case "LAW_068": //Millennium Falcon (Dodging Patrols) — On Attack: may give a space unit –2/–0 and a ground unit +2/+0
+    case "LAW_076": //Vult Skerris's Defender — On Attack: may deal 1 damage to a space unit and exhaust it
     case "JTL_243": //Quasar TIE Carrier — On Attack: create a TIE Fighter token
     case "LAW_037": //Han Solo (Hibernation Sick) — On Attack: XP to this unit
     case "LAW_032": //Cad Bane (Now It's My Turn) — On Attack: defeat Credits → XP per Credit
@@ -3351,6 +3385,8 @@ function ImmunityGrants(unit: UnitInterface): string[] {
   // JTL_103 Chewbacca (Faithful First Mate) — "can't be defeated or returned to hand by enemy card
   // abilities", printed on the unit and granted to the vehicle it pilots.
   if (unit.cardId === "JTL_103" || unit.upgrades?.some(u => u.cardId === "JTL_103")) grants.push("JTL_103");
+  // LAW_149 Rey (Skywalker) — "This unit can't be defeated by enemy card abilities."
+  if (unit.cardId === "LAW_149") grants.push("LAW_149");
   return grants;
 }
 
@@ -3774,6 +3810,11 @@ export function HealUnit(gs: GameState, unit: UnitInterface, amount: number): nu
   const healed = Math.min(Math.max(0, amount), unit.damage);
   if (healed <= 0) return 0;
   unit.damage -= healed;
+  // LAW_047 Baze Malbus — "When 1 or more damage is healed from this unit: You may deal that much damage
+  // to a unit." The amount rides on the trigger, since the heal has already happened by the time it resolves.
+  if (unit.cardId === "LAW_047" && !Unit.FromInterface(unit).LostAbilities()) {
+    gs.triggerBag.push({ triggerType: "when-unit-healed", cardId: "LAW_047", fromPlayer: unit.controller, playId: unit.playId, context: { amount: healed }, nested: true });
+  }
   if (unit.cardId === "JTL_062" && !Unit.FromInterface(unit).LostAbilities()) {
     gs.triggerBag.push({ triggerType: "when-unit-healed", cardId: "JTL_062", fromPlayer: unit.controller, playId: unit.playId, nested: true });
   }
@@ -4300,7 +4341,7 @@ export function optionalPayResource(
 ): AbilityOptionPending | null {
   const gs = GetGameState();
   const p = player === 1 ? gs.player1 : gs.player2;
-  const spendable = p.resources.filter(r => r.ready).length + (p.supplemental.creditTokens ?? 0);
+  const spendable = p.resources.filter(r => r.ready).length + UsableCreditTokens(gs, player);
   if (spendable < 1) return null;
   return {
     type: "ability-option",

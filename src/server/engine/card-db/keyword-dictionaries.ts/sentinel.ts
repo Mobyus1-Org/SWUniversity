@@ -112,6 +112,8 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
     switch(cardId) {
       //conditional sentinel
       //Spark of Rebellion
+      case "LAW_105"://Sentinel while this unit is upgraded (a token counts)
+        return unit.upgrades.length > 0;
       case "SOR_211"://Gamorrean Guards
         return PlayerHasUnitWithAspectInPlay(player, "Cunning", true, playId);
       case "HMW_259"://Pack Guardian — while ready
@@ -292,6 +294,10 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
     case "SEC_098"://Captain Typho
     case "SEC_262"://Ando Commission
     case "LAW_036"://Obi-Wan Kenobi (Protector of Felucia)
+    case "LAW_047"://Baze Malbus (Good Luck)
+    case "LAW_121"://Canto Bight Security
+    case "LAW_224"://Liberty (Draw Their Fire!)
+    case "LAW_092"://Two-Faced Troig
     case "LAW_254"://Stalwart Fleet Trooper
     case "LAW_045"://Zeb Orellios
     case "LAW_049"://Bith Brute

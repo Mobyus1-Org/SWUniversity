@@ -508,6 +508,10 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
           abilities.push(cardId);
         }
         break;
+      case "LAW_084": // Krrsantan (Hit and Run) — Action [discard 2 cards from your hand]: the discard is a cost, so
+                      // with fewer than 2 cards in hand the Action can't be used.
+        if (GetHand(player).length >= 2) abilities.push(cardId);
+        break;
       case "HMW_009": { // Chewbacca (deployed) — plain "Action:", free, once each round.
         const attackers009 = GetUnitsForPlayer(player).filter(u => CanUnitAttack(u));
         const used009 = game.currentGameState.currentEffects.some(
@@ -905,6 +909,7 @@ export function ActionAbilityExhausts(abilityId: string): boolean {
     case "HMW_017":   // Osha (deployed) — plain "Action:"; her leader side exhausts inline
     case "HMW_002":   // Maz Kanata (deployed) — plain "Action:"; leader side exhausts inline
     case "HMW_001":   // Asajj Ventress (deployed) — plain "Action:"; leader side exhausts inline
+    case "LAW_084":   // Krrsantan (Hit and Run) — "Action [discard 2 cards from your hand]", no Exhaust in the cost
     case "HMW_009":   // Chewbacca (deployed) — plain "Action:", limited once each round
     case "SHD_017":   // Lando Calrissian (deployed) — plain "Action:", limited once each round
     case "SHD_087-1": // Crosshair — "Action [2 resources]", no exhaust in the cost

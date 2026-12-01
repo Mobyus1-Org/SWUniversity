@@ -1,6 +1,6 @@
 import { PilotingCost } from "@/server/engine/card-db/keyword-dictionaries.ts/piloting";
 import { PlayerId } from "@/lib/engine/core-models";
-import { CheapUpgradeBounceOffer, ReadyUnit, BaylanTargets, EliteSquadOffer, NuteGunrayOffer, buildIndirectDamage, CreateForceToken, PlayerHasUnitsInHand, buildCaptainRexSentinel, AllCaptives, AllGroundUnits, AllSpaceUnits, AllUnits, GetOtherPlayer, CanDisclose, DealDamageToBase, GetGame, GetUnitByPlayId, GetUnitsForPlayer, GetPlayer, TraitContains, CardIsLeader, IsLeaderUnit, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, HasTheForce, HealBaseForPlayer, GetHand, UseTheForce, DefeatableUpgradePlayIds, UnitHasWhenDefeatedAbility, PlayerHasAspectInDiscard, FindUpgradeByPlayId, ReadyUnitByPlayId, LAWBRINGER_ASPECTS, UnitImmuneToEnemyDefeat, UnitImmuneToEnemyBounce, UnitImmuneToEnemyCapture, DealDamageToUnit, CanUnitAttack, optionalPayResource, buildMultiAttack, ArenasWhereYouControlTheMostUnits, GiveStatModForPhase, UnitWasDefeatedThisPhase, EnemyNonLeadersThatAttackedBase, UnitRemainingHp, buildPurrgilUltraOffer, buildPhasmaOnMyCommandOffer, buildInvisibleHandOffer, UnitArenaOf, IsVehicleUnitCard, DiscardFromTopOfDeck, buildAnnihilatorOffer, UnitTraits, CanUnitReady, buildThrawnExperience, buildBadFeelingShield, BossNassOffer, DefeatableNonLeaderUnitsAtOrBelowHp, CovetousRivalsOffer, XanaduBloodOffer, PlayerControlsCardWithTitle, EnfysNest198Offer, ProfundityChoice, SavageOpressChoice, GetResources, FriendlyNonLeaderSharesTraitWithLeader, BossLyonieOffer, BogaDiscardPick, BaseUpgradeHolder } from "@/server/engine/core-functions";
+import { UpgradeImmuneToEnemyAbilities, CheapUpgradeBounceOffer, ReadyUnit, BaylanTargets, EliteSquadOffer, NuteGunrayOffer, buildIndirectDamage, CreateForceToken, PlayerHasUnitsInHand, buildCaptainRexSentinel, AllCaptives, AllGroundUnits, AllSpaceUnits, AllUnits, GetOtherPlayer, CanDisclose, DealDamageToBase, GetGame, GetUnitByPlayId, GetUnitsForPlayer, GetPlayer, TraitContains, CardIsLeader, IsLeaderUnit, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, HasTheForce, HealBaseForPlayer, GetHand, UseTheForce, DefeatableUpgradePlayIds, UnitHasWhenDefeatedAbility, PlayerHasAspectInDiscard, FindUpgradeByPlayId, ReadyUnitByPlayId, LAWBRINGER_ASPECTS, UnitImmuneToEnemyDefeat, UnitImmuneToEnemyBounce, UnitImmuneToEnemyCapture, DealDamageToUnit, CanUnitAttack, optionalPayResource, buildMultiAttack, ArenasWhereYouControlTheMostUnits, GiveStatModForPhase, UnitWasDefeatedThisPhase, EnemyNonLeadersThatAttackedBase, UnitRemainingHp, buildPurrgilUltraOffer, buildPhasmaOnMyCommandOffer, buildInvisibleHandOffer, UnitArenaOf, IsVehicleUnitCard, DiscardFromTopOfDeck, buildAnnihilatorOffer, UnitTraits, CanUnitReady, buildThrawnExperience, buildBadFeelingShield, BossNassOffer, DefeatableNonLeaderUnitsAtOrBelowHp, CovetousRivalsOffer, XanaduBloodOffer, PlayerControlsCardWithTitle, EnfysNest198Offer, ProfundityChoice, SavageOpressChoice, GetResources, FriendlyNonLeaderSharesTraitWithLeader, BossLyonieOffer, BogaDiscardPick, BaseUpgradeHolder } from "@/server/engine/core-functions";
 import { onlyHopeCost, aspectPenalty, palpatinesReturnCost, spendableFor, playCost, CardIsPlayable, DiscardUnitsPlayableAtDiscount, DefeatedThisPhaseDiscardUnitsAtDiscount } from "@/server/engine/card-playability";
 import { WhenPlayedLostWithWhenDefeated, buildActOfAggressionBuff, DrawCardForPlayer, DrawCardsForPlayer, DefeatableNonLeadersWithPowerAtMost, ReadyableUnitsWithPowerAtMost, UpgradesOnEnemyUnits } from "@/server/engine/core-functions";
 import { chooseFriendlyForPowerDamage } from "@/server/engine/actions/deal-power-damage";
@@ -3208,6 +3208,177 @@ export function resolveWhenPlayed(
       // Step 1 picks the friendly unit; its continuation picks the enemy unit.
       return mandatoryTarget("LAW_170_friendly", player, friendly170.map(u => u.playId));
     }
+    case "LAW_040": { // Taramyn Barcona (Eyes Front!) — "When Played: You may defeat a Credit token
+                      // (belonging to any player). If you do, give an Experience token to this unit
+                      // and another friendly unit." Only players who actually hold a Credit are offered.
+      if (!playId) return null;
+      const options040 = ([1, 2] as PlayerId[])
+        .filter(p => (GetPlayer(game.currentGameState, p).supplemental.creditTokens ?? 0) > 0)
+        .map(p => ({ id: `p${p}`, label: p === player ? "Defeat one of your Credit tokens" : "Defeat one of your opponent's Credit tokens" }));
+      if (options040.length === 0) return null;
+      options040.push({ id: "none", label: "Don't defeat a Credit token" });
+      return { type: "choose-one", cardId: "LAW_040_credit", player, options: options040, data: { taramynPlayId: playId }, continuation: null } satisfies ChooseOnePending;
+    }
+    case "LAW_041": { // Nothing Left to Fear — "Choose a friendly unit and give it +2/+2 for this phase.
+                      // Then, you may defeat a non-leader unit with power equal to or less than the chosen unit."
+      const friendly041 = GetUnitsForPlayer(player);
+      if (friendly041.length === 0) return null;
+      return mandatoryUnitTarget("LAW_041_buff", player, friendly041.map(u => u.playId));
+    }
+    case "LAW_043": { // Shadow Cloaking — "Ready a unit and give a Shield token to it."
+      const units043 = AllUnits();
+      if (units043.length === 0) return null;
+      return mandatoryUnitTarget("LAW_043", player, units043.map(u => u.playId));
+    }
+    case "LAW_065": { // 4-LOM (Devious) — "When Played: You may attack with a friendly Bounty Hunter unit,
+                      // even if it's exhausted. It can't attack bases for this attack." He is a Bounty
+                      // Hunter himself, so the list is never empty while he is in play.
+      const hunters065 = GetUnitsForPlayer(player).filter(u =>
+        CanUnitAttack(u) && TraitContains(u.cardId, "Bounty Hunter", u.controller, u.playId));
+      if (hunters065.length === 0) return null;
+      return optionalTarget("LAW_065", player, hunters065.map(u => u.playId),
+        "Attack with a friendly Bounty Hunter (even if exhausted, not a base)?", { yesLabel: "Attack" });
+    }
+    case "LAW_067": { // Jyn Erso (Take the Next Chance) — "Either give an Experience token to a unit or exhaust a unit."
+      if (AllUnits().length === 0) return null;
+      return {
+        type: "choose-one",
+        cardId: "LAW_067_mode",
+        player,
+        options: [{ id: "xp", label: "Give an Experience token to a unit" }, { id: "exhaust", label: "Exhaust a unit" }],
+        continuation: null,
+      } satisfies ChooseOnePending;
+    }
+    case "LAW_069": { // The Ghost (Home of the Spectres) — "You may give an Experience token and a Shield
+                      // token to a unit. If you control a Vigilance or Aggression unit, you may give them
+                      // to each of up to 2 units instead." The second unit is offered after the first.
+      const units069 = AllUnits();
+      if (units069.length === 0) return null;
+      const two069 = PlayerHasUnitWithAspectInPlay(player, "Vigilance") || PlayerHasUnitWithAspectInPlay(player, "Aggression");
+      return optionalTarget(two069 ? "LAW_069_2a" : "LAW_069_1", player, units069.map(u => u.playId),
+        two069 ? "Give an Experience token and a Shield token to each of up to 2 units?"
+               : "Give an Experience token and a Shield token to a unit?", { yesLabel: "Give tokens" });
+    }
+    case "LAW_080": { // Luke Skywalker (Profit or Be Destroyed) — "An opponent chooses one: They create a
+                      // Credit token. Ready this unit. / You may deal 5 damage to a unit." The OPPONENT answers.
+      if (!playId) return null;
+      return {
+        type: "choose-one",
+        cardId: "LAW_080",
+        player: player === 1 ? 2 : 1,
+        options: [
+          { id: "credit", label: "You create a Credit token; their unit readies" },
+          { id: "damage", label: "They may deal 5 damage to a unit" },
+        ],
+        data: { lukePlayId: playId, lukeController: player },
+        continuation: null,
+      } satisfies ChooseOnePending;
+    }
+    case "LAW_085": { // You Hold This — "Choose a friendly non-leader unit. An opponent takes control of it.
+                      // If they do, deal 4 damage to another unit in the same arena."
+      const friendly085 = GetUnitsForPlayer(player).filter(u => !IsLeaderUnit(u));
+      if (friendly085.length === 0) return null;
+      return mandatoryUnitTarget("LAW_085", player, friendly085.map(u => u.playId));
+    }
+    case "LAW_089": { // Kanan Jarrus (Spectre One) — "You may return a non-leader unit that costs 2 or less to
+                      // its owner's hand. If you control a Command or Aggression unit, you may return a
+                      // non-leader unit that costs 4 or less instead."
+      const limit089 = (PlayerHasUnitWithAspectInPlay(player, "Command") || PlayerHasUnitWithAspectInPlay(player, "Aggression")) ? 4 : 2;
+      const returnable089 = bounceableUnits(player).filter(u => (CardCost(u.cardId) ?? 0) <= limit089);
+      if (returnable089.length === 0) return null;
+      return optionalTarget("LAW_089", player, returnable089.map(u => u.playId),
+        `Return a non-leader unit that costs ${limit089} or less to its owner's hand?`, { yesLabel: "Return" });
+    }
+    case "LAW_091": { // Val (It's Been a Ride, Babe) — "When Played: Give a Shield token to another friendly unit."
+      const others091 = GetUnitsForPlayer(player).filter(u => u.playId !== playId);
+      if (others091.length === 0) return null;
+      return mandatoryUnitTarget("LAW_091_wp", player, others091.map(u => u.playId));
+    }
+    case "LAW_092": { // Two-Faced Troig — "When Played: You may have an opponent take control of this unit.
+                      // If you do, create 2 Credit tokens."
+      if (!playId) return null;
+      return {
+        type: "ability-option",
+        cardId: "LAW_092",
+        player,
+        sourcePlayId: playId,
+        helperText: "Have the opponent take control of this unit to create 2 Credit tokens?",
+        yesLabel: "Give it away",
+        noLabel: "Keep it",
+        onYes: null,
+        continuation: null,
+      } satisfies AbilityOptionPending;
+    }
+    case "LAW_093": { // Rio Durant (Beckett's Right Hands) — "When Played: You may return a non-leader unit that
+                      // costs 3 or less to its owner's hand. Then, its owner may play it for free. It gains
+                      // Shielded for this phase." The replay is offered to the OWNER, once it is in their hand.
+      const returnable093 = bounceableUnits(player).filter(u => (CardCost(u.cardId) ?? 0) <= 3);
+      if (returnable093.length === 0) return null;
+      return optionalTarget("LAW_093", player, returnable093.map(u => u.playId),
+        "Return a non-leader unit that costs 3 or less to its owner's hand?", { yesLabel: "Return" });
+    }
+    case "LAW_099": { // Governor's Shuttle — "When Played: Each player chooses a unit they control. Defeat those
+                      // units." Mandatory; the player's own choice first, then the opponent's, then both fall.
+      const mine099 = GetUnitsForPlayer(player);
+      const theirs099 = GetUnitsForPlayer(GetOtherPlayer(player));
+      if (mine099.length > 0) return mandatoryUnitTarget("LAW_099_p1", player, mine099.map(u => u.playId));
+      if (theirs099.length > 0) return mandatoryUnitTarget("LAW_099_p2", GetOtherPlayer(player), theirs099.map(u => u.playId));
+      return null;
+    }
+    case "LAW_102": { // Choke on Aspirations — "Deal up to 5 damage to a friendly non-Vehicle unit. If it survives,
+                      // heal damage from your base equal to the damage dealt this way."
+      const targets102 = GetUnitsForPlayer(player).filter(u => !TraitContains(u.cardId, "Vehicle", u.controller, u.playId));
+      if (targets102.length === 0) return null;
+      return mandatoryUnitTarget("LAW_102", player, targets102.map(u => u.playId));
+    }
+    case "LAW_106": { // Defiant Scrapper — "When Played: You may defeat an enemy Credit token."
+      const foe106 = GetOtherPlayer(player);
+      if ((GetPlayer(game.currentGameState, foe106).supplemental.creditTokens ?? 0) === 0) return null;
+      return {
+        type: "ability-option",
+        cardId: "LAW_106",
+        player,
+        helperText: "Defeat an enemy Credit token?",
+        yesLabel: "Defeat it",
+        noLabel: "Skip",
+        onYes: null,
+        continuation: null,
+      } satisfies AbilityOptionPending;
+    }
+    case "LAW_130": { // Betrayed Trust — "Choose an enemy unit. For this phase, that unit can't deal combat damage."
+      const enemies130 = GetUnitsForPlayer(GetOtherPlayer(player));
+      if (enemies130.length === 0) return null;
+      return mandatoryUnitTarget("LAW_130", player, enemies130.map(u => u.playId));
+    }
+    case "LAW_131": { // Incapacitate — "Give a unit –2/–2 for this phase."
+      const units131 = AllUnits();
+      if (units131.length === 0) return null;
+      return mandatoryUnitTarget("LAW_131", player, units131.map(u => u.playId));
+    }
+    case "LAW_137": { // Ruthless Duo — "When Played: If you control another Villainy unit, you may deal 2 damage to a ground unit."
+      if (!PlayerHasUnitWithAspectInPlay(player, "Villainy", true, playId)) return null;
+      const ground137 = AllGroundUnits();
+      if (ground137.length === 0) return null;
+      return optionalTarget("LAW_137", player, ground137.map(u => u.playId), "Deal 2 damage to a ground unit?", { yesLabel: "Deal 2" });
+    }
+    case "LAW_144": { // Phantom (Spectre Shuttle) — "When Played: You may play a Heroism unit from your hand (paying
+                      // its cost) and give an Experience token to it." Only affordable Heroism units are offered.
+      const hand144 = GetHand(player);
+      const eligible144 = hand144
+        .map((c, i) => ({ c, i }))
+        .filter(({ c }) => CardType(c.cardId) === "Unit" && CardAspects(c.cardId).includes("Heroism")
+          && spendableFor(game.currentGameState, player) >= playCost(game.currentGameState, player, c.cardId))
+        .map(({ i }) => i);
+      if (eligible144.length === 0) return null;
+      return { type: "play-from-hand", cardId: "LAW_144", player, eligibleHandIndices: eligible144, optional: true } satisfies PlayFromHandPending;
+    }
+    case "LAW_148": // Smuggler's YT-2400 — "When Played: You may pay 1 resource. If you do, this unit gets +1/+1 for this phase."
+      return optionalPayResource("LAW_148", player, "Pay 1 resource to give this unit +1/+1 for this phase?", { sourcePlayId: playId });
+    case "LAW_178": return law178Offer(player, null);
+    case "LAW_185": return law185Offer(player, playId, null);
+    case "LAW_191": return law191Offer(player, null);
+    case "LAW_195": return law195Offer(player, null);
+    case "LAW_224": return law224Offer(player, null);
     case "LAW_113": // Shield Drive Outfitter — "When Played: You may pay 1 resource. If you do, give a
                     // Shield token to a unit." No offer when the resource can't be paid; the unit
                     // list is never empty, since the Outfitter itself is a legal target.
@@ -5605,4 +5776,70 @@ export function buildTwinsSentinel(
   if (others.length === 0) return null;
   return optionalTarget("ASH_127", player, others.map(u => u.playId),
     "Give another friendly unit Sentinel for this phase?", { yesLabel: "Give Sentinel", continuation });
+}
+
+
+// ---------------------------------------------------------------------------------------------------
+// Shared "When Played / On Attack / When Defeated" offers — one body, three entry points.
+// ---------------------------------------------------------------------------------------------------
+
+/**
+ * LAW_178 Persecutor — "Choose an arena. You may deal 3 damage to each unit in that arena." The choice is
+ * the arena, with a third option for declining the "may".
+ */
+export function law178Offer(player: PlayerId, continuation: PendingResolution | null): PendingResolution | null {
+  if (AllUnits().length === 0) return continuation;
+  return {
+    type: "choose-one",
+    cardId: "LAW_178",
+    player,
+    options: [
+      { id: "Ground", label: "Deal 3 damage to each unit in the ground arena" },
+      { id: "Space", label: "Deal 3 damage to each unit in the space arena" },
+      { id: "none", label: "Don't deal damage" },
+    ],
+    continuation,
+  } satisfies ChooseOnePending;
+}
+
+/**
+ * LAW_191 Arvel Skeen — "You may defeat a Credit token (belonging to any player). If you do, deal 1 damage to
+ * a unit or base." Only players who hold a Credit are offered.
+ */
+export function law191Offer(player: PlayerId, continuation: PendingResolution | null): PendingResolution | null {
+  const game = GetGame();
+  if (!game) return continuation;
+  const options = ([1, 2] as PlayerId[])
+    .filter(p => (GetPlayer(game.currentGameState, p).supplemental.creditTokens ?? 0) > 0)
+    .map(p => ({ id: `p${p}`, label: p === player ? "Defeat one of your Credit tokens" : "Defeat one of your opponent's Credit tokens" }));
+  if (options.length === 0) return continuation;
+  options.push({ id: "none", label: "Don't defeat a Credit token" });
+  return { type: "choose-one", cardId: "LAW_191_credit", player, options, continuation } satisfies ChooseOnePending;
+}
+
+/** LAW_195 Overcharged Transport — "You may defeat an upgrade attached to a space unit." */
+export function law195Offer(player: PlayerId, continuation: PendingResolution | null): PendingResolution | null {
+  const game = GetGame();
+  if (!game) return continuation;
+  const upgrades = AllUnits()
+    .filter(u => UnitArenaOf(game.currentGameState, u.playId) === "Space")
+    .flatMap(u => u.upgrades
+      .filter(up => !(UpgradeImmuneToEnemyAbilities(up.cardId) && u.controller !== player))
+      .map(up => up.playId));
+  if (upgrades.length === 0) return continuation;
+  return optionalTarget("LAW_195", player, upgrades, "Defeat an upgrade attached to a space unit?", { yesLabel: "Defeat upgrade", continuation });
+}
+
+/** LAW_224 Liberty — "Exhaust an enemy unit and return all upgrades on it that cost 4 or less to their owners' hands." */
+export function law224Offer(player: PlayerId, continuation: PendingResolution | null): PendingResolution | null {
+  const enemies = GetUnitsForPlayer(GetOtherPlayer(player));
+  if (enemies.length === 0) return continuation;
+  return mandatoryUnitTarget("LAW_224", player, enemies.map(u => u.playId), continuation);
+}
+
+/** LAW_185 Ben Solo — "Ready another friendly unit. It can't be attacked this phase." */
+export function law185Offer(player: PlayerId, selfPlayId: string | undefined, continuation: PendingResolution | null): PendingResolution | null {
+  const others = GetUnitsForPlayer(player).filter(u => u.playId !== selfPlayId);
+  if (others.length === 0) return continuation;
+  return mandatoryUnitTarget("LAW_185", player, others.map(u => u.playId), continuation);
 }

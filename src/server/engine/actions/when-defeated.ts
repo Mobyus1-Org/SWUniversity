@@ -1,4 +1,5 @@
 import { Unit } from "@/server/engine/unit";
+import { law185Offer, law195Offer } from "@/server/engine/actions/when-played";
 import { AbilityTargetPending, DeckSearchPending, MillPending, PendingResolution, SpreadDamagePending, SpreadTokensPending } from "@/server/engine/pending-resolution";
 import { PlayerId } from "@/lib/engine/core-models";
 import { AhsokasLightsabersOffer, BogaDiscardPick, WhenDefeatedAbilitiesSuppressed, buildAnnihilatorOffer, UnitTraits, AllUnits, HealBaseForPlayer, CanDisclose, DealDamageToBase, CaptureVictimsExistFor, IsLeaderUnit, DefeatableUpgradePlayIds, DrawCardForPlayer, DrawCardsForPlayer, GetGame, GetGameState, GetPlayer, GetUnitsForPlayer, HasTheForce, InitiativePlayer, UnitsWithAspect, mandatoryTarget, mandatoryUnitTarget, optionalTarget, buildTakeControlOfUpgrade, CreateForceToken, GrantPlayFromDiscardThisPhase, searchDeck, buildPurrgilUltraOffer, TraitContains, buildThrawnExperience, negotiatorResourceShuffle, ProfundityChoice, SavageOpressChoice } from "@/server/engine/core-functions";
@@ -6,7 +7,7 @@ import { ArmInvisibleHandDiscount } from "@/server/engine/card-playability";
 import { IsTokenUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { CardCost, CardIsUnique, CardPower, CardTitle, CardType } from "@/server/engine/card-db/generated";
 import { UpgradePowerOf } from "@/server/engine/card-db/upgrade-stats";
-import { GiveTokenUpgrade, CreateCloneTrooper, CreateBattleDroid, CreateTieFighter, CreateSpy, CreateMandalorianToken, GiveExperienceTokens, CreateBeast } from "@/server/engine/token-helpers";
+import { CreateCreditToken, GiveTokenUpgrade, CreateCloneTrooper, CreateBattleDroid, CreateTieFighter, CreateSpy, CreateMandalorianToken, GiveExperienceTokens, CreateBeast } from "@/server/engine/token-helpers";
 
 /**
  * When Defeated abilities — called immediately after the unit is removed from
@@ -115,6 +116,18 @@ function resolveWhenDefeatedInner(
       for (let i = 0; i < droidCohortCount; i++) {
         CreateBattleDroid(game.currentGameState, player, game.gameLog, "TWI_218");
       }
+    }
+  }
+
+  // LAW_141 Targeted For Removal — attached unit gains "When Defeated: An opponent creates Credit tokens equal
+  // to this unit's cost." One batch per copy; the unit's PRINTED cost, with a cost-less card paying nothing.
+  if (!unit.LostAbilities() && !WhenDefeatedAbilitiesSuppressed()) {
+    const copies141 = unit.upgrades.filter(u => u.cardId === "LAW_141").length;
+    const game141 = GetGame();
+    if (copies141 > 0 && game141) {
+      const foe141: PlayerId = player === 1 ? 2 : 1;
+      const credits141 = (CardCost(unit.cardId) ?? 0) * copies141;
+      for (let i = 0; i < credits141; i++) CreateCreditToken(game141.currentGameState, foe141, game141.gameLog, "LAW_141");
     }
   }
 
@@ -383,6 +396,24 @@ function resolveOwnWhenDefeated(
       if (friends058.length === 0) return null;
       // Collected first, her own Bounty can defeat the friendly units listed here.
       return mandatoryUnitTarget("SHD_058_wd", player, friends058.map(u => u.playId));
+    }
+    case "LAW_116": { // Rodian Bondsman — "When Defeated: Each player creates a Credit token."
+      const game116 = GetGame();
+      if (!game116) return null;
+      for (const p of [1, 2] as PlayerId[]) CreateCreditToken(game116.currentGameState, p, game116.gameLog, "LAW_116");
+      return null;
+    }
+    case "LAW_142": { // Scarif Lieutenant — "When Defeated: Give an Experience token to a friendly Rebel unit."
+      const rebels142 = GetUnitsForPlayer(player).filter(u => TraitContains(u.cardId, "Rebel", u.controller, u.playId));
+      if (rebels142.length === 0) return null;
+      return mandatoryUnitTarget("LAW_142", player, rebels142.map(u => u.playId));
+    }
+    case "LAW_185": return law185Offer(player, undefined, null); // Ben Solo — "Ready another friendly unit. It can't be attacked this phase."
+    case "LAW_195": return law195Offer(player, null);            // Overcharged Transport — "You may defeat an upgrade attached to a space unit."
+    case "LAW_091": { // Val (It's Been a Ride, Babe) — "When Defeated: Give a Shield token to an enemy unit." Mandatory.
+      const enemies091 = GetUnitsForPlayer(player === 1 ? 2 : 1);
+      if (enemies091.length === 0) return null;
+      return mandatoryUnitTarget("LAW_091_wd", player, enemies091.map(u => u.playId));
     }
     case "JTL_221": { // Stolen AT-Hauler — "Choose an opponent. For this phase, they may play this unit from
                       // its owner's discard pile for free." The one opponent is chosen automatically. A

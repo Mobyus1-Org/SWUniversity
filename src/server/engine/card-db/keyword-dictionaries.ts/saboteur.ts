@@ -130,6 +130,8 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
     case "LOF_166"://Blockade Runner
     case "LOF_199"://Depa Billaba
     case "SEC_199"://Bravo Squadron Fighter
+    case "LAW_046"://Chirrut Îmwe (I Don't Need Luck)
+    case "LAW_064"://Zuckuss (Dangerous)
     case "LAW_049"://Bith Brute
     case "LAW_070"://Devaronian Doorbuster
     case "LAW_196"://Relentless Hunters

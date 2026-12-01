@@ -24,6 +24,8 @@ export function HasWhenAttackEnds(cardId: string): boolean {
     case "ASH_223": //Halo — if the defending unit was defeated, give a Shield token to this unit
       return true;
     case "LAW_034": //Chewbacca — if the defending unit was defeated, give him an XP token and heal 3
+    case "LAW_046": //Chirrut Îmwe — dealt combat damage to a base: may heal 4 from another unit
+    case "LAW_054": //Maul — dealt combat damage to a base: may take control of a unit until he leaves play
       return true;
     case "IC27_146": //Boba Fett (Compensated If He Dies) — if the defending unit was defeated, may ready 2 resources
     case "IC27_158": //Millennium Falcon (Ya-Hoo!) — may pay 1: return a friendly unit costing 3 or less, replay it free

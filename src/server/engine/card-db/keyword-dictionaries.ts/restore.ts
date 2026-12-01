@@ -170,6 +170,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     case "SEC_103": amount += 3; break;//Mon Mothma
     case "LAW_050": amount += 2; break;//Honnah
     case "LAW_070": amount += 1; break;//Devaronian Doorbuster
+    case "LAW_089": amount += 1; break;//Kanan Jarrus (Spectre One)
     case "LAW_090": amount += 1; break;//Toydarian Technician
     case "LAW_120": amount += 2; break;//Vigilant Scouts
     case "LAW_153": amount += 1; break;//Follower of the Code

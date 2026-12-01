@@ -130,6 +130,9 @@ export function HasAmbush(cardId: string, playId?: string, playedFrom?: Zones, p
     case "TWI_214"://Hidden Sharpshooter
     case "TWI_242"://Phase II Clone Trooper
     case "LAW_079"://K-2SO
+    case "LAW_084"://Krrsantan (Hit and Run)
+    case "LAW_095"://Finn (Looking Closer)
+    case "LAW_148"://Smuggler's YT-2400
     case "TS26_77"://Deployed Droideka
     case "TWI_112"://Subjugating Starfighter
     case "TWI_118"://Gor

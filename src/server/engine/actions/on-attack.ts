@@ -1,9 +1,9 @@
 import { PlayerId } from "@/lib/engine/core-models";
 import { Unit } from "@/server/engine/unit";
-import { ChooseOnePending, ChooseIndirectTargetPending, OnAttackOrderPending, OnAttackTriggerEntry, PendingResolution, ResolveAttackPending, SpreadDamagePending, GiveXpMultiplePending, SpreadHealPending, MillPending, AbilityTargetPending, AbilityOptionPending, DiscardFromHandPending } from "@/server/engine/pending-resolution";
+import { ChooseOnePending, ReturnFromDiscardPending, ChooseIndirectTargetPending, OnAttackOrderPending, OnAttackTriggerEntry, PendingResolution, ResolveAttackPending, SpreadDamagePending, GiveXpMultiplePending, SpreadHealPending, MillPending, AbilityTargetPending, AbilityOptionPending, DiscardFromHandPending } from "@/server/engine/pending-resolution";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
-import { CreateTieFighter } from "@/server/engine/token-helpers";
-import { ExhaustUnitByAbility, AhsokasLightsabersOffer, NuteGunrayOffer, DefeatableUpgradePlayIds, EnfysNest198Offer, CovetousRivalsOffer, XanaduBloodOffer, PreventBaseHealingThisPhase, BossNassOffer, BossLyonieOffer, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, GetUnitByPlayId, GetOtherPlayer, ReadyUnit, CardsDrawnThisPhase, buildIndirectDamage, AllGroundUnits, AllSpaceUnits, AllUnits, IsCoordinateActive, DealDamageToBase, GetBaseDamage, GetGame, GetHand, GetUnitsForPlayer, GetPlayer, GetLeaderForPlayer, InitiativePlayer, TraitContains, IsLeaderUnit, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, CardWasPlayedThisPhase, HasOnAttack, UpgradeGrantsOnAttack, GetCurrentEffectsForPlayer, CanDisclose, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, DealDamageToUnit, DrawCardForPlayer, PlayerControlsCardWithTitle, PlayerHasUnitWithAspectInPlay, CanDiscloseAnyOf, SEC_004_ASPECTS, LAWBRINGER_ASPECTS, GivePowerMod, QueueWhenDiscardedTrigger, ResourceTopCardOfDeck, optionalPayResource, CreateForceToken, GiveStatModForPhase, UnitRemainingHp, NumberOfUnitsInArena, UpgradesYouControl, FriendlyUnitsAloneInArena, buildPhasmaOnMyCommandOffer, UnitArenaOf, UnitTraits, buildJarJarDamageAndHeal, AfterNonCombatUnitDamage, FriendlyUnitsWithTrait, DiscardFromTopOfDeck, buildThrawnExperience, buildLeiaDrawAndReturn, buildHanTokenDefeat, buildMaulChoice, OtherFriendlyUnitsThatEnteredPlayThisPhase, LeaderAbilitiesIgnored, negotiatorResourceShuffle } from "@/server/engine/core-functions";
+import { CreateTieFighter, DefeatCreditTokens, CreateCreditToken } from "@/server/engine/token-helpers";
+import { UsableCreditTokens, ExhaustUnitByAbility, AhsokasLightsabersOffer, NuteGunrayOffer, DefeatableUpgradePlayIds, EnfysNest198Offer, CovetousRivalsOffer, XanaduBloodOffer, PreventBaseHealingThisPhase, BossNassOffer, BossLyonieOffer, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, GetUnitByPlayId, GetOtherPlayer, ReadyUnit, CardsDrawnThisPhase, buildIndirectDamage, AllGroundUnits, AllSpaceUnits, AllUnits, IsCoordinateActive, DealDamageToBase, GetBaseDamage, GetGame, GetHand, GetUnitsForPlayer, GetPlayer, GetLeaderForPlayer, InitiativePlayer, TraitContains, IsLeaderUnit, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, CardWasPlayedThisPhase, HasOnAttack, UpgradeGrantsOnAttack, GetCurrentEffectsForPlayer, CanDisclose, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, DealDamageToUnit, DrawCardForPlayer, PlayerControlsCardWithTitle, PlayerHasUnitWithAspectInPlay, CanDiscloseAnyOf, SEC_004_ASPECTS, LAWBRINGER_ASPECTS, GivePowerMod, QueueWhenDiscardedTrigger, ResourceTopCardOfDeck, optionalPayResource, CreateForceToken, GiveStatModForPhase, UnitRemainingHp, NumberOfUnitsInArena, UpgradesYouControl, FriendlyUnitsAloneInArena, buildPhasmaOnMyCommandOffer, UnitArenaOf, UnitTraits, buildJarJarDamageAndHeal, AfterNonCombatUnitDamage, FriendlyUnitsWithTrait, DiscardFromTopOfDeck, buildThrawnExperience, buildLeiaDrawAndReturn, buildHanTokenDefeat, buildMaulChoice, OtherFriendlyUnitsThatEnteredPlayThisPhase, LeaderAbilitiesIgnored, negotiatorResourceShuffle } from "@/server/engine/core-functions";
 import { HasSaboteur } from "@/server/engine/card-db/keyword-dictionaries.ts/saboteur";
 import { AttackAbilityCardIds } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
 import { CardCost, CardTitle, CardIsUnique, CardAspects, CardType, AllCardTitles, AllCardTraits } from "@/server/engine/card-db/generated";
@@ -12,7 +12,7 @@ import { spendableFor } from "@/server/engine/card-playability";
 import { IsPilotUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { CreateCloneTrooper, CreateBattleDroid, GiveAdvantageTokens, GiveExperienceTokens, CreateSpy, PlayerGaveTokenUpgradeThisPhase } from "@/server/engine/token-helpers";
 import { CreateMandalorianToken, CreateXWing, CreateBeast, UnitsWithTokenUpgrade } from "@/server/engine/token-helpers";
-import { jabbasRancorDamage, leiaCalculatedDistractionPick, buildTraskWalkerChoice, buildAethersprite, buildTwinsSentinel, buildPreVizslaOffer, buildC3poNumberChoice } from "@/server/engine/actions/when-played";
+import { law178Offer, law191Offer, law224Offer, jabbasRancorDamage, leiaCalculatedDistractionPick, buildTraskWalkerChoice, buildAethersprite, buildTwinsSentinel, buildPreVizslaOffer, buildC3poNumberChoice } from "@/server/engine/actions/when-played";
 
 /**
  * On Attack abilities — called after the attack target is chosen.
@@ -1054,6 +1054,88 @@ function resolveInnateOnAttack(
         continuation,
       } satisfies DiscardFromHandPending;
     }
+    case "LAW_095": { // Finn (Looking Closer) — "On Attack: You may give a Shield token to a non-unique unit."
+      const nonUnique095 = AllUnits().filter(u => !CardIsUnique(u.cardId));
+      if (nonUnique095.length === 0) return continuation;
+      return optionalTarget("LAW_095", attacker.controller, nonUnique095.map(u => u.playId),
+        "Give a Shield token to a non-unique unit?", { yesLabel: "Give Shield", continuation });
+    }
+    case "LAW_107": { // Swoop Bike Marauder — "On Attack: Draw a card."
+      const game107 = GetGame();
+      if (game107) DrawCardForPlayer(game107.currentGameState, game107.gameLog, attacker.controller);
+      return continuation;
+    }
+    case "LAW_158": { // Khetanna — "When Played/On Attack: The next Underworld unit you play this phase costs 1 resource less."
+      GetGame()?.currentGameState.currentEffects.push({ cardId: "LAW_158_next_underworld", duration: "Phase", affectedPlayer: attacker.controller });
+      return continuation;
+    }
+    case "LAW_163": { // The Sarlacc of Carkoon — "On Attack: Put a unit from your discard pile on the bottom of your deck.
+                      // Deal damage equal to that unit's power to an enemy ground unit."
+      const game163 = GetGame();
+      if (!game163) return continuation;
+      const units163 = GetPlayer(game163.currentGameState, attacker.controller).discard.filter(c => CardType(c.cardId) === "Unit");
+      if (units163.length === 0) return continuation;
+      return {
+        type: "return-from-discard",
+        cardId: "LAW_163",
+        player: attacker.controller,
+        maxCount: 1,
+        eligiblePlayIds: units163.map(c => c.playId),
+        continuation,
+      } satisfies ReturnFromDiscardPending;
+    }
+    case "LAW_178": return law178Offer(attacker.controller, continuation);
+    case "LAW_182": { // Weazel (Fighting Back) — "On Attack: Another friendly unit gains Raid 2 for this phase."
+      const others182 = GetUnitsForPlayer(attacker.controller).filter(u => u.playId !== attacker.playId);
+      if (others182.length === 0) return continuation;
+      return mandatoryTarget("LAW_182", attacker.controller, others182.map(u => u.playId), continuation);
+    }
+    case "LAW_184": { // Aerie (Cloud-Rider Dropship) — "On Attack: Deal 2 damage to an enemy ground unit and 2 damage to a base."
+                      // Two mandatory halves, neither waiting on the other having a target.
+      const enemyGround184 = GetUnitsForPlayer(GetOtherPlayer(attacker.controller)).filter(u => UnitArenaOf(GetGame()!.currentGameState, u.playId) === "Ground");
+      const baseHalf184 = mandatoryTarget("LAW_184_base", attacker.controller, ["player1.base", "player2.base"], continuation);
+      if (enemyGround184.length === 0) return baseHalf184;
+      return mandatoryUnitTarget("LAW_184_unit", attacker.controller, enemyGround184.map(u => u.playId), baseHalf184);
+    }
+    case "LAW_191": return law191Offer(attacker.controller, continuation);
+    case "LAW_221": { // Lieutenant Gorn (I Deserve Worse) — "On Attack: Take control of an enemy Credit token."
+      const game221 = GetGame();
+      if (!game221) return continuation;
+      if (DefeatCreditTokens(game221.currentGameState, GetOtherPlayer(attacker.controller), 1, [], "LAW_221") > 0) {
+        CreateCreditToken(game221.currentGameState, attacker.controller, game221.gameLog, "LAW_221");
+        game221.gameLog.push(`${CardTitle("LAW_221")}: took control of an enemy Credit token.`);
+      }
+      return continuation;
+    }
+    case "LAW_224": return law224Offer(attacker.controller, continuation);
+    case "LAW_064": { // Zuckuss (Dangerous) — "On Attack: If you control another Bounty Hunter unit, you may deal
+                      // damage equal to this unit's power to a ground unit."
+      const hasHunter064 = GetUnitsForPlayer(attacker.controller).some(u =>
+        u.playId !== attacker.playId && TraitContains(u.cardId, "Bounty Hunter", u.controller, u.playId));
+      if (!hasHunter064) return continuation;
+      const ground064 = AllGroundUnits();
+      if (ground064.length === 0) return continuation;
+      return optionalTarget("LAW_064", attacker.controller, ground064.map(u => u.playId),
+        "Deal damage equal to this unit's power to a ground unit?", { yesLabel: "Deal damage", sourcePlayId: attacker.playId, continuation });
+    }
+    case "LAW_068": { // Millennium Falcon (Dodging Patrols) — "On Attack: You may give a space unit –2/–0 for this
+                      // phase. You may give a ground unit +2/+0 for this phase." Two independent offers.
+      const ground068 = AllGroundUnits();
+      const groundOffer068: PendingResolution | null = ground068.length === 0 ? continuation
+        : optionalTarget("LAW_068_ground", attacker.controller, ground068.map(u => u.playId),
+            "Give a ground unit +2/+0 for this phase?", { yesLabel: "Give +2/+0", continuation });
+      const space068 = AllSpaceUnits();
+      if (space068.length === 0) return groundOffer068;
+      return optionalTarget("LAW_068_space", attacker.controller, space068.map(u => u.playId),
+        "Give a space unit –2/–0 for this phase?", { yesLabel: "Give –2/–0", continuation: groundOffer068 });
+    }
+    case "LAW_076": { // Vult Skerris's Defender (Secret Project) — "On Attack: You may deal 1 damage to a space unit
+                      // and exhaust it."
+      const space076 = AllSpaceUnits();
+      if (space076.length === 0) return continuation;
+      return optionalTarget("LAW_076_oa", attacker.controller, space076.map(u => u.playId),
+        "Deal 1 damage to a space unit and exhaust it?", { yesLabel: "Deal 1 & exhaust", continuation });
+    }
     case "JTL_243": { // Quasar TIE Carrier — "On Attack: Create a TIE Fighter token."
       const game243 = GetGame();
       if (game243) CreateTieFighter(game243.currentGameState, attacker.controller, game243.gameLog, "JTL_243");
@@ -1642,7 +1724,7 @@ function resolveInnateOnAttack(
       const gs248 = GetGame()?.currentGameState;
       if (!gs248) return continuation;
       const p248 = GetPlayer(gs248, attacker.controller);
-      if (p248.resources.filter(r => r.ready).length + (p248.supplemental.creditTokens ?? 0) < 2) return continuation;
+      if (p248.resources.filter(r => r.ready).length + UsableCreditTokens(gs248, attacker.controller) < 2) return continuation;
       return { type: "ability-option", cardId: "HMW_248", player: attacker.controller, sourcePlayId: defender248.playId,
         helperText: `Pay 2 resources to give ${CardTitle(defender248.cardId)} 2 Weakness tokens?`, yesLabel: "Pay 2", noLabel: "Skip",
         onYes: null, continuation } satisfies AbilityOptionPending;

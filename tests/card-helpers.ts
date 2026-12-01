@@ -888,6 +888,48 @@ export const Cards = {
       bobaFettForAPrice: "LAW_214", // 6/5 Ground Underworld/Bounty Hunter, pay 1 → 3 damage
       chewbaccaMightyRescuer: "LAW_034", // 4/4 Ground Rebel/Wookiee, Overwhelm + When Attack Ends
       theStranger: "LAW_086",
+      rioDurantBecketts: "LAW_093",           // 2/5 Ground — WP: may bounce a ≤3-cost unit; its owner may replay it free (Shielded)
+      finnLookingCloser: "LAW_095",           // 6/5 Ground — Ambush; OA: may Shield a non-unique unit
+      governorsShuttle: "LAW_099",            // 2/4 Space — WP: each player chooses a unit they control; defeat them
+      cintaKaz: "LAW_105",                    // 3/5 Ground — Sentinel while upgraded
+      defiantScrapper: "LAW_106",             // 3/4 Ground — WP: may defeat an enemy Credit
+      swoopBikeMarauder: "LAW_107",           // 4/4 Ground — OA: draw a card
+      phoenixSquadronFighters: "LAW_110",     // 6/6 Space — costs 1 less per friendly damaged unit
+      rodianBondsman: "LAW_116",              // 2/3 Ground — WD: each player creates a Credit
+      conveyexSecurityCaptain: "LAW_117",     // 2/4 Ground — enemy Credits lose their abilities
+      cantoBightSecurity: "LAW_121",          // 3/5 Ground — Sentinel; On Defense: create a Credit
+      ruthlessDuo: "LAW_137",                 // 3/5 Ground — WP: with another Villainy unit, may deal 2 to a ground unit
+      scarifLieutenant: "LAW_142",            // 2/1 Ground — WD: XP to a friendly Rebel
+      phantomSpectreShuttle: "LAW_144",       // 2/2 Space — WP: may play a Heroism unit from hand, +XP
+      smugglersYt2400: "LAW_148",             // 4/5 Space — Ambush; WP: may pay 1 → +1/+1
+      reySkywalker: "LAW_149",                // 9/9 Ground — can't be taken control of / defeated by enemy abilities
+      khetannaUponTheDuneSea: "LAW_158",      // 2/4 Ground — WP/OA: next Underworld unit costs 1 less
+      sarlaccOfCarkoon: "LAW_163",            // 8/9 Ground — OA: discard unit → deck bottom, damage = its power
+      persecutorFireOverScarif: "LAW_178",    // 9/7 Space — WP/OA: arena choice, 3 to each unit
+      weazelFightingBack: "LAW_182",          // 2/3 Ground — OA: another friendly unit gains Raid 2
+      aerieCloudRider: "LAW_184",             // 3/7 Space — OA: 2 to an enemy ground unit and 2 to a base
+      benSoloFacingTheLight: "LAW_185",       // 8/8 Ground — Hidden; WP/WD: ready another friendly, can't be attacked
+      arvelSkeenWinAndWalkAway: "LAW_191",    // 4/3 Ground — WP/OA: may defeat a Credit → 1 damage
+      overchargedTransport: "LAW_195",        // 4/3 Space — WP/WD: may defeat an upgrade on a space unit
+      lieutenantGornIDeserveWorse: "LAW_221", // 4/4 Ground — OA: take an enemy Credit
+      roseTicoNowItsWorthIt: "LAW_223",       // 5/5 Ground — enters ready with a non-unique unit
+      libertyDrawTheirFire: "LAW_224",        // 9/7 Space — Sentinel; WP/OA: exhaust an enemy unit, bounce its cheap upgrades
+      taramynBarcona: "LAW_040",              // 4/6 Ground — WP: may defeat a Credit → XP to itself and another unit
+      chirrutImweLaw: "LAW_046",              // 8/6 Ground — Saboteur; WAE: dealt base damage → may heal 4 from another unit
+      bazeMalbusGoodLuck: "LAW_047",          // 6/8 Ground — Sentinel; healed → may deal that much to a unit
+      theMandalorianLetsSeeThePuck: "LAW_052", // 6/5 Ground — WP draw; drawing in the action phase → Shield
+      dengarTakeYourShot: "LAW_053",          // 4/3 Ground — highest-cost enemy defeated → Credit (once a round)
+      maulMasterOfTheShadowCollective: "LAW_054", // 6/8 Ground — Overwhelm; WAE: base damage → borrow a unit
+      zuckussDangerous: "LAW_064",            // 3/5 Ground — Saboteur; OA with another Bounty Hunter: power damage to ground
+      fourLomDevious: "LAW_065",              // 4/5 Ground — WP: may attack with a Bounty Hunter, even exhausted
+      jynErsoTakeTheNextChance: "LAW_067",    // 2/2 Ground — WP: XP to a unit OR exhaust a unit
+      theGhostHomeOfTheSpectres: "LAW_069",   // 4/4 Space — WP: XP + Shield to a unit (2 with Vigilance/Aggression)
+      vultSkerrissDefender: "LAW_076",        // 3/3 Space — WP: Shield if you discarded; OA: 1 dmg + exhaust a space unit
+      lukeSkywalkerProfitOrBeDestroyed: "LAW_080", // 9/7 Ground — WP: opponent picks Credit+ready or you deal 5
+      krrsantanHitAndRun: "LAW_084",          // 7/7 Ground — Ambush, Overwhelm; Action: discard 2 → return to hand
+      kananJarrusSpectreOne: "LAW_089",       // 3/4 Ground — Restore 1; WP: may bounce a cheap unit
+      valItsBeenARideBabe: "LAW_091",         // 2/4 Ground — WP: Shield another friendly; WD: Shield an enemy
+      twoFacedTroig: "LAW_092",               // 2/4 Ground — Sentinel; WP: may give to opponent → 2 Credits
       shieldDriveOutfitter: "LAW_113",        // 1/3 Ground, cost 1 — WP: may pay 1 → Shield token to a unit
       bosskJoinOurMerryBand: "LAW_031",       // 3/5 Ground — OA: +1/+1 to a unit, may give –1/–1 to a unit
       cadBaneNowItsMyTurn: "LAW_032",         // 6/6 Ground — Shielded, Overwhelm; OA: defeat Credits → XP
@@ -1400,6 +1442,8 @@ export const Cards = {
       enfysNestsHelmet: "LAW_186",
       staccatoLightningRepeater: "LAW_187",
       thermalDetonator: "LAW_201",
+      mastery: "LAW_129", // +3/+3 Learned upgrade, cost 4 — 1 less on a unique unit
+      targetedForRemoval: "LAW_141", // Condition — attached unit gains WD: opponent creates Credits = its cost
     },
     hmw: {
       allianceShieldGenerator: "HMW_081", // Fortify — prevents a 5+ damage hit on your base
@@ -1666,6 +1710,12 @@ export const Cards = {
       theTreeRemembers: "LAW_132",
       theAxeForgets: "LAW_246",
       holdForQuestioning: "LAW_217", // Exhaust an enemy unit, then peek + aspect-matched discard
+      chokeOnAspirations: "LAW_102", // up to 5 damage to a friendly non-Vehicle; survives → heal base
+      betrayedTrust: "LAW_130", // an enemy unit can't deal combat damage this phase
+      incapacitate: "LAW_131", // –2/–2 for this phase
+      nothingLeftToFear: "LAW_041", // +2/+2 to a friendly unit, then may defeat a unit with power ≤ it
+      shadowCloaking: "LAW_043", // ready a unit and give it a Shield token
+      youHoldThis: "LAW_085", // opponent takes a friendly unit; 4 damage to another unit in that arena
     },
     lof: {
       consumedByTheDarkSide: "LOF_239", // Give 2 Experience to a unit, then deal 2 damage to it

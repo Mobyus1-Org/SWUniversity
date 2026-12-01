@@ -95,6 +95,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     for(const currentEffect of GetCurrentEffectsForPlayer(player)) {
       if(currentEffect.targetPlayId && currentEffect.targetPlayId !== playId) continue;
       switch(currentEffect.cardId) {
+        case "LAW_182"://Weazel (Fighting Back) — a friendly unit gains Raid 2 for the phase
         case "SOR_156"://Benthic "Two Tubes"
           amount += 2;
           break;

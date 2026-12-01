@@ -182,6 +182,8 @@ export interface DiscardFromHandPending {
   thenDrawIfUpgradeFor?: PlayerId;
   /** HMW_166 Gungi — "If you do, ready this unit": the unit readied once a card is discarded. */
   thenReadyPlayId?: string;
+  /** LAW_084 Krrsantan — "Action [discard 2 cards]: Return this unit to your hand": returned once the discard cost is paid. */
+  thenReturnUnitToHand?: { playId: string; sourceCardId: string };
   /** HMW_010 Tarfful: after the discard COST is paid, this player creates a Beast token. */
   thenCreateBeastFor?: PlayerId;
   /** SEC_008 Bail Organa: once both discards (his deploy cost) are paid, this player's leader deploys. */
@@ -282,6 +284,12 @@ export interface ResolveAttackPending {
    * been offered for this attack; like Wicket, it is consulted at both hand-offs to combat.
    */
   whenAttackedOffered?: boolean;
+  /**
+   * Set once the defending unit's automatic "On Defense" ability has fired for this attack (LAW_121 Canto
+   * Bight Security). It is automatic, so it cannot ride on whenAttackedOffered, which is only set when an
+   * offer is returned.
+   */
+  onDefenseDone?: boolean;
   /**
    * Set once the attacker's Restore has healed for this attack (restoreBeforeCombat). Restore is
    * applied at the hand-off to combat so that reactions to the heal (IC27_026 Darth Sidious) can

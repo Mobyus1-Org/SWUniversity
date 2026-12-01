@@ -58,6 +58,9 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "SHD_161", // Stolen Landspeeder — an opponent takes control of it; resolved in dispatch-listener
   "SOR_184", // Fett's Firespray — ready itself if you control Boba Fett or Jango Fett
   "HMW_103", // Disposable B1 — draw if another friendly unit entered play this phase
+  "LAW_052", // The Mandalorian (Let's See the Puck) — draw a card
+  "LAW_158", // Khetanna — the next Underworld unit this phase costs 1 less
+  "LAW_076", // Vult Skerris's Defender — Shield itself if you discarded from hand/deck this phase
   "HMW_144", // Howler Pack — create a Beast token
   "HMW_228", // Lakeside Shaaks — ready a friendly resource
   "HMW_262", // Mylaya Rider — Beast token + heal 2 from your base
@@ -148,6 +151,23 @@ export function resolveWhenPlayedTrigger(
       const bountied140 = [...otherPlayer.groundArena, ...otherPlayer.spaceArena]
         .some(u => CountBounties(u.cardId, u.playId, u.controller) > 0);
       if (self140 && bountied140) GiveExperienceTokens(gs, self140, 1, log, trigger.fromPlayer, "SHD_140");
+      break;
+    }
+    case "LAW_158": // Khetanna (Upon the Dune Sea) — "When Played/On Attack: The next Underworld unit you play this phase costs 1 less."
+      gs.currentEffects.push({ cardId: "LAW_158_next_underworld", duration: "Phase", affectedPlayer: trigger.fromPlayer });
+      log.push(`${CardTitle("LAW_158")}: the next Underworld unit you play this phase costs 1 less.`);
+      break;
+    case "LAW_052": // The Mandalorian (Let's See the Puck) — "When Played: Draw a card." The draw is itself a draw
+                    // during the action phase, so his own Shield trigger fires off it.
+      DrawCardForPlayer(gs, log, trigger.fromPlayer);
+      break;
+    case "LAW_076": { // Vult Skerris's Defender — "When Played: If you discarded a card from your hand or deck
+                      // this phase, give a Shield token to this unit."
+      const self076 = trigger.playId ? GetUnitByPlayId(gs, trigger.playId) : null;
+      if (self076 && gs.roundState.cardsDiscardedThisPhase.some(e => e.player === trigger.fromPlayer)) {
+        GiveTokenUpgrade(gs, self076, "SOR_T02", trigger.fromPlayer);
+        log.push(`${CardTitle("LAW_076")}: gave a Shield token to itself.`);
+      }
       break;
     }
     case "SHD_249": // Wookiee Warrior — "When Played: If you control another Wookiee unit, draw a card."

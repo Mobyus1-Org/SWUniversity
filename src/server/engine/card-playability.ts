@@ -6,7 +6,7 @@ import { UpgradeEligibleTargets, PilotingEligibleVehicles, IsPilotUpgrade } from
 import { ExploitAmount } from "@/server/engine/card-db/keyword-dictionaries.ts/exploit";
 import { PilotingCost } from "@/server/engine/card-db/keyword-dictionaries.ts/piloting";
 import { Unit } from "@/server/engine/unit";
-import { INDIRECT_DEALT_THIS_PHASE, LeaderAbilitiesIgnored, LeaderSideAspects, LeaderSideTraits, LeaderSideTitle, TraitContains, UnitTitle, UnitTraits } from "@/server/engine/core-functions";
+import { UsableCreditTokens, INDIRECT_DEALT_THIS_PHASE, LeaderAbilitiesIgnored, LeaderSideAspects, LeaderSideTraits, LeaderSideTitle, TraitContains, UnitTitle, UnitTraits } from "@/server/engine/core-functions";
 import { HasFortify } from "@/server/engine/card-db/keyword-dictionaries.ts/fortify";
 import { SmuggleCost, SmuggleAspects } from "@/server/engine/card-db/keyword-dictionaries.ts/smuggle";
 import { SharesKeyword } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
@@ -20,7 +20,7 @@ import { SharesKeyword } from "@/server/engine/card-db/keyword-dictionaries.ts/a
  */
 export function spendableFor(game: GameState, player: PlayerId): number {
   const p = player === 1 ? game.player1 : game.player2;
-  return p.resources.filter(r => r.ready).length + (p.supplemental.creditTokens ?? 0);
+  return p.resources.filter(r => r.ready).length + UsableCreditTokens(game, player);
 }
 
 /**
@@ -188,6 +188,16 @@ export function HostDependentUpgradeCost(
     if (grievous236.length === 0) return null;
     const full236 = playCost(game, player, cardId);
     return { full: full236, waived: Math.max(0, full236 - 2), waivedHostPlayIds: grievous236 };
+  }
+  // LAW_129 Mastery — "This upgrade costs 1 resource less to play on a unique unit." Host-dependent, like
+  // the Wheel Bike: only a unique host waives the 1.
+  if (cardId === "LAW_129") {
+    const all129 = [...game.player1.groundArena, ...game.player1.spaceArena, ...game.player2.groundArena, ...game.player2.spaceArena];
+    const unique129 = UpgradeEligibleTargets(cardId, game, player)
+      .filter(id => { const h = all129.find(u => u.playId === id); return !!h && CardIsUnique(h.cardId); });
+    if (unique129.length === 0) return null;
+    const full129 = playCost(game, player, cardId);
+    return { full: full129, waived: Math.max(0, full129 - 1), waivedHostPlayIds: unique129 };
   }
   const penalty = aspectPenalty(game, player, cardId);
   if (penalty === 0) return null;
@@ -703,6 +713,8 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - forTheRepublicDiscount(game, player, cardId)
     - krennicFirstWhenDefeatedDiscount(game, player, cardId)
     - deathStarPlansDiscount(game, player, cardId)
+    - phoenixSquadronDiscount(game, player, cardId)
+    - nextUnderworldUnitDiscount(game, player, cardId)
     - jtlConditionalSelfDiscount(game, player, cardId)
     - nextResistanceCardDiscount(game, player, cardId)
   );
@@ -785,6 +797,20 @@ function deathStarPlansDiscount(game: GameState, player: PlayerId, cardId: strin
   const alreadyPlayedUnit = game.roundState.cardsPlayedThisRound
     .some(c => c.fromPlayer === player && c.playedAs === "Unit");
   return alreadyPlayedUnit ? 0 : 2 * copies;
+}
+
+/** LAW_110 Phoenix Squadron Fighters — "This unit costs 1 resource less to play for each friendly damaged unit." */
+function phoenixSquadronDiscount(game: GameState, player: PlayerId, cardId: string): number {
+  if (cardId !== "LAW_110") return 0;
+  const p = player === 1 ? game.player1 : game.player2;
+  return [...p.groundArena, ...p.spaceArena].filter(u => u.damage > 0).length;
+}
+
+/** LAW_158 Khetanna — "The next Underworld unit you play this phase costs 1 resource less." */
+export const NEXT_UNDERWORLD_DISCOUNT = "LAW_158_next_underworld";
+function nextUnderworldUnitDiscount(game: GameState, player: PlayerId, cardId: string): number {
+  if (CardType(cardId) !== "Unit" || !TraitContains(cardId, "Underworld", player)) return 0;
+  return game.currentEffects.filter(e => e.cardId === NEXT_UNDERWORLD_DISCOUNT && e.affectedPlayer === player).length;
 }
 
 function krennicFirstWhenDefeatedDiscount(game: GameState, player: PlayerId, cardId: string): number {
