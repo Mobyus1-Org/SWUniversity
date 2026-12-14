@@ -940,6 +940,49 @@ function resolveInnateOnAttack(
         continuation,
       } satisfies AbilityOptionPending;
     }
+    case "JTL_200": { // Shuttle Tydirium (Fly Casual) — "Discard a card from your deck. If it has an odd cost,
+                      // you may give an Experience token to another unit." The discard is mandatory.
+      const game200 = GetGame();
+      if (!game200) return continuation;
+      const discarded200 = DiscardFromTopOfDeck(game200.currentGameState, attacker.controller, 1, game200.gameLog, "JTL_200");
+      if (discarded200.length === 0) return continuation;
+      if ((CardCost(discarded200[0]) ?? 0) % 2 === 0) return continuation;
+      const others200 = AllUnits().filter(u => u.playId !== attacker.playId);
+      if (others200.length === 0) return continuation;
+      return optionalTarget("JTL_200", attacker.controller, others200.map(u => u.playId),
+        "Give an Experience token to another unit?", { yesLabel: "Give Experience", continuation });
+    }
+    case "JTL_238": { // Sith Trooper — "This unit gets +1/+0 for this attack for each damaged unit the
+                      // defending player controls." Counted now, before any damage is dealt.
+      const game238 = GetGame();
+      if (!game238) return continuation;
+      const damaged238 = GetUnitsForPlayer(GetOtherPlayer(attacker.controller)).filter(u => u.damage > 0).length;
+      if (damaged238 > 0) GivePowerMod("JTL_238", attacker, damaged238, "ForAttack", game238.gameLog);
+      return continuation;
+    }
+    case "LAW_062": { // Defiant Hammerhead — "If this unit is attacking a unit, you may give it +4/+0 for
+                      // this attack. If you do, defeat it after completing this attack." The Yes branch
+                      // lives in applyAbilityOptionEffect.
+      if (continuation.target.type !== "unit") return continuation;
+      return {
+        type: "ability-option",
+        cardId: "LAW_062",
+        player: attacker.controller,
+        sourcePlayId: attacker.playId,
+        helperText: "Give this unit +4/+0 for this attack? It is defeated after the attack.",
+        yesLabel: "+4/+0",
+        noLabel: "Skip",
+        onYes: null,
+        continuation,
+      } satisfies AbilityOptionPending;
+    }
+    case "LAW_087": { // Jango Fett (Wily Mercenary) — "On Attack: If this unit is upgraded, exhaust an enemy unit."
+                      // His own Shield token counts as an upgrade.
+      if (attacker.upgrades.length === 0) return continuation;
+      const enemies087 = GetUnitsForPlayer(GetOtherPlayer(attacker.controller));
+      if (enemies087.length === 0) return continuation;
+      return mandatoryTarget("LAW_087", attacker.controller, enemies087.map(u => u.playId), continuation);
+    }
     case "IC27_137": // reprint of SHD_183
     case "SHD_183": { // Kintan Intimidator — "Exhaust the defender."
                       // The defender is whatever this attack targeted; attacking a base has none.

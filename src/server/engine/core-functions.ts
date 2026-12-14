@@ -2134,6 +2134,7 @@ export function UpgradeImmuneToEnemyAbilities(upgradeCardId: string): boolean {
  */
 const CANT_READY_UPGRADES = [
   "SHD_193", // Frozen in Carbonite
+  "IC27_150", // Frozen in Carbonite (reprint)
   "LAW_077", // Shadow of Stygeon Prime
 ];
 
@@ -2739,6 +2740,10 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "ASH_099": //Gozanti Assault Carrier — On Attack: gains Sentinel for this phase
     case "TWI_187": //Cad Bane (Hostage Taker) — On Attack: the DEFENDER may rescue
     case "SHD_057": //Rickety Quadjumper — On Attack: may reveal top card, conditional Experience
+    case "JTL_200": //Shuttle Tydirium (Fly Casual) — On Attack: discard the top card; odd cost: may give an XP token
+    case "JTL_238": //Sith Trooper — On Attack: +1/+0 per damaged unit the defender controls
+    case "LAW_062": //Defiant Hammerhead — On Attack: may get +4/+0, then defeat itself after the attack
+    case "LAW_087": //Jango Fett (Wily Mercenary) — On Attack: if upgraded, exhaust an enemy unit
     case "IC27_137": // reprint of SHD_183
     case "SHD_183": //Kintan Intimidator — On Attack: exhaust the defender
     case "SHD_199": //Coruscant Dissident — On Attack: may ready a resource
@@ -4605,6 +4610,16 @@ export function MoveUpgradeDestinations(upgradeCardId: string, holder: UnitInter
   const eligible = new Set(UpgradeEligibleTargets(upgradeCardId, game.currentGameState, owner));
   return GetUnitsForPlayer(owner)
     .filter(u => u.playId !== holder.playId && eligible.has(u.playId))
+    .map(u => u.playId);
+}
+
+/** U-Wing Lander: the friendly VEHICLE units (never the holder) an upgrade on `holder` may move to. */
+export function VehicleUpgradeDestinations(upgradeCardId: string, holder: UnitInterface): string[] {
+  const game = GetGame();
+  if (!game) return [];
+  const eligible = new Set(UpgradeEligibleTargets(upgradeCardId, game.currentGameState, holder.controller));
+  return GetUnitsForPlayer(holder.controller)
+    .filter(u => u.playId !== holder.playId && eligible.has(u.playId) && TraitContains(u.cardId, "Vehicle", u.controller, u.playId))
     .map(u => u.playId);
 }
 

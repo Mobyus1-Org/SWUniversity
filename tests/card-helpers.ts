@@ -526,6 +526,11 @@ export const Cards = {
       firstLight: "SHD_036",
     },
     jtl: {
+      uWingLander: "JTL_070", // 2/2 Space — WP: 3 XP on itself; completes an attack: move an upgrade
+      shuttleTydirium: "JTL_200", // 2/4 Space — On Attack: discard top card; odd cost: XP
+      deathSpaceSkirmisher: "JTL_217", // 3/3 Space — WP: with another space unit, may exhaust a unit
+      skywayCloudCar: "JTL_220", // 3/3 Ground — WD: may bounce a ≤2 power non-leader unit
+      sithTrooper: "JTL_238", // 3/3 Ground — On Attack: +1/+0 per damaged enemy unit
       directorKrennicVerge: "JTL_032",    // 2/2 Ground — Shielded; first WD unit each round costs 1 less
       tamRyvora: "JTL_035",               // pilot — grants OA: enemy unit in this arena –1/–1
       idenVersioAdapt: "JTL_036",         // pilot — when it attaches: Shield the host
@@ -854,6 +859,9 @@ export const Cards = {
       synaraSan: "SEC_225",
     },
     law: {
+      defiantHammerhead: "LAW_062", // 6/6 Space — On Attack: +4/+0 then defeat itself
+      asajjVentressReluctantHunter: "LAW_061", // 3/3 Ground — WP: may ready another Bounty Hunter
+      jangoFettWilyMercenary: "LAW_087", // 6/5 Ground — Shielded; On Attack (upgraded): exhaust an enemy
       millenniumFalconDodgingPatrols: "LAW_068", // same title as JTL_249, different subtitle
       landoCalrissianEyesOpen: "LAW_108", // 4/5 Ground — Sentinel; attacker gets -1/-0 while it defends
       cloudRiderVeteran: "LAW_181", // 1/4 Ground — On Attack: deal 2 damage to a base
@@ -1226,6 +1234,10 @@ export const Cards = {
       wrecker: "HMW_263",
     },
     ic27: {
+      separatistCommando: "IC27_140", // reprint of TWI_180
+      watTambor: "IC27_143", // 4/2 Ground — Sentinel; When Played: may attack with a unit
+      jTypeNubianStarship: "IC27_156", // reprint of LOF_194
+      clanWrenRescuer: "IC27_033", // reprint of SHD_040
       phasmaOnMyCommand: "IC27_064", // reprint of JTL_088
       lorSanTekka: "IC27_072", // reprint of LOF_095
       senatorsAide: "IC27_088", // reprint of SEC_108
@@ -1492,6 +1504,8 @@ export const Cards = {
       landingPad: "HMW_271",
     },
     ic27: {
+      frozenInCarbonite: "IC27_150", // reprint of SHD_193
+      preparation: "IC27_174", // reprint of ASH_228
       battleFury: "IC27_111", // reprint of LOF_139
       infiltratorsSkill: "IC27_133", // reprint of SOR_166
       disciplesDevotion: "IC27_053",     // reprint of SEC_071
@@ -1632,6 +1646,9 @@ export const Cards = {
       consolidationOfPower: "TWI_089",
     },
     jtl: {
+      commencePatrol: "JTL_205", // Put a discard-pile card on the bottom of its deck, then X-Wing
+      coordinatedFront: "JTL_253", // +2/+2 ground and/or space
+      evasiveManeuver: "JTL_262", // Exhaust a unit
       jumpToLightspeed: "JTL_232",
       prepareForTakeoff: "JTL_128", // reprint of SOR_125
       noDisintegrations: "JTL_144",
@@ -1800,6 +1817,9 @@ export const Cards = {
       overgrowth: "HMW_151",        // cost 5 — Kashyyyk: friendly deals power to enemy; resources itself
     },
     ic27: {
+      breakingIn: "IC27_176", // reprint of TWI_224
+      forceIllusion: "IC27_177", // reprint of LOF_223
+      coordinatedFront: "IC27_193", // reprint of JTL_253
       momentOfPeace: "IC27_054", // reprint of SOR_073
       apologyAccepted: "IC27_069", // reprint of JTL_091
       dogfight: "IC27_094", // reprint of JTL_123

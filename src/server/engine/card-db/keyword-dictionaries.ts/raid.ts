@@ -151,6 +151,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
       case "SHD_168": amount += PlayerHasUnitWithAspectInPlay(player, "Aggression", true, playId) ? 2 : 0; break;//Hunting Nexu
       case "TWI_164": amount += IsCoordinateActive(player) ? 2 : 0; break;//Hevy
       case "TWI_196": amount += IsCoordinateActive(player) ? 3 : 0; break;//Plo Koon
+      case "IC27_140": // reprint of TWI_180
       case "TWI_180": amount += PlayerHasUnitWithTraitInPlay(player, "Separatist", true, playId) ? 2 : 0; break;//Separatist Commando
       case "ASH_105": amount += PlayerHasUnitWithTraitInPlay(player, "Mandalorian", true, playId) ? 2 : 0; break;//Bo-Katan Kryze
       case "JTL_081": amount += PlayerHasTokenUnitInPlay(player) ? 1 : 0; break;//First Order TIE Fighter

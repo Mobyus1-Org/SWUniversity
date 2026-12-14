@@ -57,6 +57,7 @@ export function HasShielded(cardId: string, playId?: string, player?: PlayerId, 
     case "SOR_038"://Count Dooku (Darth Tyranus)
     case "SOR_085"://Rukh
     case "SOR_185"://Chimaera
+    case "LAW_087"://Jango Fett - Wily Mercenary
     case "IC27_139": // reprint of SOR_177
     case "SOR_177"://Bib Fortuna
     case "IC27_157"://The Mandalorian - From the Shadows

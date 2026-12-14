@@ -29,8 +29,8 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "IBH_031", "IBH_072", "JTL_067",
   "JTL_099", "JTL_117",
   "JTL_135", "JTL_158", "JTL_248",
-  // IC27 reprints of SOR_039, TWI_137, IBH_031, IBH_072, JTL_248 and JTL_135.
-  "IC27_027", "IC27_108", "IC27_164", "IC27_028", "IC27_190", "IC27_100",
+  // IC27 reprints of SOR_039, TWI_137, IBH_031, IBH_072, JTL_248, JTL_135 and LOF_194.
+  "IC27_027", "IC27_108", "IC27_164", "IC27_028", "IC27_190", "IC27_100", "IC27_156", "JTL_070",
   "IC27_149", // The Invisible Hand — next card costs 9 less
   "SEC_101", // Queen Amidala — create 2 Spy tokens
   "IC27_045", // Qi'ra (Survivor) — 2 Experience tokens on herself
@@ -249,6 +249,14 @@ export function resolveWhenPlayedTrigger(
         GivePowerMod("IC27_163", foe, -7, "Phase", log);
       }
       break;
+    case "JTL_070": { // U-Wing Lander — "When Played: Give 3 Experience tokens to this unit."
+      const self070 = trigger.playId ? GetUnitByPlayId(gs, trigger.playId) : undefined;
+      if (self070) {
+        for (let i = 0; i < 3; i++) GiveTokenUpgrade(gs, self070, "SOR_T01", trigger.fromPlayer);
+        log.push(`${CardTitle("JTL_070")}: gave 3 Experience tokens to itself.`);
+      }
+      break;
+    }
     case "IC27_045": { // Qi'ra (Survivor) — "When Played: Give 2 Experience tokens to this unit."
       const self045 = trigger.playId ? GetUnitByPlayId(gs, trigger.playId) : undefined;
       if (self045) {
@@ -274,6 +282,7 @@ export function resolveWhenPlayedTrigger(
     }
     case "SOR_111": // Patrolling V-Wing — When Played: Draw a card.
     case "TWI_107": // Patrolling V-Wing (TWI reprint)
+    case "IC27_156": // reprint of LOF_194
     case "LOF_194": // J-Type Nubian Starship — same When Played
     case "TWI_208": // Favorable Delegate — same When Played
       DrawCardForPlayer(gs, log, trigger.fromPlayer);

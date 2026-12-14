@@ -65,6 +65,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
         //Legends of the Force
         case "LOF_008": hasSentinel = true; break;//Obi-Wan Kenobi (Protective Padawan)
         case "LOF_003": hasSentinel = true; break;//Ahsoka Tano Leader / Leader unit
+        case "IC27_177": // reprint of LOF_223
         case "LOF_223": hasSentinel = true; break;//Force Illusion
         //Secrets of Power
         case "SEC_082": hasSentinel = true; break;//Chancellor Palpatine unit (SEC)
@@ -219,6 +220,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
   //Self Sentinel
   switch(cardId) {
     case "HMW_251"://Blockade Ship
+    case "IC27_143"://Wat Tambor - Warped Warbling
     case "IC27_037"://Finn - Stand and Fight
     case "IC27_080": // reprint of IBH_014
     case "IC27_181": // reprint of JTL_241

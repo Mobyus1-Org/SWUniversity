@@ -26,6 +26,7 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
         case "SOR_168": return true;//Precision Fire
         case "LAW_202": return true;//Commence the Festivities
         case "IC27_123": return true;//Jyn Erso (Her Father's Revenge) — for this phase
+        case "IC27_176": // reprint of TWI_224
         case "TWI_224": return true;//Breaking In
         case "TWI_249": return true;//Heroes on Both Sides
         case "HMW_225": return true;//Boba Fett (Family Found) — an entering Ambush unit, this phase

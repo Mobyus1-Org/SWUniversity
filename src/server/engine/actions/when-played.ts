@@ -1158,6 +1158,7 @@ export function resolveWhenPlayed(
       if (ready202.length === 0) return null;
       return mandatoryTarget(cardId, player, ready202.map(u => u.playId));
     }
+    case "IC27_176": // reprint of TWI_224
     case "TWI_224": //Breaking In "Attack with a unit. It gets +2/+0 and gains Saboteur for this attack. (Ignore Sentinel and defeat the defender's Shields.)"
       return {
         type: "ability-target",
@@ -2101,6 +2102,7 @@ export function resolveWhenPlayed(
       if (friendly108.length === 0) return null;
       return mandatoryTarget("SHD_108", player, friendly108.map(u => u.playId));
     }
+    case "IC27_033": // reprint of SHD_040
     case "SHD_040": { // Clan Wren Rescuer — "Give an Experience token to a unit."
                       // Mandatory, unqualified, and NOT "another" — it may pick itself.
       const units040 = AllUnits();
@@ -2464,6 +2466,60 @@ export function resolveWhenPlayed(
         return null;
       }
       return mandatoryTarget(cardId, player, pilots126);
+    }
+    case "IC27_143": { // Wat Tambor (Warped Warbling) — "When Played: You may attack with a unit."
+      const attackers143 = GetUnitsForPlayer(player, true).filter(u => CanUnitAttack(u));
+      if (attackers143.length === 0) return null;
+      return optionalTarget(cardId, player, attackers143.map(u => u.playId), "Attack with a unit?", { yesLabel: "Attack" });
+    }
+    case "IC27_193": // reprint of JTL_253
+    case "JTL_253": { // Coordinated Front — "You may give a ground unit +2/+2 for this phase. You may give
+                      // a space unit +2/+2 for this phase." Two independent optional picks: the space
+                      // step rides as the ground step's continuation, so declining one keeps the other.
+      const ground253 = AllGroundUnits();
+      const space253 = AllSpaceUnits();
+      const spaceStep253 = space253.length === 0 ? null
+        : optionalTarget("JTL_253_space", player, space253.map(u => u.playId), "Give a space unit +2/+2 for this phase?", { yesLabel: "Give +2/+2" });
+      if (ground253.length === 0) return spaceStep253;
+      return optionalTarget("JTL_253", player, ground253.map(u => u.playId), "Give a ground unit +2/+2 for this phase?",
+        { yesLabel: "Give +2/+2", continuation: spaceStep253 });
+    }
+    case "JTL_262": { // Evasive Maneuver — "Exhaust a unit." Either side.
+      const units262 = AllUnits();
+      if (units262.length === 0) return null;
+      return mandatoryTarget(cardId, player, units262.map(u => u.playId));
+    }
+    case "JTL_217": { // Death Space Skirmisher — "When Played: If you control another space unit, you may
+                      // exhaust a unit." The condition is checked now (offer only — safe on the preview run).
+      const gs217 = game.currentGameState;
+      if (!GetPlayer(gs217, player).spaceArena.some(u => u.playId !== playId)) return null;
+      const units217 = AllUnits();
+      if (units217.length === 0) return null;
+      return optionalTarget(cardId, player, units217.map(u => u.playId), "Exhaust a unit?", { yesLabel: "Exhaust" });
+    }
+    case "LAW_061": { // Asajj Ventress (Reluctant Hunter) — "When Played: You may ready another Bounty Hunter unit."
+      const gs061 = game.currentGameState;
+      const hunters061 = AllUnits().filter(u => u.playId !== playId && !u.ready && CanUnitReady(gs061, u)
+        && TraitContains(u.cardId, "Bounty Hunter", u.controller, u.playId));
+      if (hunters061.length === 0) return null;
+      return optionalTarget(cardId, player, hunters061.map(u => u.playId), "Ready another Bounty Hunter unit?", { yesLabel: "Ready" });
+    }
+    case "JTL_205": { // Commence Patrol — "Put another card in a discard pile on the bottom of its owner's
+                      // deck. If you do, create an X-Wing token." Mandatory; either player's discard.
+      const gs205 = game.currentGameState;
+      const cards205 = [...gs205.player1.discard, ...gs205.player2.discard].filter(d => d.playId !== playId);
+      if (cards205.length === 0) return null;
+      return mandatoryTarget(cardId, player, cards205.map(d => d.playId));
+    }
+    case "IC27_177": // reprint of LOF_223
+    case "LOF_223": { // Force Illusion — "Exhaust an enemy unit. A friendly unit gains Sentinel for this
+                      // phase." Step 1 is the enemy pick; with no enemy unit the Sentinel step comes
+                      // straight away (see applyAbilityEffect).
+      const enemies223 = GetUnitsForPlayer(GetOtherPlayer(player));
+      if (enemies223.length > 0) return mandatoryTarget(cardId, player, enemies223.map(u => u.playId));
+      const friendly223 = GetUnitsForPlayer(player);
+      if (friendly223.length === 0) return null;
+      return mandatoryTarget("LOF_223_friendly", player, friendly223.map(u => u.playId));
     }
     case "IC27_134": // reprint of SHD_179
     case "SHD_179": { // Desperate Attack — "Attack with a damaged unit. It gets +2/+0 for this attack."
@@ -4332,6 +4388,7 @@ export function resolveWhenPlayed(
       return null;
     case "SOR_111": // Patrolling V-Wing — When Played: Draw a card. (auto-resolves in when-played-trigger)
     case "TWI_107": // Patrolling V-Wing (TWI reprint)
+    case "IC27_156": // reprint of LOF_194
     case "LOF_194": // J-Type Nubian Starship
     case "TWI_208": // Favorable Delegate
       return null;

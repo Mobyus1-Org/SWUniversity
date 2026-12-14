@@ -125,6 +125,7 @@ export function UpgradeEligibleTargets(
 
     // "Attach to a non-leader unit."
     case "SHD_053": //Second Chance
+    case "IC27_150": // reprint of SHD_193
     case "SHD_193": //Frozen in Carbonite
     case "SHD_226": //Unrefusable Offer
     case "TWI_122": //Squad Support

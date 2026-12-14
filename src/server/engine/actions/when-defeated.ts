@@ -2,7 +2,7 @@ import { Unit } from "@/server/engine/unit";
 import { law185Offer, law195Offer } from "@/server/engine/actions/when-played";
 import { AbilityTargetPending, DeckSearchPending, MillPending, PendingResolution, SpreadDamagePending, SpreadTokensPending } from "@/server/engine/pending-resolution";
 import { PlayerId } from "@/lib/engine/core-models";
-import { AhsokasLightsabersOffer, BogaDiscardPick, WhenDefeatedAbilitiesSuppressed, buildAnnihilatorOffer, UnitTraits, AllUnits, HealBaseForPlayer, CanDisclose, DealDamageToBase, CaptureVictimsExistFor, IsLeaderUnit, DefeatableUpgradePlayIds, DrawCardForPlayer, DrawCardsForPlayer, GetGame, GetGameState, GetPlayer, GetUnitsForPlayer, HasTheForce, InitiativePlayer, UnitsWithAspect, mandatoryTarget, mandatoryUnitTarget, optionalTarget, buildTakeControlOfUpgrade, CreateForceToken, GrantPlayFromDiscardThisPhase, searchDeck, buildPurrgilUltraOffer, TraitContains, buildThrawnExperience, negotiatorResourceShuffle, ProfundityChoice, SavageOpressChoice } from "@/server/engine/core-functions";
+import { UnitImmuneToEnemyBounce, AhsokasLightsabersOffer, BogaDiscardPick, WhenDefeatedAbilitiesSuppressed, buildAnnihilatorOffer, UnitTraits, AllUnits, HealBaseForPlayer, CanDisclose, DealDamageToBase, CaptureVictimsExistFor, IsLeaderUnit, DefeatableUpgradePlayIds, DrawCardForPlayer, DrawCardsForPlayer, GetGame, GetGameState, GetPlayer, GetUnitsForPlayer, HasTheForce, InitiativePlayer, UnitsWithAspect, mandatoryTarget, mandatoryUnitTarget, optionalTarget, buildTakeControlOfUpgrade, CreateForceToken, GrantPlayFromDiscardThisPhase, searchDeck, buildPurrgilUltraOffer, TraitContains, buildThrawnExperience, negotiatorResourceShuffle, ProfundityChoice, SavageOpressChoice } from "@/server/engine/core-functions";
 import { ArmInvisibleHandDiscount } from "@/server/engine/card-playability";
 import { IsTokenUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { CardCost, CardIsUnique, CardPower, CardTitle, CardType } from "@/server/engine/card-db/generated";
@@ -278,6 +278,16 @@ function resolveOwnWhenDefeated(
       (offer045.onYes as AbilityTargetPending).amount = xp045;
       return offer045;
     }
+    case "JTL_220": { // Skyway Cloud Car — "When Defeated: You may return a non-leader unit with 2 or less
+                      // power to its owner's hand." Power is read live; either side's unit.
+      const small220 = AllUnits().filter(u => !IsLeaderUnit(u)
+        && Unit.FromInterface(u).CurrentPower() <= 2
+        && (u.controller === player || !UnitImmuneToEnemyBounce(u)));
+      if (small220.length === 0) return null;
+      return optionalTarget("JTL_220", player, small220.map(u => u.playId),
+        "Return a unit with 2 or less power to its owner's hand?", { yesLabel: "Return" });
+    }
+    case "IC27_156": // reprint of LOF_194
     case "LOF_194": // J-Type Nubian Starship — "When Defeated: Discard a card from your hand."
     case "TWI_208": { // Favorable Delegate — same text. Mandatory; nothing to do with an empty hand.
       const game194 = GetGame();
