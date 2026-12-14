@@ -1,4 +1,4 @@
-import { GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, LeaderAbilitiesIgnored, TraitContains, ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
+import { BaseHasTrait, GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, LeaderAbilitiesIgnored, TraitContains, ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 
 export function HasHidden(cardId: string, playId?: string, player?: PlayerId, isRecursion = false): boolean
@@ -37,6 +37,8 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
   }
   //conditional hidden
   switch (cardId) {
+    case "HMW_176"://Village Troublemaker — "While you control an Endor base" (Saboteur too)
+      return player !== undefined && BaseHasTrait(player, "Endor");
     case "ASH_008"://Moff Gideon (deployed) — gains Hidden if an Imperial unit in your discard
                    //pile has it. Printed keywords only.
       return player !== undefined && ImperialUnitInDiscardHasKeyword(player, c => HasHidden(c));

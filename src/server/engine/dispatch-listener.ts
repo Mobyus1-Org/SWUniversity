@@ -3295,6 +3295,21 @@ function processSingleTrigger(trigger: TriggerEntry, game: GameState, log: strin
           continuation: null,
         } satisfies AbilityOptionPending;
       }
+      case "ASH_018": { // Grogu (Charming Companion) — "If this leader is ready, you may deploy him." Checked
+                        // again here: the leader may have been exhausted since the unit was played.
+        const grogu018 = GetLeaderForPlayer(trigger.fromPlayer);
+        if (grogu018.deployed || !grogu018.ready || LeaderAbilitiesIgnored()) return null;
+        return {
+          type: "ability-option",
+          cardId: "ASH_018",
+          player: trigger.fromPlayer,
+          helperText: `Deploy ${CardTitle("ASH_018")}?`,
+          yesLabel: "Deploy",
+          noLabel: "Skip",
+          onYes: null,
+          continuation: null,
+        } satisfies AbilityOptionPending;
+      }
       case "TWI_018": { // Quinlan Vos — When you play a unit: may deal 1 to an enemy unit of equal cost (front, + exhaust leader) / same-or-less cost (deployed).
         const ctxQ = trigger.context as CardPlayedContext | undefined;
         const costQ = ctxQ?.playedCardCost ?? 0;
@@ -4879,6 +4894,19 @@ function resolveAttack(
       log.push(`${CardTitle("HMW_233")}: gave –3/–0 to ${CardTitle(defender.cardId)} for this attack.`);
     }
 
+    // ASH_018 Grogu (deployed) — two clauses, both about ANOTHER unit than Grogu himself:
+    //   "While another friendly unit is defending, it gets +1/+0."
+    //   "While another friendly unit is attacking, the defending unit gets –1/–0."
+    // Neither is on Grogu's own combat, so each is checked against the unit that is not him.
+    const groguOn = (p: PlayerId, notPlayId: string) => !LeaderAbilitiesIgnored() && GetUnitsForPlayer(p).some(
+      u => u.cardId === "ASH_018" && u.playId !== notPlayId && !Unit.FromInterface(u).LostAbilities());
+    if (groguOn(defender.controller, defender.playId)) {
+      GivePowerMod("ASH_018", defender, 1, "ForAttack", log);
+    }
+    if (groguOn(attacker.controller, attacker.playId)) {
+      GivePowerMod("ASH_018", defender, -1, "ForAttack", log);
+    }
+
     // ASH_073 Palace Chef Droid — "This unit gets +2/+0 WHILE DEFENDING." Only meaningful here, in
     // the counter-damage it deals, so it is added to defPower rather than to its printed stats.
     const defendingBonus = defender.cardId === "ASH_073" && !defender.LostAbilities() ? 2 : 0;
@@ -5332,6 +5360,44 @@ function resolveWhenAttackEnds(
         onYes: null,
         continuation: rest013,
       } satisfies AbilityOptionPending;
+    }
+  }
+
+  // ASH_016 Shin Hati — "When a friendly unit's attack ends: You may exhaust this leader. If you
+  // do, exhaust a unit that costs less than the amount of combat damage dealt to a base this
+  // attack." Deployed: no exhaust, but "only once each round". A watcher on every friendly attack,
+  // a stolen attacker's included, and it needs no survivor — only the damage. Overwhelm excess counts
+  // (CR 8.7.f); damage a card ability put on the base does not, which is why this reads
+  // combatBaseDamage. The offer is withheld when no unit is cheap enough: exhausting the leader (or
+  // spending the round's use) for nothing is no choice at all.
+  if (combatBaseDamage > 0) {
+    const shin = GetLeaderForPlayer(attacker.controller);
+    if (shin.cardId === "ASH_016" && !LeaderAbilitiesIgnored()) {
+      // A deployed Shin who is herself the dying attacker is already back in the leader zone, but she
+      // was deployed when the attack ended — the same lookback as Luke (ASH_005).
+      const shinDeployed = shin.deployed || attacker.cardId === "ASH_016";
+      const shinUnit = shin.deployed ? GetUnitByPlayId(game, shin.deployedPlayId ?? "") : null;
+      const shinSilenced = shin.deployed && !!shinUnit && Unit.FromInterface(shinUnit).LostAbilities();
+      const usedThisRound = game.currentEffects.some(e => e.cardId === "ASH_016_usedThisRound" && e.affectedPlayer === attacker.controller);
+      const available = shinDeployed ? !shinSilenced && !usedThisRound : shin.ready;
+      const cheap016 = GetAllUnits(game).filter(u => (CardCost(u.cardId) ?? 0) < combatBaseDamage);
+      if (available && cheap016.length > 0) {
+        const rest016 = attackerOwnWhenAttackEnds(game, attacker, continuation, defDefeated, excessDamage, baseDamagedPlayer, combatDamagedPlayId, abilitySources, combatBaseDamage);
+        return {
+          type: "ability-option",
+          cardId: shinDeployed ? "ASH_016_deployed" : "ASH_016",
+          player: attacker.controller,
+          sourcePlayId: attacker.playId,
+          amount: combatBaseDamage,
+          helperText: shinDeployed
+            ? `Exhaust a unit that costs less than ${combatBaseDamage}?`
+            : `Exhaust ${CardTitle("ASH_016")} to exhaust a unit that costs less than ${combatBaseDamage}?`,
+          yesLabel: shinDeployed ? "Exhaust a unit" : "Exhaust",
+          noLabel: "Skip",
+          onYes: null,
+          continuation: rest016,
+        } satisfies AbilityOptionPending;
+      }
     }
   }
 
@@ -6795,7 +6861,7 @@ function queueLadyProximaReactions(
   }
 }
 
-function queueLeaderPlayReactions(game: GameState, player: PlayerId, cardId: string, nested: boolean): void {
+function queueLeaderPlayReactions(game: GameState, player: PlayerId, cardId: string, nested: boolean, playedAsUnit = false): void {
   const leader = GetPlayer(game, player).leader;
   const canFront = !leader.deployed && leader.ready; // front: exhausting the leader is the cost
   const canDeployed = leader.deployed;
@@ -6808,6 +6874,13 @@ function queueLeaderPlayReactions(game: GameState, player: PlayerId, cardId: str
       break;
     case "SHD_018": // The Mandalorian — When you play an upgrade.
       matches = CardType(cardId) === "Upgrade";
+      break;
+    case "ASH_018": // Grogu (Charming Companion) — "When you play a UNIQUE UNIT that costs 4 or more: If
+                    // this leader is ready, you may deploy him." Leader side only, and only a card
+                    // played AS a unit: a Pilot played as an upgrade is an upgrade, not a unit. Cost is
+                    // the printed cost.
+      matches = canFront && playedAsUnit && CardType(cardId) === "Unit"
+        && CardIsUnique(cardId) && (CardCost(cardId) ?? 0) >= 4;
       break;
     case "TS26_08": // Ahsoka Tano — When you play an event. Leader side only: deployed, she has no
                     // such ability.
@@ -6985,7 +7058,7 @@ function queueUnitEntryTriggers(
   }
 
   // Leader "when you play a unit" reactions (e.g. TWI_018 Quinlan Vos).
-  queueLeaderPlayReactions(game, player, cardId, nested);
+  queueLeaderPlayReactions(game, player, cardId, nested, true);
 
   // Leader-reaction: Boba Fett — when the active player plays a keyword unit
   const leaderState = GetPlayer(game, player).leader;
@@ -12972,6 +13045,24 @@ function applyAbilityOptionEffect(
       }
       return pending.continuation ?? null;
     }
+    case "ASH_016": // Shin Hati (front) — pay the exhaust, then choose the unit to exhaust.
+    case "ASH_016_deployed": { // Shin Hati (deployed) — spend this round's use, then choose.
+      const player016 = pending.player!;
+      const shin016 = GetPlayer(game, player016).leader;
+      if (pending.cardId === "ASH_016") {
+        if (!shin016.ready) return pending.continuation ?? null;
+        shin016.ready = false;
+        log.push(`${CardTitle("ASH_016")}: exhausted.`);
+      } else {
+        // The use is spent when the ability is USED, not when it is offered, so a declined offer
+        // leaves it available for a later attack this round.
+        game.currentEffects.push({ cardId: "ASH_016_usedThisRound", duration: "Round", affectedPlayer: player016 });
+      }
+      const limit016 = pending.amount ?? 0;
+      const cheap016 = GetAllUnits(game).filter(u => (CardCost(u.cardId) ?? 0) < limit016);
+      if (cheap016.length === 0) return pending.continuation ?? null;
+      return mandatoryUnitTarget("ASH_016", player016, cheap016.map(u => u.playId), pending.continuation ?? null);
+    }
     case "ASH_013": { // Ezra Bridger — pay the exhaust (front only), then pick the recipient. The
                       // offer is made even with no other unit in play, so a fizzle is possible.
       const ezra013 = GetPlayer(game, pending.player!).leader;
@@ -14080,6 +14171,19 @@ function handleChooseOption(
         GrantPlayFromDiscardThisPhase(game, player215, pending.replayFromDiscardPlayId, true, "HMW_215");
         const replay215 = playFromDiscard(game, log, player215, pending.replayFromDiscardPlayId);
         if (replay215) return replay215;
+        return { response: stateResponse(game), pending: null, stateChanged: true };
+      }
+
+      // ASH_018 Grogu — deploy him for nothing. A HandlerResult, like the other deploys, since the
+      // deploy drains the trigger bag itself.
+      if (pending.cardId === "ASH_018") {
+        const deployer018 = pending.player!;
+        const grogu018 = GetPlayer(game, deployer018).leader;
+        if (grogu018.cardId === "ASH_018" && !grogu018.deployed && grogu018.ready) {
+          return deployLeader(game, log, deployer018, { viaTrigger: true });
+        }
+        const bag018 = drainTriggerBag(game, log);
+        if (bag018) return { response: resolutionResponse(pendingToResolution(bag018, game)), pending: bag018, stateChanged: false };
         return { response: stateResponse(game), pending: null, stateChanged: true };
       }
 
@@ -15679,6 +15783,7 @@ function LeaderEpicDeployCondition(game: GameState, player: PlayerId, cardId: st
       ).length;
       return p.resources.length + mandalorians >= 10;
     }
+    case "ASH_016": // Shin Hati (Eager Adversary) — If you control 6 or more resources.
     case "ASH_011": // Cad Bane (Still Faster than You) — If you control 6 or more resources.
     case "ASH_017": // Greef Karga — If you control 6 or more resources.
       return p.resources.length >= 6;
@@ -15830,12 +15935,18 @@ function recordLeaderUnitEnteredPlay(game: GameState, player: PlayerId, unit: Un
  * your hand]" — not an Epic Action, so it can be used again after he is defeated. The first call
  * pays the exhaust and asks for the two discards; the discard step calls back with costPaid.
  */
-function deployLeader(game: GameState, log: string[], player: PlayerId, opts: { costPaid?: boolean } = {}): HandlerResult {
+function deployLeader(game: GameState, log: string[], player: PlayerId, opts: { costPaid?: boolean; viaTrigger?: boolean } = {}): HandlerResult {
   const leader = GetPlayer(game, player).leader;
   const bailDeploy = leader.cardId === "SEC_008";
+  // ASH_018 Grogu has no Epic Action: he deploys only from his own triggered ability, which asks for
+  // no payment and says nothing about the once-per-round Epic Action.
+  const triggerOnlyDeploy = leader.cardId === "ASH_018";
+  if (triggerOnlyDeploy && !opts.viaTrigger && !leader.deployed)
+    return { response: invalidResponse(`${CardTitle("ASH_018")} deploys only when you play a unique unit that costs 4 or more.`), pending: null, stateChanged: false };
+  const viaTrigger = triggerOnlyDeploy && opts.viaTrigger === true;
   if (leader.deployed)
     return { response: invalidResponse("Leader is already deployed."), pending: null, stateChanged: false };
-  if (leader.epicActionUsed && !bailDeploy)
+  if (leader.epicActionUsed && !bailDeploy && !viaTrigger)
     return { response: invalidResponse("Leader epic action already used this round."), pending: null, stateChanged: false };
   if (bailDeploy && !opts.costPaid) {
     if (!leader.ready)
@@ -15858,7 +15969,7 @@ function deployLeader(game: GameState, log: string[], player: PlayerId, opts: { 
 
   // Some LOF/ASH leaders deploy via a condition ("If you control N resources…") instead of
   // paying their deploy cost. For those, gate on the condition and pay nothing.
-  const epicCondition = LeaderEpicDeployCondition(game, player, leader.cardId);
+  const epicCondition = viaTrigger ? true : LeaderEpicDeployCondition(game, player, leader.cardId);
   let deployCost = 0;
   if (epicCondition !== null) {
     if (!epicCondition)
@@ -15897,7 +16008,7 @@ function deployLeader(game: GameState, log: string[], player: PlayerId, opts: { 
 
   // Normal deploy path
   leader.deployed = true;
-  if (!bailDeploy) leader.epicActionUsed = true;
+  if (!bailDeploy && !viaTrigger) leader.epicActionUsed = true;
   const unit = addToArena(game, player, leader.cardId, true);
   leader.deployedPlayId = unit.playId;
   recordLeaderUnitEnteredPlay(game, player, unit, log);
@@ -23431,6 +23542,54 @@ function applyAbilityEffect(
       const bounced194 = bounceUnitToHand(game.currentGameState, game.gameLog, targetPlayId, "JTL_194", pending.continuation ?? null);
       return bounced194 ? bounced194.pending : (pending.continuation ?? null);
     }
+    case "HMW_130": { // Emerie Karr — 1 damage to the chosen ground unit; the next unit you play this
+                      // phase costs 1 less only when that unit was yours. Control is read BEFORE the
+                      // damage, so a unit it kills still counts.
+      if (!targetPlayId) break;
+      const victim130 = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      const ownedByActor130 = !!victim130 && victim130.controller === pending.player;
+      DealDamageToUnit(game.currentGameState, "HMW_130", targetPlayId, 1, game.gameLog, pending.player);
+      if (ownedByActor130) {
+        game.currentGameState.currentEffects.push({ cardId: "HMW_130", duration: "Phase", affectedPlayer: pending.player!, value: 1 });
+        game.gameLog.push(`${CardTitle("HMW_130")}: the next unit Player ${pending.player} plays this phase costs 1 less.`);
+      }
+      return sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
+    }
+    case "HMW_194_friendly": { // Run Amok — the friendly ground unit is chosen; now the enemy one. The
+                               // friendly pick rides along in sourcePlayId so both hits land together.
+      if (!targetPlayId) break;
+      const actor194 = pending.player!;
+      const enemies194 = AllGroundUnits().filter(u => u.controller !== actor194);
+      if (enemies194.length === 0) {
+        DealDamageToUnit(game.currentGameState, "HMW_194", targetPlayId, 1, game.gameLog, actor194);
+        return sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
+      }
+      return { type: "ability-target", cardId: "HMW_194_enemy", player: actor194, sourcePlayId: targetPlayId,
+        helperText: "Choose an enemy ground unit to take 1 damage.", fromPlayIds: enemies194.map(u => u.playId),
+        unitsInPlay: true, continuation: pending.continuation ?? null } satisfies AbilityTargetPending;
+    }
+    case "HMW_194_enemy": { // Run Amok — 1 damage to each chosen unit, at once.
+      if (!targetPlayId) break;
+      if (pending.sourcePlayId) DealDamageToUnit(game.currentGameState, "HMW_194", pending.sourcePlayId, 1, game.gameLog, pending.player);
+      DealDamageToUnit(game.currentGameState, "HMW_194", targetPlayId, 1, game.gameLog, pending.player);
+      return sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
+    }
+    case "HMW_207": { // Maim — 1 damage to the chosen unit, then exhaust it (a unit the damage defeated is
+                      // swept by the tail; one that survived, shielded or not, is exhausted).
+      if (!targetPlayId) break;
+      DealDamageToUnit(game.currentGameState, "HMW_207", targetPlayId, 1, game.gameLog, pending.player);
+      const maimed = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (maimed && Unit.FromInterface(maimed).CurrentHP() > 0) {
+        ExhaustUnitByAbility(maimed, pending.player);
+        game.gameLog.push(`${CardTitle("HMW_207")}: exhausted ${CardTitle(maimed.cardId)}.`);
+      }
+      break;
+    }
+    case "HMW_238": { // Exploit Confidence — return the chosen unit to its owner's hand.
+      if (!targetPlayId) break;
+      const bounced238 = bounceUnitToHand(game.currentGameState, game.gameLog, targetPlayId, "HMW_238", pending.continuation ?? null);
+      return bounced238 ? bounced238.pending : (pending.continuation ?? null);
+    }
     case "HMW_241": { // Howl — return the chosen non-leader unit to its owner's hand.
       if (!targetPlayId) break;
       const bounced241 = bounceUnitToHand(game.currentGameState, game.gameLog, targetPlayId, "HMW_241", pending.continuation ?? null);
@@ -24567,6 +24726,15 @@ function applyAbilityEffect(
       if (unit005) {
         const healed005 = HealUnit(game.currentGameState, unit005, 2);
         game.gameLog.push(`${CardTitle("ASH_005")}: healed ${healed005} damage from ${CardTitle(unit005.cardId)}.`);
+      }
+      break;
+    }
+    case "ASH_016": { // Shin Hati — exhaust the chosen unit (already-exhausted units are a legal, idle choice).
+      if (!targetPlayId) break;
+      const exhausted016 = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (exhausted016) {
+        ExhaustUnitByAbility(exhausted016, pending.player);
+        game.gameLog.push(`${CardTitle("ASH_016")}: exhausted ${CardTitle(exhausted016.cardId)}.`);
       }
       break;
     }

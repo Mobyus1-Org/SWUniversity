@@ -446,10 +446,11 @@ function honorBoundPartisanDiscount(game: GameState, player: PlayerId, cardId: s
 /**
  * "The NEXT unit you play this phase costs N less", with N carried on the effect's `value`:
  *   ASH_027 Enoch — 1 per 2 damage he dealt to your base;
- *   SHD_006 Jabba the Hutt — the Bounty he grants, collected (1, or 2 from his deployed side).
+ *   SHD_006 Jabba the Hutt — the Bounty he grants, collected (1, or 2 from his deployed side);
+ *   HMW_130 Emerie Karr — 1, when her When Played damaged a unit you control.
  * Several stack onto the same next unit, and completePlayCard spends them all.
  */
-export const VALUED_NEXT_UNIT_DISCOUNTS = new Set(["ASH_027", "SHD_006_next_unit"]);
+export const VALUED_NEXT_UNIT_DISCOUNTS = new Set(["ASH_027", "SHD_006_next_unit", "HMW_130"]);
 
 function valuedNextUnitDiscount(game: GameState, player: PlayerId, cardId: string): number {
   if (CardType(cardId) !== "Unit") return 0;
@@ -527,6 +528,14 @@ function piettCapitalShipDiscount(game: GameState, player: PlayerId, cardId: str
   const deployedUnit = [...p.groundArena, ...p.spaceArena].find(u => u.playId === p.leader.deployedPlayId);
   if (deployedUnit && Unit.FromInterface(deployedUnit).LostAbilities()) return 0;
   return 2;
+}
+
+// HMW_260 Queen Amidala (Retaking Theed): "If you control an upgraded base, this unit costs 2
+// resources less to play." Any upgrade counts — a token Shield on the base included.
+function queenAmidalaTheedDiscount(game: GameState, player: PlayerId, cardId: string): number {
+  if (cardId !== "HMW_260") return 0;
+  const base = player === 1 ? game.player1.base : game.player2.base;
+  return (base.upgrades ?? []).length > 0 ? 2 : 0;
 }
 
 // SHD_117 Reputable Hunter: "If an enemy unit has a Bounty, this unit costs 1 resource less to
@@ -707,6 +716,7 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - rebelOperationDiscount(game, player, cardId)
     - originTreeShyyyoDiscount(game, player, cardId)
     - moffGideonDiscount(game, player, cardId)
+    - queenAmidalaTheedDiscount(game, player, cardId)
     - nextEventDiscount(game, player, cardId)
     - nextCardDiscount(game, player, cardId)
     - republicDefenseCarrierDiscount(game, player, cardId)

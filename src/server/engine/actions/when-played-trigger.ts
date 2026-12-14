@@ -2,7 +2,7 @@ import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidde
 import { CardTitle, CardIsUnique } from "@/server/engine/card-db/generated";
 import type { TriggerEntry } from "@/lib/engine/trigger-types";
 import type { GameState } from "@/lib/engine/game";
-import { ExhaustUnitByAbility, LOF_211_UNATTACKABLE, LeaderSideTraits, DealDamageToBase, DealDamageToUnit, HealBaseForPlayer, DiscardRandomCardFromHand, DrawCardForPlayer, GetUnitsForPlayer, PlayerHasUnitWithAspectInPlay, ReadyUnit, UnitWasDefeatedThisPhase, GetUnitByPlayId, TraitContains, HealUnit, GiveStatModForPhase, GivePowerMod, WhenPlayedLostWithWhenDefeated, UpgradesYouControl, FriendlyUnitsEnteredPlayThisPhase, PreventBaseHealingThisPhase, PlayerControlsCardWithTitle, UnitRemainingHp as UnitRemainingHpOf } from "@/server/engine/core-functions";
+import { BaseHasTrait, ExhaustUnitByAbility, LOF_211_UNATTACKABLE, LeaderSideTraits, DealDamageToBase, DealDamageToUnit, HealBaseForPlayer, DiscardRandomCardFromHand, DrawCardForPlayer, GetUnitsForPlayer, PlayerHasUnitWithAspectInPlay, ReadyUnit, UnitWasDefeatedThisPhase, GetUnitByPlayId, TraitContains, HealUnit, GiveStatModForPhase, GivePowerMod, WhenPlayedLostWithWhenDefeated, UpgradesYouControl, FriendlyUnitsEnteredPlayThisPhase, PreventBaseHealingThisPhase, PlayerControlsCardWithTitle, UnitRemainingHp as UnitRemainingHpOf } from "@/server/engine/core-functions";
 import { Unit } from "@/server/engine/unit";
 import { ArmInvisibleHandDiscount } from "@/server/engine/card-playability";
 import { HasShielded } from "@/server/engine/card-db/keyword-dictionaries.ts/shielded";
@@ -64,6 +64,7 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "HMW_144", // Howler Pack — create a Beast token
   "HMW_228", // Lakeside Shaaks — ready a friendly resource
   "HMW_262", // Mylaya Rider — Beast token + heal 2 from your base
+  "HMW_247", // Surveillance Cruiser — draw if an opponent controls an Endor/Kashyyyk/Naboo/Tatooine base
 ]);
 
 export function WhenPlayedHasAutoEffect(cardId: string): boolean {
@@ -173,6 +174,13 @@ export function resolveWhenPlayedTrigger(
     case "SHD_249": // Wookiee Warrior — "When Played: If you control another Wookiee unit, draw a card."
       if ([...player.groundArena, ...player.spaceArena].some(u => u.playId !== trigger.playId
         && TraitContains(u.cardId, "Wookiee", trigger.fromPlayer, u.playId))) DrawCardForPlayer(gs, log, trigger.fromPlayer);
+      break;
+    case "HMW_247": // Surveillance Cruiser — "When Played: If an opponent controls an Endor, Kashyyyk,
+                    // Naboo, or Tatooine base, draw a card." The OPPONENT's base is the one read; a
+                    // matching base of your own does nothing.
+      if (["Endor", "Kashyyyk", "Naboo", "Tatooine"].some(t => BaseHasTrait(trigger.fromPlayer === 1 ? 2 : 1, t))) {
+        DrawCardForPlayer(gs, log, trigger.fromPlayer);
+      }
       break;
     case "SHD_113": { // Privateer Crew — "When played using Smuggle: Give 3 Experience tokens to this unit."
       const self113 = trigger.playId ? GetUnitByPlayId(gs, trigger.playId) : null;

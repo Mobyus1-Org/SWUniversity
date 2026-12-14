@@ -1,5 +1,5 @@
 import { PlayerId } from "@/lib/engine/core-models";
-import { BD1GrantActive, GetCurrentEffectsForPlayer, GetHand, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, IsCoordinateActive, PlayerHasUnitWithTraitInPlay, TraitContains, UnitWasDefeatedThisPhase , ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
+import { BaseHasTrait, BD1GrantActive, GetCurrentEffectsForPlayer, GetHand, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, IsCoordinateActive, PlayerHasUnitWithTraitInPlay, TraitContains, UnitWasDefeatedThisPhase , ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
 import { CardTitle } from "@/server/engine/card-db/generated";
 import { SupportGrantedCardId } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
 import { Unit } from "@/server/engine/unit";
@@ -73,6 +73,8 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
         return ImperialUnitInDiscardHasKeyword(player, c => HasSaboteur(c));
       case "TWI_243"://Republic Commando
         return IsCoordinateActive(player);
+      case "HMW_176"://Village Troublemaker — "While you control an Endor base" (Hidden too)
+        return BaseHasTrait(player, "Endor");
       case "TWI_010"://Pre Viszla - Pursuing The Throne
         return GetHand(player).length >= 3;
         break;

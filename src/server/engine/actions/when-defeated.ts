@@ -664,6 +664,7 @@ function resolveOwnWhenDefeated(
         continuation: null,
       };
     }
+    case "IC27_048": // Desperate Commando (reprint of JTL_060)
     case "JTL_060": { // Desperate Commando — When Defeated: You may give a unit –1/–1 for this phase.
       const units060 = AllUnits();
       if (units060.length === 0) return null;

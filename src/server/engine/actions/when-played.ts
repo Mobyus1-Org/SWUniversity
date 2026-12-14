@@ -2796,6 +2796,36 @@ export function resolveWhenPlayed(
     case "HMW_240": { // Sandstorm (Event) — "Choose an arena. Give a Weakness token to each exhausted enemy unit in that arena."
       return { type: "choose-one", cardId, player, options: [{ id: "ground", label: "Ground arena" }, { id: "space", label: "Space arena" }], continuation: null } satisfies ChooseOnePending;
     }
+    case "HMW_130": { // Emerie Karr (For Your Own Good) — "When Played: You may deal 1 damage to another
+                      // ground unit. If you control that unit, the next unit you play this phase
+                      // costs 1 resource less." The discount is armed by the target handler.
+      const ground130 = AllGroundUnits().filter(u => u.playId !== playId);
+      if (ground130.length === 0) return null;
+      return optionalTarget(cardId, player, ground130.map(u => u.playId),
+        "Deal 1 damage to another ground unit?", { yesLabel: "Deal 1 damage" });
+    }
+    case "HMW_194": { // Run Amok (Event) — "Create a Beast token. Deal 1 damage to a friendly ground unit
+                      // and 1 damage to an enemy ground unit." The Beast exists before the targets are
+                      // chosen, so it is itself a legal friendly one. Both are chosen first and dealt
+                      // together; with no enemy ground unit the friendly half still resolves.
+      CreateBeast(game.currentGameState, player, game.gameLog, cardId);
+      const friendly194 = AllGroundUnits().filter(u => u.controller === player);
+      if (friendly194.length === 0) return null;
+      return mandatoryUnitTarget("HMW_194_friendly", player, friendly194.map(u => u.playId));
+    }
+    case "HMW_207": { // Maim (Event) — "Deal 1 damage to a unit and exhaust it."
+      const units207 = AllUnits();
+      if (units207.length === 0) return null;
+      return mandatoryUnitTarget(cardId, player, units207.map(u => u.playId));
+    }
+    case "HMW_238": { // Exploit Confidence (Event) — "Return a non-leader unit with 6 or more power to its
+                      // owner's hand." Power is read live, upgrades and buffs included.
+      const big238 = AllUnits().filter(u => !IsLeaderUnit(u)
+        && Unit.FromInterface(u).CurrentPower() >= 6
+        && (u.controller === player || !UnitImmuneToEnemyBounce(u)));
+      if (big238.length === 0) return null;
+      return mandatoryUnitTarget(cardId, player, big238.map(u => u.playId));
+    }
     case "HMW_241": { // Howl (Event) — "Create a Beast token. You may return a non-leader unit to its owner's hand."
       CreateBeast(game.currentGameState, player, game.gameLog, cardId);
       const bounce241 = AllUnits().filter(u => !IsLeaderUnit(u) && (u.controller === player || !UnitImmuneToEnemyBounce(u)));

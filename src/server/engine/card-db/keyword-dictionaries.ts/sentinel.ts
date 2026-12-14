@@ -98,7 +98,8 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
         case "ASH_066"://Luke's Jedi Lightsaber — only on Luke Skywalker
           hasSentinel ||= UnitTitle(unit) === "Luke Skywalker";
           break;
-        case "SEC_071"://Disciples' Devotion — while attached unit is exhausted, it gains Sentinel.
+        case "SEC_071"://Disciples' Devotion
+        case "IC27_053"://Disciples' Devotion (reprint) — while attached unit is exhausted, it gains Sentinel.
           hasSentinel ||= !unit.ready;
           break;
         case "LOF_261"://Constructed Lightsaber
@@ -126,6 +127,8 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
         return PlayerHasUnitWithTraitInPlay(player, "Wookiee", true, playId)
           || TraitContains(pState142.base.cardId, "Kashyyyk", player);
       }
+      case "HMW_137"://V-19 Skirmisher — "While you control 3 or more units" (itself included, either arena)
+        return units.length >= 3;
       case "HMW_074"://Yord Fandar — "While A BASE has 15 or more damage on it". Either base: the
                      //text is unqualified, so the opponent's battered base switches him on too.
         return GetBaseDamage(1) >= 15 || GetBaseDamage(2) >= 15;
@@ -134,6 +137,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
         return GetResources(player).length >= 6;
       case "SOR_048"://Vigilant Honor Guards
       case "SEC_063"://Rotunda Senate Guards (same text)
+      case "IC27_050"://Rotunda Senate Guards (reprint)
         return !unit.IsDamaged();
       case "SOR_065"://Baze Melbus
         return InitiativePlayer() === player;

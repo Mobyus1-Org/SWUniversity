@@ -75,6 +75,7 @@ export const Cards = {
       duneSea: "HMW_019",          // Vigilance, Tatooine — no ability text
       greatGrassPlains: "HMW_020", // Vigilance, Naboo — no ability text
       kachirho: "HMW_021",         // Vigilance, Kashyyyk — no ability text
+      shieldGeneratorComplex: "HMW_022", // Vigilance, Endor — no ability text
     },
   },
   leaders: {
@@ -246,6 +247,8 @@ export const Cards = {
       baylanSkoll: "ASH_003",
       vane: "ASH_012",
       lukeSkywalkerICanSaveHim: "ASH_005",
+      shinHatiEagerAdversary: "ASH_016",   // When a friendly unit's attack ends: exhaust a unit costing less than the base damage dealt
+      groguCharmingCompanion: "ASH_018",   // Deploys when a unique 4+ cost unit is played; defender/attacker stat shifts
       sabineWrenBargaining: "ASH_006",
       grandAdmiralSloane: "ASH_007",
       boKatanKryzeReclaiming: "ASH_010",
@@ -1140,6 +1143,16 @@ export const Cards = {
       clevertrapper: "HMW_220",      // Ambush, Ground (keyword not yet registered — see wave notes)
       thirdSister: "HMW_051",        // 6/3 Ground — Overwhelm + the alternating damage chain
       darthVaderAnyMethods: "HMW_043", // 9/8 Ground — Saboteur + search 8, play 2 free, 2 damage
+      maceWindu: "HMW_128",         // 4/5 Ground, cost 3, Command, UNIQUE, no abilities
+      nalaSe: "HMW_082",            // 1/7 Ground, cost 2, Vigilance, UNIQUE, no abilities
+      arenaReek: "HMW_135",         // 4/4 Ground, cost 3, Command, UNIQUE, no abilities
+      desperateNantex: "HMW_178",   // 2/3 Space, cost 2, Aggression, no abilities
+      rylothRevolutionaryRider: "HMW_258", // 4/3 Ground, cost 3, Heroism, no abilities
+      emerieKarr: "HMW_130",        // 2/1 Ground, cost 1 — WP: may 1 damage to another ground unit; own unit → next unit costs 1 less
+      v19Skirmisher: "HMW_137",     // 3/3 Space — Sentinel while you control 3+ units
+      villageTroublemaker: "HMW_176", // 2/2 Ground, cost 1 — Hidden + Saboteur while you control an Endor base
+      surveillanceCruiser: "HMW_247", // 4/4 Space — WP: draw if the opponent has an Endor/Kashyyyk/Naboo/Tatooine base
+      queenAmidalaRetakingTheed: "HMW_260", // 4/4 Ground, cost 4 — 2 less with an upgraded base; Restore 2
       jaxxon: "HMW_219",            // 3/3 Ground, cost 1, Cunning, UNIQUE, no abilities
       filthyDianoga: "HMW_155",     // 5/5 Ground, cost 4, Aggression/Villainy, Creature, no abilities
       rexOutservedHisPurpose: "HMW_141", // 5/6 Ground — friendly units with no abilities get +1/+1
@@ -1213,6 +1226,8 @@ export const Cards = {
       wrecker: "HMW_263",
     },
     ic27: {
+      desperateCommando: "IC27_048",     // reprint of JTL_060
+      rotundaSenateGuards: "IC27_050",   // reprint of SEC_063
       nuteGunrayRingRing: "IC27_013",    // 1/4 Ground — other friendly Separatists gain Restore 1
       drydenVos: "IC27_014",             // 1/4 Ground — OA: 1 damage to a friendly; XP if it survives
       soullessOne: "IC27_019",           // 3/5 Space — WP: chosen enemy ground unit gets -3/-0 while in play
@@ -1467,6 +1482,7 @@ export const Cards = {
       landingPad: "HMW_271",
     },
     ic27: {
+      disciplesDevotion: "IC27_053",     // reprint of SEC_071
       inspiringMentor: "IC27_085",       // reprint of SHD_104
     },
     ts26: {
@@ -1747,6 +1763,9 @@ export const Cards = {
       improvisedDetonation: "IBH_021", improvisedDetonationB: "IBH_030",
     },
     hmw: {
+      runAmok: "HMW_194",           // Create a Beast; 1 damage to a friendly ground unit and 1 to an enemy ground unit
+      maim: "HMW_207",              // 1 damage to a unit and exhaust it
+      exploitConfidence: "HMW_238", // Return a non-leader unit with 6+ power to its owner's hand
       familiarStrategem: "HMW_266", // Attack with a unit; +2/+0 if it shares a Trait with another friendly unit
       renew: "HMW_267",             // May defeat a Condition upgrade; heal 3 from your base
       resonate: "HMW_098",          // Shared leader trait → heal 4 from a unit or base

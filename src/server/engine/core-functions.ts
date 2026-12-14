@@ -628,6 +628,17 @@ export function IsResistanceOrResistanceUpgraded(u: UnitInterface): boolean {
     || u.upgrades.some(x => TraitContains(x.cardId, "Resistance", u.controller, x.playId));
 }
 
+/**
+ * "While you control an Endor base" / "If an opponent controls a Naboo base": a player's base is a
+ * card with traits like any other, so this is the one place that asks. `player` is the base's
+ * CONTROLLER — pass the opponent for "an opponent controls …".
+ */
+export function BaseHasTrait(player: PlayerId, trait: string): boolean {
+  const game = GetGame();
+  if (!game) return false;
+  return TraitContains(GetPlayer(game.currentGameState, player).base.cardId, trait, player);
+}
+
 export function TraitContains(cardId: string, trait: string, player?: PlayerId, playId?: string): boolean {
   // HMW_108 The First Legion. Checked before anything else: a trait the holder has lost is gone
   // however the card would otherwise have had it — printed, granted by an upgrade, or read off a
