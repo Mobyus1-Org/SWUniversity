@@ -7744,7 +7744,7 @@ function completePlayCard(
           if (afterSweep141.type === "resolve-attack") return handleResolveAttack(game, log, afterSweep141);
           return { response: resolutionResponse(pendingToResolution(afterSweep141, game)), pending: afterSweep141, stateChanged: false };
         }
-      } else if (cardId === "JTL_123") {
+      } else if (cardId === "JTL_123" || cardId === "IC27_094") { // IC27_094 is the reprint
         // Dogfight — "Attack with a unit, even if it's exhausted. That unit can't attack bases for
         // this attack." Readiness is ignored; with the base off limits, only units that have an
         // enemy unit to attack are offered.
@@ -11707,6 +11707,7 @@ function handleChooseTarget(
         return completePlayCard(game, log, cardId, pending.player);
       }
       case "LOF_013":   // Barriss Offee — play an EVENT for 1 resource less.
+      case "IC27_139": // reprint of SOR_177
       case "SOR_177": { // Bib Fortuna — the same.
         const source013 = CardTitle(pending.cardId);
         if (CardType(cardId) !== "Event")
@@ -13087,7 +13088,9 @@ function applyAbilityOptionEffect(
       SpendMandoShield(game, pending.sourcePlayId!, log);
       return pending.continuation ?? null;
     }
+    case "IC27_092": // reprint of JTL_119
     case "JTL_119": // Resupply Carrier — Yes: put the top card of your deck into play as a resource.
+    case "IC27_131": // reprint of JTL_164
     case "JTL_164": // Cham Syndulla — Yes: put the top card of your deck into play as a resource.
       ResourceTopCardOfDeck(game, pending.player!, log, pending.cardId);
       return pending.continuation ?? null;
@@ -16530,6 +16533,7 @@ function resolveActionAbility(
       if (attackers009.length === 0) return null;
       return mandatoryTarget("TWI_009", player, attackers009.map(u => u.playId));
     }
+    case "IC27_139": // reprint of SOR_177
     case "SOR_177": { // Bib Fortuna — Action [Exhaust]: Play an event from your hand. It costs 1
                       // resource less. With no event in hand, the exhaust is spent for nothing.
       if (!GetHand(player).some(c => CardType(c.cardId) === "Event")) {
@@ -19480,6 +19484,7 @@ function applyAbilityEffect(
       DrawCardForPlayer(gs126, game.gameLog, pending.player);
       break;
     }
+    case "IC27_094": // reprint of JTL_123
     case "JTL_123": { // Dogfight — the chosen unit attacks (ready or not), but not a base.
       if (!targetPlayId || pending.player === undefined) break;
       if (!GetUnitByPlayId(game.currentGameState, targetPlayId)) break;
@@ -19488,6 +19493,15 @@ function applyAbilityEffect(
       });
       return { type: "attack-target", attackerPlayId: targetPlayId, source: "JTL_123", continuation: pending.continuation ?? null };
     }
+    case "IC27_134": // reprint of SHD_179
+    case "SHD_179": { // Desperate Attack — the chosen damaged unit attacks with +2/+0 for this attack.
+      if (!targetPlayId || pending.player === undefined) break;
+      const unit179 = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (!unit179 || !unit179.ready) break;
+      GivePowerMod("SHD_179", unit179, 2, "ForAttack", game.gameLog);
+      return { type: "attack-target", attackerPlayId: targetPlayId, source: "SHD_179", continuation: pending.continuation ?? null };
+    }
+    case "IC27_095": // reprint of JTL_124
     case "JTL_124": { // Tandem Assault — the space unit attacks; the ground step follows it (its list
                       // is refreshed once the space attack is over, see refreshPostAttackTargets).
       if (!targetPlayId || pending.player === undefined) break;
@@ -19546,6 +19560,7 @@ function applyAbilityEffect(
       game.gameLog.push(`${CardTitle("JTL_131")}: ${CardTitle(shooter131.cardId)} dealt ${power131} to each enemy unit in the arena.`);
       break;
     }
+    case "IC27_064": // reprint of JTL_088
     case "JTL_088": { // Captain Phasma — +2/+2 for this phase to the chosen First Order unit.
       if (!targetPlayId) break;
       const unit088 = GetUnitByPlayId(game.currentGameState, targetPlayId);
@@ -19564,6 +19579,7 @@ function applyAbilityEffect(
       if (shielded076) game.gameLog.push(`${CardTitle("JTL_076")}: gave a Shield token to ${CardTitle(shielded076.cardId)}.`);
       break;
     }
+    case "IC27_069": // reprint of JTL_091
     case "JTL_091": { // Apology Accepted — defeat the chosen friendly unit; then the optional 2
                       // Experience, which resolves before that unit's When Defeated.
       if (!targetPlayId || pending.player === undefined) break;
@@ -20140,6 +20156,7 @@ function applyAbilityEffect(
       break;
     }
     case "SOR_108": // Vanguard Infantry when-defeated: give Experience token to chosen unit
+    case "IC27_072": // reprint of LOF_095
     case "LOF_095": { // Lor San Tekka — same, its target list narrowed to unique units in when-defeated.ts
       if (!targetPlayId) break;
       const target108 = GetUnitByPlayId(game.currentGameState, targetPlayId);
@@ -21655,6 +21672,7 @@ function applyAbilityEffect(
       if (t067) GiveStatModForPhase("SHD_067", t067, -2, game.gameLog);
       return sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
     }
+    case "IC27_096": // reprint of SHD_130
     case "SHD_130": { // Moment of Glory — the chosen unit gets +4/+4 for this phase.
       if (!targetPlayId) break;
       const t130 = GetUnitByPlayId(game.currentGameState, targetPlayId);
@@ -22007,6 +22025,7 @@ function applyAbilityEffect(
       game.gameLog.push(`${CardTitle(pending.cardId)}: Shield token placed on ${CardTitle(shielded.cardId)}.`);
       break;
     }
+    case "IC27_054": // reprint of SOR_073
     case "SOR_073": { // Moment of Peace — "Give a Shield token to a unit."
       if (!targetPlayId) break;
       const target073 = GetUnitByPlayId(game.currentGameState, targetPlayId);
@@ -23736,6 +23755,7 @@ function applyAbilityEffect(
       }
       break;
     }
+    case "IC27_132": // reprint of JTL_168
     case "JTL_168": { // Insurgent Saboteurs — defeat the chosen upgrade.
       if (!targetPlayId) break;
       return defeatUpgradeAnywhere(game.currentGameState, game.gameLog, targetPlayId, CardTitle("JTL_168"), pending.continuation ?? null, pending.player!);
@@ -24431,6 +24451,7 @@ function applyAbilityEffect(
       DealDamageToUnit(game.currentGameState, "JTL_180", targetPlayId, 3, game.gameLog, pending.player);
       break;
     }
+    case "IC27_135": // reprint of SOR_170
     case "SOR_170": { // Power Failure: Defeat all upgrades on the chosen unit.
       if (!targetPlayId) break;
       const target170 = GetUnitByPlayId(game.currentGameState, targetPlayId);

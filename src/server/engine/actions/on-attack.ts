@@ -274,6 +274,7 @@ function resolveUpgradeOnAttack(
       }
       break;
     }
+    case "IC27_111": // reprint of LOF_139
     case "LOF_139": { // Battle Fury — "On Attack: Discard a card from your hand." Mandatory, and
                       // a drawback rather than a benefit; an empty hand simply fizzles.
       if (GetHand(attacker.controller).length > 0) {
@@ -939,6 +940,7 @@ function resolveInnateOnAttack(
         continuation,
       } satisfies AbilityOptionPending;
     }
+    case "IC27_137": // reprint of SHD_183
     case "SHD_183": { // Kintan Intimidator — "Exhaust the defender."
                       // The defender is whatever this attack targeted; attacking a base has none.
       if (continuation.target.type !== "unit") return continuation;
@@ -1385,6 +1387,7 @@ function resolveInnateOnAttack(
     case "JTL_098": // Snap Wexley — "On Attack: The next Resistance card you play this phase costs 1 less."
       GetGame()!.currentGameState.currentEffects.push({ cardId: "JTL_098_next_resistance", duration: "Phase", affectedPlayer: attacker.controller });
       return continuation;
+    case "IC27_132": // reprint of JTL_168
     case "JTL_168": { // Insurgent Saboteurs — "On Attack: You may defeat an upgrade."
       const upgrades168 = DefeatableUpgradePlayIds(attacker.controller);
       if (upgrades168.length === 0) return continuation;
@@ -1812,6 +1815,7 @@ function resolveInnateOnAttack(
       if (game117) CreateXWing(game117.currentGameState, attacker.controller, game117.gameLog, "JTL_117");
       return continuation;
     }
+    case "IC27_064": // reprint of JTL_088
     case "JTL_088": // Captain Phasma — the On Attack half; When Played calls the same builder.
       return buildPhasmaOnMyCommandOffer(attacker.controller, attacker.playId, continuation);
     case "HMW_047": { // Eravana — "On Attack: Create a Beast token and ready it."

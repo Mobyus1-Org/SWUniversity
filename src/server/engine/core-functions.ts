@@ -2739,6 +2739,7 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "ASH_099": //Gozanti Assault Carrier — On Attack: gains Sentinel for this phase
     case "TWI_187": //Cad Bane (Hostage Taker) — On Attack: the DEFENDER may rescue
     case "SHD_057": //Rickety Quadjumper — On Attack: may reveal top card, conditional Experience
+    case "IC27_137": // reprint of SHD_183
     case "SHD_183": //Kintan Intimidator — On Attack: exhaust the defender
     case "SHD_199": //Coruscant Dissident — On Attack: may ready a resource
     case "HMW_209": //Corona Squadron X-Wing — same On Attack as SHD_199
@@ -2779,6 +2780,7 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "LAW_086": //The Stranger — while attacking, may have the defender deal combat damage first
     case "JTL_090": //Executor — On Attack: create 3 TIE Fighters
     case "JTL_098": //Snap Wexley — On Attack: next Resistance card costs 1 less
+    case "IC27_132": // reprint of JTL_168
     case "JTL_168": //Insurgent Saboteurs — On Attack: may defeat an upgrade
     case "JTL_187": //Bossk (Hunt By Instinct) — On Attack: exhaust the defender, 1 damage to it
     case "LOF_008": //Obi-Wan Kenobi (deployed) — On Attack: may XP another unit without one
@@ -2932,6 +2934,7 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "ASH_035": //Tatooine Repulsor Train — On Attack: 2 damage to a ground unit per friendly exhausted unit
     case "ASH_003": //Baylan Skoll (deployed) — On Attack: may give the lone non-leader unit in an arena +2/+2 and Sentinel
     case "JTL_117": //General Draven — On Attack: create an X-Wing token
+    case "IC27_064": // reprint of JTL_088
     case "JTL_088": //Captain Phasma (On My Command) — On Attack: may give another First Order unit +2/+2
     case "ASH_012": //Vane (deployed) — On Attack: may defeat a friendly upgrade to deal 2 to the defender or a base
     case "SHD_141": //Kylo Ren (Killing the Past) — On Attack: a unit gets +2/+0 this phase; non-Villainy → Experience
@@ -3029,6 +3032,7 @@ export function UpgradeGrantsOnAttack(cardId: string, player?: PlayerId, playId?
     case "SOR_054": //Jedi Lightsaber (conditional: only fires if attached unit is Force)
     case "SOR_137": //Fallen Lightsaber (conditional: only fires if attached unit is Force)
     case "LOF_138": //Sith Holocron — grants "On Attack: may deal 2 to a friendly unit for +2/+0"
+    case "IC27_111": // reprint of LOF_139
     case "LOF_139": //Battle Fury — grants "On Attack: Discard a card from your hand."
     case "SEC_264": //Clandestine Connections
     case "SEC_210": //Stolen Starpath Unit — grants "On Attack: name a card, reveal, make Spies"

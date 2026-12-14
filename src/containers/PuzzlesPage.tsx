@@ -180,6 +180,7 @@ const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
   "SHD_031": "Grant Bounty: heal 5", // The Client
   "SOR_184": "Exhaust a non-unique unit", // Fett's Firespray
   "SOR_177": "Play an event (1 less)", // Bib Fortuna
+  "IC27_139": "Play an event (1 less)", // Bib Fortuna (reprint)
   "JTL_134": "Draw (if you played First Order)", // General Hux
   "ASH_002": "Play a unit (enters ready)", // Fennec Shand (deployed)
   "LOF_206": "Attack with a Droid",

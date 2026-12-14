@@ -29,8 +29,8 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "IBH_031", "IBH_072", "JTL_067",
   "JTL_099", "JTL_117",
   "JTL_135", "JTL_158", "JTL_248",
-  // IC27 reprints of SOR_039, TWI_137, IBH_031, IBH_072 and JTL_248.
-  "IC27_027", "IC27_108", "IC27_164", "IC27_028", "IC27_190",
+  // IC27 reprints of SOR_039, TWI_137, IBH_031, IBH_072, JTL_248 and JTL_135.
+  "IC27_027", "IC27_108", "IC27_164", "IC27_028", "IC27_190", "IC27_100",
   "IC27_149", // The Invisible Hand — next card costs 9 less
   "SEC_101", // Queen Amidala — create 2 Spy tokens
   "IC27_045", // Qi'ra (Survivor) — 2 Experience tokens on herself
@@ -540,6 +540,7 @@ export function resolveWhenPlayedTrigger(
       log.push(`${CardTitle(trigger.cardId)}: gave 2 Shield tokens to itself.`);
       break;
     }
+    case "IC27_100": // reprint of JTL_135
     case "JTL_135": { // Special Forces TIE Fighter — "If an opponent controls more space units than
                       // you, ready this unit." The TIE is already in your space arena, so a tie
                       // leaves it exhausted.

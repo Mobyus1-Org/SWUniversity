@@ -1226,6 +1226,16 @@ export const Cards = {
       wrecker: "HMW_263",
     },
     ic27: {
+      phasmaOnMyCommand: "IC27_064", // reprint of JTL_088
+      lorSanTekka: "IC27_072", // reprint of LOF_095
+      senatorsAide: "IC27_088", // reprint of SEC_108
+      resupplyCarrier: "IC27_092", // reprint of JTL_119
+      specialForcesTieFighter: "IC27_100", // reprint of JTL_135
+      kananJarrus: "IC27_121", // text-less 8/7 Ground
+      chamSyndulla: "IC27_131", // reprint of JTL_164
+      insurgentSaboteurs: "IC27_132", // reprint of JTL_168
+      kintanIntimidator: "IC27_137", // reprint of SHD_183
+      bibFortuna: "IC27_139", // reprint of SOR_177
       desperateCommando: "IC27_048",     // reprint of JTL_060
       rotundaSenateGuards: "IC27_050",   // reprint of SEC_063
       nuteGunrayRingRing: "IC27_013",    // 1/4 Ground — other friendly Separatists gain Restore 1
@@ -1482,6 +1492,8 @@ export const Cards = {
       landingPad: "HMW_271",
     },
     ic27: {
+      battleFury: "IC27_111", // reprint of LOF_139
+      infiltratorsSkill: "IC27_133", // reprint of SOR_166
       disciplesDevotion: "IC27_053",     // reprint of SEC_071
       inspiringMentor: "IC27_085",       // reprint of SHD_104
     },
@@ -1788,6 +1800,14 @@ export const Cards = {
       overgrowth: "HMW_151",        // cost 5 — Kashyyyk: friendly deals power to enemy; resources itself
     },
     ic27: {
+      momentOfPeace: "IC27_054", // reprint of SOR_073
+      apologyAccepted: "IC27_069", // reprint of JTL_091
+      dogfight: "IC27_094", // reprint of JTL_123
+      tandemAssault: "IC27_095", // reprint of JTL_124
+      momentOfGlory: "IC27_096", // reprint of SHD_130
+      boldResistance: "IC27_125", // reprint of TWI_153
+      desperateAttack: "IC27_134", // reprint of SHD_179
+      powerFailure: "IC27_135", // reprint of SOR_170
       lethalCrackdown: "IC27_030",  // reprint of TWI_041
       shootFirst: "IC27_175",       // reprint of SOR_217
       iAmYourFather: "IC27_185",    // reprint of SOR_233

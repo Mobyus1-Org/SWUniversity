@@ -816,6 +816,7 @@ export function resolveWhenPlayed(
       return mandatoryTarget("ASH_158", player, allUnits158.map(u => u.playId));
     }
     case "IC27_190": // reprint of JTL_248
+    case "IC27_100": // reprint of JTL_135
     case "JTL_135": // Special Forces TIE Fighter — automatic; see resolveWhenPlayedTrigger.
     case "JTL_158": // Crackshot V-Wing — automatic; see resolveWhenPlayedTrigger.
     case "JTL_248": // Dilapidated Ski Speeder — automatic; see resolveWhenPlayedTrigger (this runs
@@ -1511,6 +1512,7 @@ export function resolveWhenPlayed(
       game.gameLog.push(`${CardTitle("SHD_208")}: readied each unit; player ${player} loses at the start of the regroup phase.`);
       return null;
     }
+    case "IC27_125": // reprint of TWI_153
     case "TWI_153": { // Bold Resistance — "Choose UP TO 3 units that share the same Trait. Each of
                       // those units gets +2/+0 for this phase." The shared-trait rule is validated
                       // at resolution, where the whole selection is known.
@@ -2374,6 +2376,7 @@ export function resolveWhenPlayed(
       return optionalPayResource("LAW_198", player,
         "Pay 1 resource to deal 2 damage to a ground unit?", { sourcePlayId: playId });
     }
+    case "IC27_054": // reprint of SOR_073
     case "SOR_073": { // Moment of Peace — "Give a Shield token to a unit."
       const allUnits073 = AllUnits();
       if (allUnits073.length === 0) return null;
@@ -2462,6 +2465,14 @@ export function resolveWhenPlayed(
       }
       return mandatoryTarget(cardId, player, pilots126);
     }
+    case "IC27_134": // reprint of SHD_179
+    case "SHD_179": { // Desperate Attack — "Attack with a damaged unit. It gets +2/+0 for this attack."
+                      // Readiness is required (unlike Dogfight); the +2 is applied once the unit is chosen.
+      const damaged179 = GetUnitsForPlayer(player).filter(u => u.damage > 0 && u.ready && CanUnitAttack(u));
+      if (damaged179.length === 0) return null;
+      return mandatoryTarget(cardId, player, damaged179.map(u => u.playId));
+    }
+    case "IC27_095": // reprint of JTL_124
     case "JTL_124": { // Tandem Assault — "Attack with a space unit. If you do, attack with a ground
                       // unit, and that ground unit gets +2/+0 for this attack." Step 1: the space unit.
       const gs124 = GetGame()?.currentGameState;
@@ -2498,6 +2509,7 @@ export function resolveWhenPlayed(
     }
     case "JTL_089": // The Invisible Hand — When Played half; completing an attack calls the same builder.
       return buildInvisibleHandOffer(player, null);
+    case "IC27_064": // reprint of JTL_088
     case "JTL_088": // Captain Phasma — When Played half of "When Played/On Attack".
       return buildPhasmaOnMyCommandOffer(player, playId, null);
     case "JTL_076": { // Covering the Wing — "Create an X-Wing token. You may give a Shield token to
@@ -2540,6 +2552,7 @@ export function resolveWhenPlayed(
       if (vehicles078.length === 0) return null;
       return mandatoryTarget(cardId, player, vehicles078.map(u => u.playId));
     }
+    case "IC27_069": // reprint of JTL_091
     case "JTL_091": { // Apology Accepted — "Defeat a friendly unit. You may give 2 Experience tokens to
                       // a unit." The Experience isn't conditional on the defeat, so with no friendly
                       // unit it's still offered.
@@ -2946,6 +2959,7 @@ export function resolveWhenPlayed(
         player,
       };
     }
+    case "IC27_092": // reprint of JTL_119
     case "JTL_119": { // Resupply Carrier — "You may put the top card of your deck into play as a resource."
       if (GetPlayer(game.currentGameState, player).deck.length === 0) return null;
       return {
@@ -2960,6 +2974,7 @@ export function resolveWhenPlayed(
         continuation: null,
       };
     }
+    case "IC27_131": // reprint of JTL_164
     case "JTL_164": { // Cham Syndulla — "If an opponent controls more resources than you, you may put
                       // the top card of your deck into play as a resource." Only offered (never
                       // applied) here, so the unit preview's second run is harmless.
@@ -3050,6 +3065,7 @@ export function resolveWhenPlayed(
         continuation: null,
       } satisfies GiveXpMultiplePending;
     }
+    case "IC27_096": // reprint of SHD_130
     case "SHD_130": { // Moment of Glory — "Give a unit +4/+4 for this phase." Either side.
       const units130 = AllUnits();
       if (units130.length === 0) return null;
@@ -5045,6 +5061,7 @@ export function resolveWhenPlayed(
         continuation: null,
       };
     }
+    case "IC27_135": // reprint of SOR_170
     case "SOR_170": { // Power Failure — Defeat any number of upgrades on a unit.
       const unitsWithUpgrades170 = [...GetUnitsForPlayer(1), ...GetUnitsForPlayer(2)]
         .filter(u => u.upgrades.length > 0);

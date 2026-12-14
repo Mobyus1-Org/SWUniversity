@@ -43,6 +43,7 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
     for(const u of upgrades)
     {
       switch(u.cardId) {
+        case "IC27_133": // reprint of SOR_166
         case "SOR_166"://Infiltrator's Skill
         case "JTL_015"://Rio Durant
         case "LOF_215"://Ascension Cable
@@ -125,6 +126,7 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
     case "TWI_198"://Enfys Nest - Champion of Justice
     case "TWI_216"://Fives
     case "JTL_015"://Rio Durant - Wisecracking Wheelman
+    case "IC27_132": // reprint of JTL_168
     case "JTL_168"://Insurgent Saboteurs
     case "JTL_166"://Orbiting K-Wing
     case "LOF_011"://Kit Fisto - Focused Jedi Master

@@ -861,6 +861,7 @@ function resolveOwnWhenDefeated(
       return optionalTarget("SOR_108", player, units108.map(u => u.playId),
         "Give an Experience token to a unit?");
     }
+    case "IC27_072": // reprint of LOF_095
     case "LOF_095": { // Lor San Tekka — "When Defeated: You may give an Experience token to a UNIQUE
                       // unit." SOR_108's ability with a narrower target list; same resolver.
       const unique095 = AllUnits().filter(u => CardIsUnique(u.cardId));

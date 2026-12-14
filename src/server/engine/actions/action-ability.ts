@@ -490,6 +490,7 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
         break;
       case "JTL_134": //General Hux - No Terms, No Surrender: Action [Exhaust]: draw if you played a First Order card this phase
       case "SOR_184": //Fett's Firespray - Action [2 resources]: exhaust a non-unique unit
+      case "IC27_139": // reprint of SOR_177
       case "SOR_177": //Bib Fortuna - Jabba's Majordomo: Action [Exhaust]: play an event for 1 less
       case "SHD_031": //The Client - Dictated by Discretion: Action [Exhaust]: a unit gains "Bounty — heal 5 from a base"
       case "SHD_006": //Jabba the Hutt - His High Exaltedness
