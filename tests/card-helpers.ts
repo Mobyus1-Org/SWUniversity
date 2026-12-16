@@ -1234,6 +1234,12 @@ export const Cards = {
       wrecker: "HMW_263",
     },
     ic27: {
+      concordDawnInterceptors: "IC27_036", // reprint of SHD_042 — Sentinel; +2/+0 while defending
+      munificentFrigate: "IC27_051", // reprint of JTL_069 — vanilla 4/7 Space
+      knightOfRen: "IC27_061", // reprint of LOF_084 — vanilla 4/4 Ground
+      homesteadMilitia: "IC27_090", // reprint of SOR_113 — Sentinel with 6+ resources
+      jediKnight: "IC27_118", // reprint of LOF_145 — When Played: initiative → 2 to an enemy ground unit
+      swoopRacer: "IC27_171", // reprint of SOR_210 — vanilla 4/3 Ground
       separatistCommando: "IC27_140", // reprint of TWI_180
       watTambor: "IC27_143", // 4/2 Ground — Sentinel; When Played: may attack with a unit
       jTypeNubianStarship: "IC27_156", // reprint of LOF_194
@@ -1817,6 +1823,7 @@ export const Cards = {
       overgrowth: "HMW_151",        // cost 5 — Kashyyyk: friendly deals power to enemy; resources itself
     },
     ic27: {
+      helloThere: "IC27_044", // reprint of TWI_052
       breakingIn: "IC27_176", // reprint of TWI_224
       forceIllusion: "IC27_177", // reprint of LOF_223
       coordinatedFront: "IC27_193", // reprint of JTL_253

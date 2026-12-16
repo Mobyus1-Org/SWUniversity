@@ -133,6 +133,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
       case "HMW_074"://Yord Fandar — "While A BASE has 15 or more damage on it". Either base: the
                      //text is unqualified, so the opponent's battered base switches him on too.
         return GetBaseDamage(1) >= 15 || GetBaseDamage(2) >= 15;
+      case "IC27_090"://Homestead Militia (reprint of SOR_113)
       case "SOR_113"://Homestead Militia (SOR)
       case "JTL_113"://Homestead Militia (JTL)
         return GetResources(player).length >= 6;
@@ -251,6 +252,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
     case "SHD_029"://Pyke Sentinel
     case "SHD_035"://Clan Saxon Gauntlet
     case "SHD_065"://Vigilant Pursuit Craft
+    case "IC27_036"://Concord Dawn Interceptors (reprint of SHD_042)
     case "SHD_042"://Concord Dawn Interceptors
     case "SHD_043"://Village Protectors
     case "SHD_049"://The Mandalorian unit

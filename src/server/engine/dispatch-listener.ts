@@ -20493,6 +20493,19 @@ function applyAbilityEffect(
       if (target238) GiveAdvantageTokens(game.currentGameState, target238, 2, game.gameLog, pending.player!, "ASH_238");
       break;
     }
+    case "IC27_118": // reprint of LOF_145
+    case "LOF_145": { // Jedi Knight — deal 2 damage to the chosen enemy ground unit.
+      if (!targetPlayId) break;
+      DealDamageToUnit(game.currentGameState, pending.cardId, targetPlayId, 2, game.gameLog, pending.player);
+      return sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
+    }
+    case "IC27_044": // reprint of TWI_052
+    case "TWI_052": { // Hello There — –4/–4 for this phase on the chosen unit. `break` sweeps it if lethal.
+      if (!targetPlayId) break;
+      const target052 = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (target052) GiveStatModForPhase(pending.cardId, Unit.FromInterface(target052), -4, game.gameLog);
+      break;
+    }
     case "ASH_259": // LEP Ratcatcher — deal 1 damage to the chosen ground unit.
     case "LOF_259": { // Ravening Gundark — same effect (its prompt is mandatory, see when-played.ts).
       if (!targetPlayId) break;

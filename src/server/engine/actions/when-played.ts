@@ -1747,6 +1747,24 @@ export function resolveWhenPlayed(
       if (groundUnits259m.length === 0) return null;
       return mandatoryTarget("LOF_259", player, groundUnits259m.map(u => u.playId));
     }
+    case "IC27_118": // reprint of LOF_145
+    case "LOF_145": { // Jedi Knight — "When Played: If you have the initiative, deal 2 damage to an enemy
+                      // ground unit." Mandatory once the condition holds; no enemy ground unit = no prompt.
+      const gs145 = game.currentGameState;
+      if (gs145.initiativePlayer !== player) return null;
+      const enemyGround145 = GetUnitsForPlayer(GetOtherPlayer(player))
+        .filter(u => UnitArenaOf(gs145, u.playId) === "Ground");
+      if (enemyGround145.length === 0) return null;
+      return mandatoryTarget(cardId, player, enemyGround145.map(u => u.playId));
+    }
+    case "IC27_044": // reprint of TWI_052
+    case "TWI_052": { // Hello There — "Choose a unit that entered play this phase. It gets –4/–4 for this
+                      // phase." Either player's unit counts (tokens and leaders included), so the
+                      // source card's own unit is eligible if it entered this phase.
+      const entered052 = UnitsThatEnteredPlayThisPhase();
+      if (entered052.length === 0) return null;
+      return mandatoryTarget(cardId, player, entered052.map(u => u.playId));
+    }
     case "ASH_197": { // Executor — "When Played: Give an Advantage token to each other friendly unit."
       const gs197 = game.currentGameState;
       const friendly197 = GetUnitsForPlayer(player).filter(u => u.playId !== playId);

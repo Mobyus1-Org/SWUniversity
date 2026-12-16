@@ -495,7 +495,7 @@ export class Unit implements UnitInterface {
     }
 
     // Concord Dawn Interceptors — "This unit gets +2/+0 while defending."
-    if (isDefending && this.cardId === "SHD_042" && !this.LostAbilities()) {
+    if (isDefending && (this.cardId === "SHD_042" || this.cardId === "IC27_036") && !this.LostAbilities()) {
       power += 2;
     }
 
