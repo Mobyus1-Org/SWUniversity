@@ -1,6 +1,6 @@
 import { Schema, model, models, type Model } from "mongoose";
 import type { RawPuzzleGameState } from "@/server/puzzle/adapters/puzzle-runtime";
-import type { PuzzleStatus } from "@/server/puzzle/puzzle-status";
+import { ALL_STATUSES, type PuzzleStatus } from "@/server/puzzle/puzzle-status";
 import { DEFAULT_PUZZLE_IMAGE } from "@/util/puzzle-image";
 import { DEFAULT_WIN_CONDITION, PUZZLE_WIN_CONDITIONS } from "@/util/puzzle-win-condition";
 import type { PuzzleWinCondition } from "@/util/puzzle-win-condition";
@@ -14,6 +14,10 @@ export type PuzzleDocument = {
   /** @deprecated superseded by `status`; kept for back-compat reads of old docs. */
   deploy?: boolean;
   status?: PuzzleStatus;
+  /** User id of the user who made it. Absent on legacy puzzles (admin-owned). */
+  createdBy?: string;
+  /** Admin's optional feedback, set with `needs-work`; cleared when the puzzle leaves it. */
+  reviewNote?: string;
   author: string;
   inspiredBy?: string;
   intendedSolution: string[];
@@ -39,7 +43,9 @@ const puzzleSchema = new Schema<PuzzleDocument>(
     difficulty: { type: Number, required: true, min: 1, max: 5, set: (v: number) => Math.round(parseFloat(String(v))) },
     initialGamestate: { type: Schema.Types.Mixed, required: true },
     deploy: { type: Boolean }, // deprecated — no longer written
-    status: { type: String, enum: ["hidden", "test", "deployed"], default: "hidden" },
+    status: { type: String, enum: ALL_STATUSES, default: "hidden" },
+    createdBy: { type: String },
+    reviewNote: { type: String, default: "" },
     author: { type: String, default: "" },
     inspiredBy: { type: String },
     intendedSolution: { type: [String], default: [] },

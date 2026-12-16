@@ -28,8 +28,8 @@ describe("puzzleStatusOf", () => {
 });
 
 describe("visibleStatusesFor", () => {
-  it("admin sees all three", () => {
-    expect(visibleStatusesFor("admin")).toEqual(["hidden", "test", "deployed"]);
+  it("admin sees all five", () => {
+    expect(visibleStatusesFor("admin")).toEqual(["hidden", "review", "needs-work", "test", "deployed"]);
   });
   it("preview sees test and deployed", () => {
     expect(visibleStatusesFor("preview")).toEqual(["test", "deployed"]);
@@ -58,8 +58,10 @@ describe("isPuzzleVisibleTo", () => {
 });
 
 describe("parsePuzzleStatus", () => {
-  it("accepts the three valid values", () => {
+  it("accepts every valid value", () => {
     expect(parsePuzzleStatus("hidden")).toBe("hidden");
+    expect(parsePuzzleStatus("review")).toBe("review");
+    expect(parsePuzzleStatus("needs-work")).toBe("needs-work");
     expect(parsePuzzleStatus("test")).toBe("test");
     expect(parsePuzzleStatus("deployed")).toBe("deployed");
   });

@@ -1,39 +1,73 @@
 import { connectToDatabase } from "@/server/db";
 import { PuzzleModel } from "@/server/models/Puzzle";
-import type { PuzzleRepository, PuzzleData } from "../puzzle-repository";
+import type { PuzzleRepository, PuzzleData, PermissionSubjectWithId } from "../puzzle-repository";
 import type { RawPuzzleGameState } from "./puzzle-runtime";
 import { DEFAULT_PUZZLE_IMAGE } from "@/util/puzzle-image";
-import { puzzleStatusOf, isPuzzleVisibleTo } from "@/server/puzzle/puzzle-status";
-import type { PuzzleAccessLevel } from "@/server/puzzle/puzzle-status";
+import { puzzleStatusOf } from "@/server/puzzle/puzzle-status";
+import type { PuzzleStatus } from "@/server/puzzle/puzzle-status";
+import { canView } from "@/server/puzzle/puzzle-permissions";
+import type { PuzzleViewer } from "@/server/puzzle/puzzle-permissions";
+import type { PuzzleDocument } from "@/server/models/Puzzle";
 import { asWinCondition } from "@/util/puzzle-win-condition";
+
+type PuzzleDocWithId = PuzzleDocument & { _id: { toString(): string } };
+
+function toPuzzleData(doc: PuzzleDocWithId): PuzzleData {
+  return {
+    id: doc._id.toString(),
+    name: doc.name,
+    description: doc.description ?? "",
+    infoText: doc.infoText ?? "",
+    difficulty: doc.difficulty,
+    initialGamestate: doc.initialGamestate as RawPuzzleGameState,
+    status: puzzleStatusOf(doc),
+    createdBy: doc.createdBy || undefined,
+    reviewNote: doc.reviewNote ?? "",
+    author: doc.author ?? "",
+    inspiredBy: doc.inspiredBy,
+    intendedSolution: doc.intendedSolution ?? [],
+    hints: doc.hints ?? [],
+    alternateFailExplanation: doc.alternateFailExplanation ?? "",
+    solutionComment: doc.solutionComment ?? "",
+    winCondition: asWinCondition(doc.winCondition),
+    assetPath: doc.assetPath || DEFAULT_PUZZLE_IMAGE,
+  };
+}
 
 export class MongoDBPuzzleRepository implements PuzzleRepository {
   private async connect() {
     await connectToDatabase();
   }
 
-  async list(level: PuzzleAccessLevel): Promise<PuzzleData[]> {
+  async list(viewer: PuzzleViewer): Promise<PuzzleData[]> {
     await this.connect();
     const docs = await PuzzleModel.find().lean();
     return docs
-      .map((doc) => ({
-        id: doc._id.toString(),
-        name: doc.name,
-        description: doc.description ?? "",
-        infoText: doc.infoText ?? "",
-        difficulty: doc.difficulty,
-        initialGamestate: doc.initialGamestate as RawPuzzleGameState,
-        status: puzzleStatusOf(doc),
-        author: doc.author ?? "",
-        inspiredBy: doc.inspiredBy,
-        intendedSolution: doc.intendedSolution ?? [],
-        hints: doc.hints ?? [],
-        alternateFailExplanation: doc.alternateFailExplanation ?? "",
-        solutionComment: doc.solutionComment ?? "",
-        winCondition: asWinCondition(doc.winCondition),
-        assetPath: doc.assetPath || DEFAULT_PUZZLE_IMAGE,
-      }))
-      .filter((p) => isPuzzleVisibleTo(p.status, level));
+      .map((doc) => toPuzzleData(doc as PuzzleDocWithId))
+      .filter((p) => canView(viewer, p));
+  }
+
+  async find(id: string): Promise<PermissionSubjectWithId | null> {
+    await this.connect();
+    const doc = await PuzzleModel.findById(id).select("status deploy createdBy").lean();
+    if (!doc) return null;
+    return { id: doc._id.toString(), status: puzzleStatusOf(doc), createdBy: doc.createdBy || undefined };
+  }
+
+  async delete(id: string): Promise<boolean> {
+    await this.connect();
+    const res = await PuzzleModel.deleteOne({ _id: id });
+    return res.deletedCount > 0;
+  }
+
+  async setStatus(id: string, status: PuzzleStatus, reviewNote = ""): Promise<PuzzleData | null> {
+    await this.connect();
+    const doc = await PuzzleModel.findByIdAndUpdate(
+      id,
+      { status, reviewNote: status === "needs-work" ? reviewNote : "" },
+      { new: true, lean: true },
+    );
+    return doc ? toPuzzleData(doc as PuzzleDocWithId) : null;
   }
 
   async load(id: string): Promise<RawPuzzleGameState> {
@@ -43,7 +77,7 @@ export class MongoDBPuzzleRepository implements PuzzleRepository {
     return doc.initialGamestate as RawPuzzleGameState;
   }
 
-  async save(puzzle: PuzzleData): Promise<PuzzleData> {
+  async save(puzzle: PuzzleData, ownerId?: string): Promise<PuzzleData> {
     await this.connect();
 
     if (puzzle.id) {
@@ -71,6 +105,7 @@ export class MongoDBPuzzleRepository implements PuzzleRepository {
     }
 
     const doc = await PuzzleModel.create({
+      ...(ownerId ? { createdBy: ownerId } : {}),
       name: puzzle.name,
       description: puzzle.description,
       infoText: puzzle.infoText ?? "",

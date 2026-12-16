@@ -8,6 +8,8 @@ export type UserDocument = {
   passwordHash: string;
   passwordPepperVersion?: string;
   role: UserRole;
+  /** Override of the per-user undeployed-puzzle limit; absent = default. Set directly in Mongo. */
+  puzzleCap?: number;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -37,6 +39,7 @@ const userSchema = new Schema<UserDocument>(
       required: false,
       trim: true,
     },
+    puzzleCap: { type: Number, min: 0 },
     role: {
       type: String,
       enum: ["user", "admin"],

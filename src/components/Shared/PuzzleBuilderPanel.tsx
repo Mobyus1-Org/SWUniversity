@@ -1,5 +1,6 @@
 import React from "react";
 import { CardRefField } from "@/components/Shared/CardRefField";
+import { NotImplementedWarning } from "@/components/Shared/NotImplementedWarning";
 import { globalBackgroundStyle } from "@/util/style-const";
 import { isKnownCardId, parseCardRefs } from "@/util/card-ref";
 import { normalizePuzzleAssetPath, puzzleImageSrc, DEFAULT_PUZZLE_IMAGE } from "@/util/puzzle-image";
@@ -28,6 +29,8 @@ export type CardCatalogEntry = {
   cardId: string;
   label: string;
   type: string;
+  /** Not Done on the implementation board: the engine can't be trusted to play it correctly. */
+  notImplemented?: boolean;
 };
 
 // ---------------------------------------------------------------------------
@@ -53,6 +56,17 @@ function fuzzyMatch(query: string, label: string): boolean {
   return false;
 }
 
+/** A card's catalog label, with the not-implemented warning triangle when the engine can't play it yet. */
+function CardName({ cards, cardId }: { cards: CardCatalogEntry[]; cardId: string }) {
+  const entry = cards.find((c) => c.cardId === cardId);
+  return (
+    <>
+      {entry?.label ?? cardId}
+      {entry?.notImplemented ? <NotImplementedWarning cardLabel={entry.label} /> : null}
+    </>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Card picker sub-component
 // ---------------------------------------------------------------------------
@@ -71,10 +85,11 @@ function CardPicker({ cards, value, onChange, placeholder = "Search cards…", f
   const [open, setOpen] = React.useState(false);
   const containerRef = React.useRef<HTMLDivElement>(null);
 
-  const selectedLabel = React.useMemo(
-    () => cards.find((c) => c.cardId === value)?.label ?? "",
+  const selectedEntry = React.useMemo(
+    () => cards.find((c) => c.cardId === value),
     [cards, value],
   );
+  const selectedLabel = selectedEntry?.label ?? "";
 
   const filtered = React.useMemo(() => {
     let pool = cards;
@@ -103,7 +118,12 @@ function CardPicker({ cards, value, onChange, placeholder = "Search cards…", f
         onClick={() => { setOpen((o) => !o); setQuery(""); }}
         className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-1.5 text-left text-xs text-white/90 hover:border-white/30"
       >
-        {value ? selectedLabel : <span className="text-white/40">{placeholder}</span>}
+        {value ? (
+          <>
+            {selectedLabel}
+            {selectedEntry?.notImplemented ? <NotImplementedWarning cardLabel={selectedLabel} /> : null}
+          </>
+        ) : <span className="text-white/40">{placeholder}</span>}
       </button>
       {open && (
         <div className="absolute left-0 top-full z-50 mt-1 w-full rounded-lg border border-white/20 bg-[rgba(10,15,35,0.98)] shadow-xl backdrop-blur-sm">
@@ -127,6 +147,7 @@ function CardPicker({ cards, value, onChange, placeholder = "Search cards…", f
                     onClick={() => { onChange(c.cardId); setOpen(false); setQuery(""); }}
                   >
                     {c.label}
+                    {c.notImplemented ? <NotImplementedWarning cardLabel={c.label} /> : null}
                   </button>
                 </li>
               ))
@@ -257,6 +278,7 @@ function PlayerSection({ label, playerId, state, cards, onChange }: PlayerSectio
   );
 
   const labelOf = (cardId: string) => cards.find((c) => c.cardId === cardId)?.label ?? cardId;
+  const flagOf = (cardId: string) => cards.find((c) => c.cardId === cardId)?.notImplemented;
   /** Captives and enemy upgrades default to the OTHER player, which is who they are taken from. */
   const captiveOwner: 1 | 2 = playerId === 1 ? 2 : 1;
   // Only a Fortify upgrade can sit on a base, so offering anything else would author a state the
@@ -316,7 +338,7 @@ function PlayerSection({ label, playerId, state, cards, onChange }: PlayerSectio
             }
             pickerCards={fortifyPickerCards}
             placeholder="Search Fortify upgrades…"
-            items={(state.baseUpgrades ?? []).map((ug) => ({ cardId: ug.cardId, label: labelOf(ug.cardId), mine: !ug.enemy }))}
+            items={(state.baseUpgrades ?? []).map((ug) => ({ cardId: ug.cardId, label: labelOf(ug.cardId), mine: !ug.enemy, notImplemented: flagOf(ug.cardId) }))}
             mineLabel={`P${playerId}`}
             theirLabel={`P${captiveOwner}`}
             toggleTitle="Who owns this upgrade"
@@ -337,7 +359,7 @@ function PlayerSection({ label, playerId, state, cards, onChange }: PlayerSectio
             }
             pickerCards={unitCards}
             placeholder="Search units…"
-            items={(state.baseCaptives ?? []).map((c) => ({ cardId: c.cardId, label: labelOf(c.cardId), mine: !!c.friendly }))}
+            items={(state.baseCaptives ?? []).map((c) => ({ cardId: c.cardId, label: labelOf(c.cardId), mine: !!c.friendly, notImplemented: flagOf(c.cardId) }))}
             mineLabel={`P${playerId}`}
             theirLabel={`P${captiveOwner}`}
             toggleTitle="Who owns this captive — it returns to its OWNER's arena when released"
@@ -440,7 +462,7 @@ function PlayerSection({ label, playerId, state, cards, onChange }: PlayerSectio
             {state.resources.map((r, i) => (
               <span key={i} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-3xs ${r.ready ? "bg-blue-500/20 text-blue-200" : "bg-white/10 text-white/50"}`}>
                 <ReorderButtons index={i} count={state.resources.length} onMove={(d) => patch({ resources: moveItem(state.resources, i, d) })} />
-                {cards.find((c) => c.cardId === r.cardId)?.label ?? r.cardId}
+                <CardName cards={cards} cardId={r.cardId} />
                 <button
                   type="button"
                   onClick={() => patch({ resources: state.resources.filter((_, j) => j !== i) })}
@@ -474,7 +496,7 @@ function PlayerSection({ label, playerId, state, cards, onChange }: PlayerSectio
             {state.handCards.map((cardId, i) => (
               <span key={i} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-3xs text-white/70">
                 <ReorderButtons index={i} count={state.handCards.length} onMove={(d) => patch({ handCards: moveItem(state.handCards, i, d) })} />
-                {cards.find((c) => c.cardId === cardId)?.label ?? cardId}
+                <CardName cards={cards} cardId={cardId} />
                 <button
                   type="button"
                   onClick={() => patch({ handCards: state.handCards.filter((_, j) => j !== i) })}
@@ -508,7 +530,7 @@ function PlayerSection({ label, playerId, state, cards, onChange }: PlayerSectio
             {state.discard.map((cardId, i) => (
               <span key={i} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-3xs text-white/70">
                 <ReorderButtons index={i} count={state.discard.length} onMove={(d) => patch({ discard: moveItem(state.discard, i, d) })} />
-                {cards.find((c) => c.cardId === cardId)?.label ?? cardId}
+                <CardName cards={cards} cardId={cardId} />
                 <button
                   type="button"
                   onClick={() => patch({ discard: state.discard.filter((_, j) => j !== i) })}
@@ -575,7 +597,7 @@ function PlayerSection({ label, playerId, state, cards, onChange }: PlayerSectio
               const originalIndex = state.deck.length - 1 - i;
               return (
                 <span key={i} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-3xs text-white/70">
-                  {cards.find((c) => c.cardId === cardId)?.label ?? cardId}
+                  <CardName cards={cards} cardId={cardId} />
                   <button
                     type="button"
                     onClick={() => patch({ deck: state.deck.filter((_, j) => j !== originalIndex) })}
@@ -657,7 +679,7 @@ function AttachmentList({ title, note, pickerCards, placeholder, items, mineLabe
   note?: React.ReactNode;
   pickerCards: CardCatalogEntry[];
   placeholder: string;
-  items: Array<{ cardId: string; label: string; mine: boolean }>;
+  items: Array<{ cardId: string; label: string; mine: boolean; notImplemented?: boolean }>;
   mineLabel: string;
   theirLabel: string;
   toggleTitle: string;
@@ -688,7 +710,10 @@ function AttachmentList({ title, note, pickerCards, placeholder, items, mineLabe
         <div className="space-y-1">
           {items.map((item, i) => (
             <div key={i} className="flex items-center justify-between gap-2 rounded-md bg-black/25 px-2 py-1 text-2xs">
-              <span className="min-w-0 truncate text-white/80" title={item.label}>{item.label}</span>
+              <span className="flex min-w-0 items-center">
+                <span className="min-w-0 truncate text-white/80" title={item.label}>{item.label}</span>
+                {item.notImplemented ? <NotImplementedWarning cardLabel={item.label} /> : null}
+              </span>
               <div className="flex shrink-0 items-center gap-1">
                 <button
                   type="button"
@@ -719,6 +744,7 @@ function UnitEditDialog({ unit, playerId, captiveOwner, cards, unitCards, leader
   const ownerOverridden = unitOwner !== playerId;
   const unitName = cards.find((c) => c.cardId === unit.cardId)?.label ?? unit.cardId;
   const labelOf = (cardId: string) => cards.find((c) => c.cardId === cardId)?.label ?? cardId;
+  const flagOf = (cardId: string) => cards.find((c) => c.cardId === cardId)?.notImplemented;
 
   // Upgrades a unit can carry: real Upgrade cards, plus any card playable as a Pilot.
   // PilotingCost is >= 0 for a Pilot — R2-D2 (JTL_245) costs 0, so `> 0` would wrongly exclude it.
@@ -740,7 +766,12 @@ function UnitEditDialog({ unit, playerId, captiveOwner, cards, unitCards, leader
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0 space-y-0.5">
             <div className="text-xs font-bold uppercase tracking-[0.2em] text-white">Edit Unit</div>
-            <div className="truncate text-sm text-white/70" title={unitName}>{unitName}</div>
+            <div className="flex min-w-0 items-center text-sm text-white/70">
+              <span className="min-w-0 truncate" title={unitName}>{unitName}</span>
+              {cards.find((c) => c.cardId === unit.cardId)?.notImplemented
+                ? <NotImplementedWarning cardLabel={unitName} />
+                : null}
+            </div>
           </div>
           <button type="button" onClick={onClose} className="shrink-0 text-lg leading-none text-white/30 hover:text-white">×</button>
         </div>
@@ -813,7 +844,7 @@ function UnitEditDialog({ unit, playerId, captiveOwner, cards, unitCards, leader
             title="Upgrades"
             pickerCards={upgradePickerCards}
             placeholder="Search upgrades…"
-            items={unit.upgrades.map((ug) => ({ cardId: ug.cardId, label: labelOf(ug.cardId), mine: !ug.enemy }))}
+            items={unit.upgrades.map((ug) => ({ cardId: ug.cardId, label: labelOf(ug.cardId), mine: !ug.enemy, notImplemented: flagOf(ug.cardId) }))}
             mineLabel={`P${playerId}`}
             theirLabel={`P${captiveOwner}`}
             toggleTitle="Who owns this upgrade — an enemy upgrade is owned and controlled by the opposing player"
@@ -835,7 +866,7 @@ function UnitEditDialog({ unit, playerId, captiveOwner, cards, unitCards, leader
             }
             pickerCards={unitCards}
             placeholder="Search units…"
-            items={unit.captives.map((c) => ({ cardId: c.cardId, label: labelOf(c.cardId), mine: !!c.friendly }))}
+            items={unit.captives.map((c) => ({ cardId: c.cardId, label: labelOf(c.cardId), mine: !!c.friendly, notImplemented: flagOf(c.cardId) }))}
             mineLabel={`P${playerId}`}
             theirLabel={`P${captiveOwner}`}
             toggleTitle="Who owns this captive — it returns to its OWNER's arena when released. Most capture is enemy-only, but Escape Pod and Bothan-5 capture friendly units."
@@ -928,12 +959,17 @@ function UnitAdder({ playerId, unitCards, units, cards, leaderCardId, attachedLe
                 {/* min-w-0 + truncate is what keeps a long card name from pushing the controls
                     (and the × in particular) off the edge of the panel — flex items refuse to
                     shrink below their content width without it. */}
-                <span
-                  className="min-w-0 flex-1 truncate text-white/80"
-                  title={cards.find((c) => c.cardId === u.cardId)?.label ?? u.cardId}
-                >
-                  {cards.find((c) => c.cardId === u.cardId)?.label ?? u.cardId}
-                  {!u.ready ? <span className="ml-1.5 text-white/40">[exhausted]</span> : null}
+                <span className="flex min-w-0 flex-1 items-center">
+                  <span
+                    className="min-w-0 truncate text-white/80"
+                    title={cards.find((c) => c.cardId === u.cardId)?.label ?? u.cardId}
+                  >
+                    {cards.find((c) => c.cardId === u.cardId)?.label ?? u.cardId}
+                    {!u.ready ? <span className="ml-1.5 text-white/40">[exhausted]</span> : null}
+                  </span>
+                  {cards.find((c) => c.cardId === u.cardId)?.notImplemented
+                    ? <NotImplementedWarning cardLabel={cards.find((c) => c.cardId === u.cardId)?.label} />
+                    : null}
                 </span>
                 {/* Read-only at-a-glance state. Non-default values only, so an ordinary unit's
                     row stays quiet — everything here is edited in the dialog behind Edit. */}
@@ -977,7 +1013,7 @@ function UnitAdder({ playerId, unitCards, units, cards, leaderCardId, attachedLe
                 <div className="ml-3 flex flex-wrap gap-1">
                   {u.upgrades.map((ug, j) => (
                     <span key={j} className={ug.enemy ? "text-3xs text-rose-300/70" : "text-3xs text-blue-300/70"}>
-                      {cards.find((c) => c.cardId === ug.cardId)?.label ?? ug.cardId}
+                      <CardName cards={cards} cardId={ug.cardId} />
                       {ug.enemy ? " (enemy)" : ""}
                       {j < u.upgrades.length - 1 ? "," : ""}
                     </span>
@@ -991,7 +1027,7 @@ function UnitAdder({ playerId, unitCards, units, cards, leaderCardId, attachedLe
                   </span>
                   {u.captives.map((c, j) => (
                     <span key={j} className="text-3xs text-amber-200/70">
-                      {cards.find((cc) => cc.cardId === c.cardId)?.label ?? c.cardId}
+                      <CardName cards={cards} cardId={c.cardId} />
                       <span className="text-amber-300/50"> (P{c.friendly ? playerId : captiveOwner})</span>
                       {j < u.captives.length - 1 ? "," : ""}
                     </span>
@@ -1026,16 +1062,17 @@ function UnitAdder({ playerId, unitCards, units, cards, leaderCardId, attachedLe
 type Props = {
   onClose: () => void;
   onSaved: (id: string) => void;
-  onTest?: (data: { rawInitial?: unknown; gameState: unknown; alternateFailExplanation?: string; solutionComment?: string; winCondition?: PuzzleWinCondition; sentinelPlayIds?: string[]; unitBuffs?: Record<string, { power: number; hp: number }> }) => void;
   initialRaw?: unknown;
   initialId?: string;
+  /** Pre-fills the byline of a NEW puzzle (members are credited by username unless they change it). */
+  defaultAuthor?: string;
   initialMeta?: { name?: string; description?: string; infoText?: string; difficulty?: number; author?: string; inspiredBy?: string; intendedSolution?: string[]; hints?: string[]; alternateFailExplanation?: string; solutionComment?: string; winCondition?: PuzzleWinCondition; assetPath?: string };
 };
 
-export function PuzzleBuilderPanel({ onClose, onSaved, onTest, initialRaw, initialMeta, initialId }: Props) {
+export function PuzzleBuilderPanel({ onClose, onSaved, initialRaw, initialMeta, initialId, defaultAuthor }: Props) {
   const [cards, setCards] = React.useState<CardCatalogEntry[]>([]);
   const [cardsLoading, setCardsLoading] = React.useState(true);
-  const [state, setState] = React.useState<BuilderState>(initialBuilderState);
+  const [state, setState] = React.useState<BuilderState>(() => (defaultAuthor ? { ...initialBuilderState(), author: defaultAuthor } : initialBuilderState()));
   const [saving, setSaving] = React.useState(false);
   const [saveError, setSaveError] = React.useState<string | null>(null);
 
@@ -1112,26 +1149,6 @@ export function PuzzleBuilderPanel({ onClose, onSaved, onTest, initialRaw, initi
         setSaveError(err instanceof Error ? err.message : "Save failed."),
       )
       .finally(() => setSaving(false));
-  }
-
-  async function handleTest() {
-    setSaveError(null);
-    setSaving(true);
-    try {
-      const payload = { initialGamestate: toRaw(state) };
-      const res = await fetch("/api/puzzles/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!res.ok) throw new Error((await res.json()).error ?? "Test failed");
-      const data = await res.json();
-      if (onTest) onTest({ rawInitial: payload.initialGamestate, name: state.name, description: state.description, infoText: state.infoText, difficulty: state.difficulty, author: state.author, inspiredBy: state.inspiredBy, intendedSolution: state.intendedSolution, hints: state.hints, alternateFailExplanation: state.alternateFailExplanation, solutionComment: state.solutionComment, winCondition: state.winCondition, assetPath: normalizePuzzleAssetPath(state.assetPath), ...data });
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Test failed.");
-    } finally {
-      setSaving(false);
-    }
   }
 
   return (
@@ -1503,14 +1520,6 @@ export function PuzzleBuilderPanel({ onClose, onSaved, onTest, initialRaw, initi
                     className="rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500/30 disabled:opacity-40"
                   >
                     {saving ? "Saving…" : "Save Puzzle"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={handleTest}
-                    className="rounded-xl border border-sky-400/40 bg-sky-500/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-500/20 disabled:opacity-40"
-                  >
-                    {saving ? "Testing…" : "Test"}
                   </button>
                   {saveError ? <span className="text-xs text-rose-300">{saveError}</span> : null}
                   {unknownCardRefs.length > 0 ? (

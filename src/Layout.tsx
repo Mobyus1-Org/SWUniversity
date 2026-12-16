@@ -8,6 +8,7 @@ import {
   getLightsaberGlowHover,
 } from "@/util/style-const";
 import { DiscordLink, type UserSettings } from "@/util/const";
+import { adminToolsFor, ADMIN_SEAFOAM } from "@/util/admin-tools";
 import { AudioContext, ModalContext, type ModalContextProps } from "@/util/context";
 import { getSWUDBImageLink, getSWUDBImageLinkFallback } from "@/util/func";
 import { Modal } from "@/components/Shared/Modal";
@@ -39,11 +40,16 @@ function Layout({ userSettings, setUserSettings, children }: IProps) {
   const [showPlayModesDropdown, setShowPlayModesDropdown] = React.useState(false);
   const [showMobilePlayModesDropdown, setShowMobilePlayModesDropdown] = React.useState(false);
   const [authState, setAuthState] = React.useState<"loading" | "authed" | "anon">("loading");
+  const [isAdmin, setIsAdmin] = React.useState(false);
+  const [showAdminDropdown, setShowAdminDropdown] = React.useState(false);
+  const [showMobileAdminDropdown, setShowMobileAdminDropdown] = React.useState(false);
   const lightsaberColorRef = React.useRef<HTMLDivElement>(null);
   const settingsModalRef = React.useRef<HTMLDivElement>(null);
   const settingsButtonRef = React.useRef<HTMLDivElement>(null);
   const playModesRef = React.useRef<HTMLDivElement>(null);
   const mobilePlayModesRef = React.useRef<HTMLDivElement>(null);
+  const adminRef = React.useRef<HTMLDivElement>(null);
+  const mobileAdminRef = React.useRef<HTMLDivElement>(null);
   const router = useRouter();
   const location = { pathname: router.pathname };
 
@@ -57,12 +63,16 @@ function Layout({ userSettings, setUserSettings, children }: IProps) {
       const data = (await response.json()) as {
         user: {
           id: string;
+          role?: string;
         } | null;
       };
 
       setAuthState(data.user ? "authed" : "anon");
+      // Menu affordance only — every admin page and API re-checks the role server-side.
+      setIsAdmin(data.user?.role === "admin");
     } catch {
       setAuthState("anon");
+      setIsAdmin(false);
     }
   }, []);
 
@@ -78,6 +88,7 @@ function Layout({ userSettings, setUserSettings, children }: IProps) {
       });
     } finally {
       setAuthState("anon");
+      setIsAdmin(false);
       setMobileNav(false);
       await router.push("/");
     }
@@ -104,20 +115,28 @@ function Layout({ userSettings, setUserSettings, children }: IProps) {
         setShowPlayModesDropdown(false);
       }
 
+      // Close admin dropdowns
+      if (adminRef.current && !adminRef.current.contains(event.target as Node)) {
+        setShowAdminDropdown(false);
+      }
+      if (mobileAdminRef.current && !mobileAdminRef.current.contains(event.target as Node)) {
+        setShowMobileAdminDropdown(false);
+      }
+
       // Close mobile play modes dropdown
       if (mobilePlayModesRef.current && !mobilePlayModesRef.current.contains(event.target as Node)) {
         setShowMobilePlayModesDropdown(false);
       }
     };
 
-    if (showLightsaberColorDropdown || (showModal && modalKey === "settings") || showPlayModesDropdown || showMobilePlayModesDropdown) {
+    if (showLightsaberColorDropdown || (showModal && modalKey === "settings") || showPlayModesDropdown || showMobilePlayModesDropdown || showAdminDropdown || showMobileAdminDropdown) {
       document.addEventListener('mousedown', handleClickOutside);
     }
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [showLightsaberColorDropdown, showModal, modalKey, setShowModal, setModalKey, showPlayModesDropdown, showMobilePlayModesDropdown]);
+  }, [showLightsaberColorDropdown, showModal, modalKey, setShowModal, setModalKey, showPlayModesDropdown, showMobilePlayModesDropdown, showAdminDropdown, showMobileAdminDropdown]);
 
   const handleNavClick = (e: React.MouseEvent<HTMLElement>, path: string) => {
     e.preventDefault();
@@ -127,6 +146,8 @@ function Layout({ userSettings, setUserSettings, children }: IProps) {
     setShowModal(false);
     setShowPlayModesDropdown(false);
     setShowMobilePlayModesDropdown(false);
+    setShowAdminDropdown(false);
+    setShowMobileAdminDropdown(false);
 
     const isCurrentPage = location.pathname === path;
 
@@ -209,7 +230,7 @@ function Layout({ userSettings, setUserSettings, children }: IProps) {
           >
             <MenuButton />
           </div>
-          <LeftSideNavTray sfx={sfx} playModesRef={playModesRef} styles={styles} handleNavClick={handleNavClick} showPlayModesDropdown={showPlayModesDropdown} setShowPlayModesDropdown={setShowPlayModesDropdown} currentHover={currentHover} />
+          <LeftSideNavTray sfx={sfx} playModesRef={playModesRef} styles={styles} handleNavClick={handleNavClick} showPlayModesDropdown={showPlayModesDropdown} setShowPlayModesDropdown={setShowPlayModesDropdown} currentHover={currentHover} isAdmin={isAdmin} adminRef={adminRef} showAdminDropdown={showAdminDropdown} setShowAdminDropdown={setShowAdminDropdown} />
           <RightSideTray
             authState={authState}
             onLogout={handleLogout}
@@ -339,6 +360,49 @@ function Layout({ userSettings, setUserSettings, children }: IProps) {
           >
             About
           </Link>
+
+          {/* Admin dropdown — admins only */}
+          {isAdmin && (
+            <div className="relative" ref={mobileAdminRef}>
+              <button
+                className={`${styles.mobileNavLink} flex items-center justify-center gap-2`}
+                style={{ color: ADMIN_SEAFOAM, borderColor: `${ADMIN_SEAFOAM}99`, backgroundColor: `${ADMIN_SEAFOAM}1a` }}
+                onClick={() => {
+                  setShowMobileAdminDropdown((p) => !p);
+                  sfx("transition");
+                }}
+              >
+                Admin
+                <svg
+                  className={`w-4 h-4 lg:w-5 lg:h-5 transition-transform ${showMobileAdminDropdown ? 'rotate-180' : ''}`}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              {showMobileAdminDropdown && (
+                <div
+                  className={`z-50 absolute left-full top-0 ml-2 w-64 p-2 border rounded-lg ${globalBackgroundStyleOpaque}`}
+                  style={{ borderColor: `${ADMIN_SEAFOAM}99` }}
+                >
+                  {adminToolsFor().map((tool) => (
+                    <Link
+                      key={tool.href}
+                      href={tool.href}
+                      className="block w-full text-left px-4 py-3 text-xl lg:text-2xl rounded transition-all duration-150 hover:bg-white/10"
+                      style={{ color: ADMIN_SEAFOAM }}
+                      onClick={(e) => handleNavClick(e, tool.href)}
+                    >
+                      {tool.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           </div>
 
           <div className="p-4 pt-2 mt-auto">

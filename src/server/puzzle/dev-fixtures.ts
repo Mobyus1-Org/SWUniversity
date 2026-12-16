@@ -1,6 +1,7 @@
 import type { PuzzleData } from "@/server/puzzle/puzzle-repository";
-import type { PuzzleAccessLevel } from "@/server/puzzle/puzzle-status";
-import { puzzleStatusOf, isPuzzleVisibleTo } from "@/server/puzzle/puzzle-status";
+import type { PuzzleViewer } from "@/server/puzzle/puzzle-permissions";
+import { canView } from "@/server/puzzle/puzzle-permissions";
+import { puzzleStatusOf } from "@/server/puzzle/puzzle-status";
 import { DEFAULT_PUZZLE_IMAGE } from "@/util/puzzle-image";
 
 /**
@@ -21,17 +22,19 @@ const DEV_FIXTURE_DOCS: Array<{
   deploy?: boolean;
 }> = [
   { id: "dev-status-hidden", label: "Status: Hidden", status: "hidden" },
+  { id: "dev-status-review", label: "Status: Review", status: "review" },
+  { id: "dev-status-needs-work", label: "Status: Needs Work", status: "needs-work" },
   { id: "dev-status-test", label: "Status: Test", status: "test" },
   { id: "dev-status-deployed", label: "Status: Deployed", status: "deployed" },
   { id: "dev-legacy-deploy-true", label: "Legacy deploy: true", deploy: true },
   { id: "dev-legacy-deploy-false", label: "Legacy deploy: false", deploy: false },
 ];
 
-export function devFixturePuzzles(level: PuzzleAccessLevel): PuzzleData[] {
+export function devFixturePuzzles(viewer: PuzzleViewer): PuzzleData[] {
   if (process.env.NODE_ENV !== "development") return [];
   return DEV_FIXTURE_DOCS
     .map((doc) => ({ doc, status: puzzleStatusOf(doc) }))
-    .filter(({ status }) => isPuzzleVisibleTo(status, level))
+    .filter(({ status }) => canView(viewer, { status }))
     .map(({ doc, status }) => ({
       id: doc.id,
       name: `[dev] ${doc.label}`,

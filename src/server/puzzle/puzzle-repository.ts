@@ -1,5 +1,6 @@
 import type { RawPuzzleGameState } from "./adapters/puzzle-runtime";
-import type { PuzzleStatus, PuzzleAccessLevel } from "@/server/puzzle/puzzle-status";
+import type { PuzzleStatus } from "@/server/puzzle/puzzle-status";
+import type { PuzzleViewer } from "@/server/puzzle/puzzle-permissions";
 import type { PuzzleWinCondition } from "@/util/puzzle-win-condition";
 
 export type PuzzleData = {
@@ -10,6 +11,10 @@ export type PuzzleData = {
   difficulty: number;
   initialGamestate: RawPuzzleGameState;
   status: PuzzleStatus;
+  /** Owner's user id; absent on legacy puzzles. Set by the server, never trusted from the client. */
+  createdBy?: string;
+  /** Admin feedback shown to the owner while the puzzle is `needs-work`. */
+  reviewNote?: string;
   author: string;
   inspiredBy?: string;
   intendedSolution: string[];
@@ -24,8 +29,17 @@ export type PuzzleData = {
   assetPath?: string;
 };
 
+export type PermissionSubjectWithId = { id: string; status: PuzzleStatus; createdBy?: string };
+
 export interface PuzzleRepository {
-  list(level: PuzzleAccessLevel): Promise<PuzzleData[]>;
+  list(viewer: PuzzleViewer): Promise<PuzzleData[]>;
+  /** The puzzle's status + owner without its board, for permission checks. Null if it does not exist. */
+  find(id: string): Promise<PermissionSubjectWithId | null>;
   load(id: string): Promise<RawPuzzleGameState>;
-  save(puzzle: PuzzleData): Promise<PuzzleData>;
+  /** `ownerId` stamps `createdBy` on create only; edits never change owner or status. */
+  save(puzzle: PuzzleData, ownerId?: string): Promise<PuzzleData>;
+  /** Permanently remove a puzzle. Returns whether one was deleted. */
+  delete(id: string): Promise<boolean>;
+  /** Set status; `reviewNote` is stored for `needs-work` and cleared for every other status. */
+  setStatus(id: string, status: PuzzleStatus, reviewNote?: string): Promise<PuzzleData | null>;
 }

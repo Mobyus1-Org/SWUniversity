@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { SfxType } from "@/util/const";
 import { globalBackgroundStyleOpaque } from "@/util/style-const";
+import { adminToolsFor, ADMIN_SEAFOAM } from "@/util/admin-tools";
 
 interface IProps {
   sfx: (type: SfxType, forcePlay?: boolean) => void;
@@ -13,10 +14,14 @@ interface IProps {
   handleNavClick: (e: React.MouseEvent<HTMLElement>, path: string) => void;
   showPlayModesDropdown: boolean;
   setShowPlayModesDropdown: React.Dispatch<React.SetStateAction<boolean>>;
-
+  /** Admins get a seafoam "Admin" dropdown after About. */
+  isAdmin: boolean;
+  adminRef: React.RefObject<HTMLDivElement>;
+  showAdminDropdown: boolean;
+  setShowAdminDropdown: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
-export function LeftSideNavTray({ sfx, playModesRef, styles, handleNavClick, showPlayModesDropdown, setShowPlayModesDropdown, currentHover }: IProps) {
+export function LeftSideNavTray({ sfx, playModesRef, styles, handleNavClick, showPlayModesDropdown, setShowPlayModesDropdown, currentHover, isAdmin, adminRef, showAdminDropdown, setShowAdminDropdown }: IProps) {
   return <div className="hidden xl:flex flex-row flex-nowrap gap-4 xl:gap-8 overflow-visible px-2 w-full items-center">
     <Link
       href="/"
@@ -93,5 +98,48 @@ export function LeftSideNavTray({ sfx, playModesRef, styles, handleNavClick, sho
     >
       About
     </Link>
+
+    {/* Admin dropdown — admins only; seafoam so it stands apart from the player-facing nav */}
+    {isAdmin && (
+      <div className="relative" ref={adminRef}>
+        <button
+          className={`${styles.desktopNavLink} flex items-center justify-center gap-2`}
+          style={{ color: ADMIN_SEAFOAM, borderColor: `${ADMIN_SEAFOAM}99`, backgroundColor: `${ADMIN_SEAFOAM}1a` }}
+          onClick={() => {
+            setShowAdminDropdown((p) => !p);
+            sfx("transition");
+          }}
+        >
+          Admin
+          <svg
+            className={`w-4 h-4 lg:w-5 lg:h-5 transition-transform ${showAdminDropdown ? 'rotate-180' : ''}`}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+
+        {showAdminDropdown && (
+          <div
+            className={`z-50 absolute left-0 top-full mt-2 w-60 lg:w-72 p-2 border rounded-lg ${globalBackgroundStyleOpaque}`}
+            style={{ borderColor: `${ADMIN_SEAFOAM}99` }}
+          >
+            {adminToolsFor().map((tool) => (
+              <Link
+                key={tool.href}
+                href={tool.href}
+                className="block w-full text-left px-4 py-3 text-lg lg:text-xl rounded transition-all duration-150 hover:bg-white/10"
+                style={{ color: ADMIN_SEAFOAM }}
+                onClick={(e) => handleNavClick(e, tool.href)}
+              >
+                {tool.label}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    )}
   </div>;
 }

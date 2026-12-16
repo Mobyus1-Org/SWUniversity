@@ -7,7 +7,7 @@ import { statusFilterOptionsFor, visibleStatusesFor } from "@/server/puzzle/puzz
 // sees a single status, so no filter at all.
 describe("puzzle list — status filter options by access level", () => {
   it("admins get every status", () => {
-    expect(statusFilterOptionsFor("admin")).toEqual(["all", "hidden", "test", "deployed"]);
+    expect(statusFilterOptionsFor("admin")).toEqual(["all", "hidden", "review", "needs-work", "test", "deployed"]);
   });
 
   it("preview users get exactly All and Testing", () => {

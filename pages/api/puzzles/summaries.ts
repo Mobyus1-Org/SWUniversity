@@ -2,7 +2,7 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { methodNotAllowed } from "@/server/auth/http";
 import { getSessionFromRequest } from "@/server/auth/session";
-import { puzzleAccessLevel } from "@/server/auth/puzzle-access";
+import { puzzleViewer } from "@/server/auth/puzzle-access";
 import { MongoDBPuzzleRepository } from "@/server/puzzle/adapters/mongodb-puzzle-repository";
 import { devFixturePuzzles } from "@/server/puzzle/dev-fixtures";
 
@@ -26,8 +26,8 @@ export default async function handler(
 
   try {
     const session = await getSessionFromRequest(request);
-    const level = await puzzleAccessLevel(session);
-    const puzzles = [...(await repo.list(level)), ...devFixturePuzzles(level)];
+    const viewer = await puzzleViewer(session);
+    const puzzles = [...(await repo.list(viewer)), ...devFixturePuzzles(viewer)];
     return response.status(200).json({
       puzzles: puzzles.map((p) => ({ id: p.id, name: p.name })),
     });

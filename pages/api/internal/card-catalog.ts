@@ -4,6 +4,7 @@ import { methodNotAllowed } from "@/server/auth/http";
 import { IsInScopeBoardCard } from "@/server/engine/card-db/card-scope";
 import { GetAllCardIds, CardTitle, CardSubtitle, CardType } from "@/server/engine/card-db/generated";
 import type { CardCatalogEntry } from "@/components/Shared/PuzzleBuilderPanel";
+import { loadImplementedCardIds, markNotImplemented } from "@/server/cards-impl/implemented-cards";
 
 type Response = { cards: CardCatalogEntry[] } | { error: string };
 
@@ -36,7 +37,7 @@ export const TOKEN_UPGRADE_IDS = [
   "HMW_T02", // Weakness (−1/−1)
 ];
 
-export default function handler(
+export default async function handler(
   request: NextApiRequest,
   response: NextApiResponse<Response>,
 ) {
@@ -61,11 +62,15 @@ export default function handler(
   const labelCounts = new Map<string, number>();
   for (const entry of named) labelCounts.set(entry.label, (labelCounts.get(entry.label) ?? 0) + 1);
 
-  const regularCards: CardCatalogEntry[] = named
+  const labelled: CardCatalogEntry[] = named
     .map((entry) => (labelCounts.get(entry.label)! > 1
       ? { ...entry, label: `${entry.label} (${entry.cardId.split("_")[0]})` }
       : entry))
     .sort((a, b) => a.label.localeCompare(b.label));
+
+  // Cards the implementation board hasn't marked Done get `notImplemented`, which the editor turns
+  // into a warning triangle. Tokens aren't on the board and always work, so they're never flagged.
+  const regularCards: CardCatalogEntry[] = markNotImplemented(labelled, await loadImplementedCardIds());
 
   const tokenCards: CardCatalogEntry[] = [
     ...TOKEN_UNIT_IDS,

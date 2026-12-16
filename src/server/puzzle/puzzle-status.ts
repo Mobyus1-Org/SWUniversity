@@ -1,7 +1,11 @@
-export type PuzzleStatus = "hidden" | "test" | "deployed";
+/**
+ * Pipeline: hidden → review → (needs-work | test) → deployed. A puzzle's owner drives
+ * `hidden`/`needs-work` → `review`; every other move is an Admin's (see puzzle-permissions.ts).
+ */
+export type PuzzleStatus = "hidden" | "review" | "needs-work" | "test" | "deployed";
 export type PuzzleAccessLevel = "admin" | "preview" | "public";
 
-const ALL_STATUSES: PuzzleStatus[] = ["hidden", "test", "deployed"];
+export const ALL_STATUSES: PuzzleStatus[] = ["hidden", "review", "needs-work", "test", "deployed"];
 
 /** Resolve a puzzle's status, honoring the new `status` field and falling back to legacy `deploy`. */
 export function puzzleStatusOf(doc: { status?: string | null; deploy?: boolean | null }): PuzzleStatus {
@@ -11,11 +15,15 @@ export function puzzleStatusOf(doc: { status?: string | null; deploy?: boolean |
   return doc.deploy ? "deployed" : "hidden";
 }
 
-/** Statuses a given access level is allowed to see, most-restricted last. */
+/**
+ * Statuses a given access level may see in the public listing, most-restricted last. Owners can
+ * additionally see their own puzzles in any status; that is per-puzzle (`canView` in
+ * puzzle-permissions.ts).
+ */
 export function visibleStatusesFor(level: PuzzleAccessLevel): PuzzleStatus[] {
   switch (level) {
     case "admin":
-      return ["hidden", "test", "deployed"];
+      return ["hidden", "review", "needs-work", "test", "deployed"];
     case "preview":
       return ["test", "deployed"];
     case "public":
@@ -36,7 +44,7 @@ export type PuzzleStatusFilter = "all" | PuzzleStatus;
 export function statusFilterOptionsFor(level: PuzzleAccessLevel): PuzzleStatusFilter[] {
   switch (level) {
     case "admin":
-      return ["all", "hidden", "test", "deployed"];
+      return ["all", "hidden", "review", "needs-work", "test", "deployed"];
     case "preview":
       return ["all", "test"];
     case "public":
@@ -44,6 +52,10 @@ export function statusFilterOptionsFor(level: PuzzleAccessLevel): PuzzleStatusFi
   }
 }
 
+/**
+ * Level-only visibility (ownership ignored): what the public listing shows this level. Endpoints
+ * must use `canView`, which also lets owners see their own puzzles.
+ */
 export function isPuzzleVisibleTo(status: PuzzleStatus, level: PuzzleAccessLevel): boolean {
   return visibleStatusesFor(level).includes(status);
 }

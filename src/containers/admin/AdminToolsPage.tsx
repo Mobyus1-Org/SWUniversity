@@ -1,4 +1,5 @@
 import React from "react";
+import { adminToolsPageLinks } from "@/util/admin-tools";
 import Link from "next/link";
 
 type AdminUser = {
@@ -117,9 +118,13 @@ export default function AdminToolsPage() {
 
       <section className="border rounded-lg bg-black/30 p-6 space-y-2">
         <h2 className="text-2xl font-semibold">Tools</h2>
-        <Link href="/admin/cards-impl" className="block text-sky-300 underline underline-offset-2 hover:text-sky-200">
-          Card Implementation board
-        </Link>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          {adminToolsPageLinks().map((tool) => (
+            <Link key={tool.href} href={tool.href} className="text-sky-300 underline underline-offset-2 hover:text-sky-200">
+              {tool.label}
+            </Link>
+          ))}
+        </div>
       </section>
 
       <section className="border rounded-lg bg-black/30 p-6 space-y-4">

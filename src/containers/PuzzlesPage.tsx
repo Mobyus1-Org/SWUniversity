@@ -7,6 +7,7 @@ import { globalBackgroundStyle, lightsaberGlow } from "@/util/style-const";
 import { DiscordLink } from "@/util/const";
 import { LoadPuzzlePanel } from "@/components/Shared/LoadPuzzlePanel";
 import type { PuzzleAccessLevel } from "@/server/puzzle/puzzle-status";
+import type { PuzzleTab } from "@/server/puzzle/puzzle-permissions";
 import { PuzzleBuilderPanel } from "@/components/Shared/PuzzleBuilderPanel";
 import { DEFAULT_ALTERNATE_FAIL_EXPLANATION } from "@/components/Shared/puzzle-builder-state";
 import { asWinCondition, lossExplanation, puzzleOutcome, WIN_CONDITION_INFO } from "@/util/puzzle-win-condition";
@@ -42,8 +43,6 @@ function isOwnHandTarget(resolution: { handOwner?: PlayerId }): boolean {
   return (resolution.handOwner ?? PLAYER) === PLAYER;
 }
 
-const LS_TEST_RAW = "puzzle_builder_test_raw";
-const LS_TEST_META = "puzzle_builder_test_meta";
 
 function createDispatch(type: DispatchType, data: DispatchData): GameDispatch {
   return {
@@ -749,7 +748,7 @@ function pileCountValue(n: number) {
   </>;
 }
 
-function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = "public", solvedPuzzleIds: initialSolvedPuzzleIds = [] }: { showBuilderTools?: boolean; isAdmin?: boolean; accessLevel?: PuzzleAccessLevel; solvedPuzzleIds?: string[] }) {
+function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = "public", viewerId = null, authorName, solvedPuzzleIds: initialSolvedPuzzleIds = [] }: { showBuilderTools?: boolean; isAdmin?: boolean; accessLevel?: PuzzleAccessLevel; viewerId?: string | null; authorName?: string | null; solvedPuzzleIds?: string[] }) {
   // ---------------------------------------------------------------------------
   // Engine communication refs (not React state — no re-render on change)
   // ---------------------------------------------------------------------------
@@ -799,23 +798,17 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
   const [openHints, setOpenHints] = React.useState<Set<number>>(new Set());
   const [showFailModal, setShowFailModal] = React.useState(false);
   const [showBuilderPanelOpen, setShowBuilderPanelOpen] = React.useState(false);
-  const [lastTestRaw, setLastTestRaw] = React.useState<any | null>(null);
-  const [lastTestMeta, setLastTestMeta] = React.useState<{ name?: string; description?: string; infoText?: string; difficulty?: number; author?: string; inspiredBy?: string; intendedSolution?: string[]; hints?: string[]; alternateFailExplanation?: string; solutionComment?: string; winCondition?: PuzzleWinCondition; assetPath?: string } | null>(null);
   const [editState, setEditState] = React.useState<{ id: string; raw: unknown; meta: { name: string; description: string; infoText: string; difficulty: number; author: string; inspiredBy?: string; intendedSolution: string[]; hints?: string[]; alternateFailExplanation?: string; solutionComment?: string; winCondition?: PuzzleWinCondition; assetPath?: string } } | null>(null);
   const [puzzleListRefresh, setPuzzleListRefresh] = React.useState(0);
-  // Read from localStorage only on the client to avoid SSR hydration mismatch.
+  // Lives here (not in the list) so closing a puzzle you opened from the Editor tab returns to Editor.
+  const [listTab, setListTab] = React.useState<PuzzleTab>("puzzles");
+  // The retired builder "Test" flow parked its last board in localStorage; drop the leftovers once.
   React.useEffect(() => {
-    try { const s = localStorage.getItem(LS_TEST_RAW); if (s) setLastTestRaw(JSON.parse(s)); } catch { /* localStorage unavailable */ }
-    try { const s = localStorage.getItem(LS_TEST_META); if (s) setLastTestMeta(JSON.parse(s)); } catch { /* localStorage unavailable */ }
+    try {
+      localStorage.removeItem("puzzle_builder_test_raw");
+      localStorage.removeItem("puzzle_builder_test_meta");
+    } catch { /* localStorage unavailable */ }
   }, []);
-  React.useEffect(() => {
-    if (lastTestRaw != null) localStorage.setItem(LS_TEST_RAW, JSON.stringify(lastTestRaw));
-    else localStorage.removeItem(LS_TEST_RAW);
-  }, [lastTestRaw]);
-  React.useEffect(() => {
-    if (lastTestMeta != null) localStorage.setItem(LS_TEST_META, JSON.stringify(lastTestMeta));
-    else localStorage.removeItem(LS_TEST_META);
-  }, [lastTestMeta]);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = React.useState<string[]>(initialSolvedPuzzleIds);
   const [showClosePuzzleConfirm, setShowClosePuzzleConfirm] = React.useState(false);
   const [leaderModalOpen, setLeaderModalOpen] = React.useState(false);
@@ -1264,90 +1257,12 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
             setPuzzleListRefresh((n) => n + 1);
           }}
           initialId={editState?.id}
-          initialRaw={editState?.raw ?? lastTestRaw ?? undefined}
-          initialMeta={editState?.meta ?? lastTestMeta ?? undefined}
-          onTest={async (payload: any) => {
-            // payload: { rawInitial, gameState, sentinelPlayIds, unitBuffs }
-            // remember raw for editing
-            const raw = payload.rawInitial ?? null;
-            setLastTestRaw(raw);
-            setLastTestMeta({ name: payload.name ?? undefined, description: payload.description ?? undefined, infoText: payload.infoText ?? undefined, difficulty: payload.difficulty ?? undefined, author: payload.author ?? undefined, inspiredBy: payload.inspiredBy ?? undefined, intendedSolution: payload.intendedSolution ?? undefined, hints: payload.hints ?? undefined, alternateFailExplanation: payload.alternateFailExplanation ?? undefined, solutionComment: payload.solutionComment ?? undefined, winCondition: payload.winCondition ?? undefined, assetPath: payload.assetPath ?? undefined });
-
-            setIsResolving(true);
-            setActionError(null);
-            try {
-              const initialState = payload.gameState as typeof gameState;
-              const initialSentinelIds = payload.sentinelPlayIds ?? [];
-              const initialSilencedIds = payload.silencedPlayIds ?? [];
-              const initialUnitBuffs = payload.unitBuffs ?? {};
-
-              if (USE_HTTP_TRANSPORT) {
-                roundTripCtxRef.current = {
-                  game: {
-                    id: globalThis.crypto.randomUUID(),
-                    currentGameState: initialState as unknown as GameState,
-                    gameStateHistory: [],
-                    gameLog: ["Puzzle test loaded."],
-                  },
-                  pending: null,
-                } as EngineContext;
-                gameIdRef.current = null;
-              } else {
-                const newGameRes = await fetch("/api/engine/new-game", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ withGameState: initialState }),
-                });
-                if (!newGameRes.ok) throw new Error("Failed to create game session.");
-                const { gameId } = await newGameRes.json() as { gameId: string };
-                gameIdRef.current = gameId;
-                roundTripCtxRef.current = null;
-              }
-
-              setGameState(initialState);
-              setSentinelPlayIds(initialSentinelIds);
-              setSilencedPlayIds(initialSilencedIds);
-              setUnitBuffs(initialUnitBuffs);
-              setMirrorMatch(payload.mirror ?? null);
-              setGameLog(["Puzzle test loaded."]);
-              setResolutionNeeded(null);
-              setActionError(null);
-              setHistoryLength(0);
-              // close builder and show puzzle UI immediately
-              setShowBuilderPanelOpen(false);
-              const title = payload.name ?? lastTestMeta?.name ?? "Tested Puzzle";
-              setPuzzleName(title);
-              setPuzzleMeta({ name: title, author: payload.author ?? "", inspiredBy: payload.inspiredBy ?? undefined, intendedSolution: payload.intendedSolution ?? [], infoText: payload.infoText ?? undefined, description: payload.description ?? undefined, hints: payload.hints ?? [], alternateFailExplanation: payload.alternateFailExplanation ?? undefined, solutionComment: payload.solutionComment ?? undefined, winCondition: payload.winCondition ?? undefined });
-              setShowInfoModal(Boolean(payload.infoText && String(payload.infoText).trim()));
-            } catch (err) {
-              setActionError(err instanceof Error ? err.message : "Test failed.");
-            } finally {
-              setIsResolving(false);
-            }
-          }}
+          defaultAuthor={authorName ?? undefined}
+          initialRaw={editState?.raw ?? undefined}
+          initialMeta={editState?.meta ?? undefined}
         />
       ) : null}
       <div className="mb-3 flex flex-col gap-3">
-        {showBuilderTools ? (
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => { setLastTestRaw(null); setEditState(null); setShowBuilderPanelOpen(true); }}
-              className="self-start rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500/25"
-            >
-              Build New Puzzle
-            </button>
-            {lastTestRaw ? (
-              <button
-                type="button"
-                onClick={() => { setEditState(null); setShowBuilderPanelOpen(true); }}
-                className="self-start rounded-xl border border-sky-400/30 bg-sky-500/10 px-4 py-2 text-xs font-semibold text-white transition hover:bg-sky-500/20"
-              >
-                Edit Tested Puzzle
-              </button>
-            ) : null}
-          </div>
-        ) : null}
         <div className="rounded-xl border border-white/10 bg-black/30 px-2 py-2 sm:px-4 sm:py-3">
           <LoadPuzzlePanel
             onPuzzleLoaded={(filename, meta) => {
@@ -1381,6 +1296,10 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
             }}
             isAdmin={isAdmin}
             accessLevel={accessLevel}
+            viewerId={viewerId}
+            tab={listTab}
+            onTabChange={setListTab}
+            onCreatePuzzle={showBuilderTools ? () => { setEditState(null); setShowBuilderPanelOpen(true); } : undefined}
             solvedPuzzleIds={solvedPuzzleIds}
             refreshSignal={puzzleListRefresh}
           />
@@ -1527,68 +1446,6 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
         : "border-white/10 bg-white/5 text-white";
 
   return <div className="relative z-10 mx-auto w-full max-w-[120rem] px-3 py-4 text-white sm:px-4 lg:px-6">
-    {showBuilderPanelOpen && showBuilderTools ? (
-      <PuzzleBuilderPanel
-        onClose={() => { setShowBuilderPanelOpen(false); setEditState(null); }}
-        onSaved={(_id) => {
-          setShowBuilderPanelOpen(false);
-          setEditState(null);
-          setPuzzleListRefresh((n) => n + 1);
-          setActionError(`Puzzle saved.`);
-        }}
-        initialId={editState?.id}
-        initialRaw={editState?.raw ?? undefined}
-        initialMeta={editState?.meta ?? undefined}
-      />
-    ) : null}
-    {showBuilderTools && !gameState ? (
-      <div className="mb-3 flex items-start gap-4 rounded-xl border border-white/10 bg-black/30 px-4 py-3">
-        <LoadPuzzlePanel
-          onPuzzleLoaded={(filename, meta) => {
-            setSelectedPuzzleFilename(filename);
-            setPuzzleName(meta.name);
-            setPuzzleMeta({ name: meta.name, author: meta.author, inspiredBy: meta.inspiredBy, intendedSolution: meta.intendedSolution, infoText: meta.infoText, description: meta.description, hints: meta.hints ?? [], alternateFailExplanation: meta.alternateFailExplanation, solutionComment: meta.solutionComment, winCondition: meta.winCondition });
-            setShowSolutionModal(false);
-            setShowInfoModal(Boolean(meta.infoText && meta.infoText.trim()));
-            void loadPuzzle(filename);
-          }}
-          onEditPuzzle={(entry) => {
-            setEditState({
-              id: entry.id,
-              raw: entry.initialGamestate,
-              meta: {
-                name: entry.name,
-                description: entry.description,
-                infoText: entry.infoText,
-                difficulty: entry.difficulty,
-                author: entry.author,
-                inspiredBy: entry.inspiredBy,
-                intendedSolution: entry.intendedSolution,
-                // hints/assetPath were missing here (but present on the other edit entry point),
-                // so editing via this panel silently blanked them on the next save.
-                hints: entry.hints,
-                alternateFailExplanation: entry.alternateFailExplanation,
-                solutionComment: entry.solutionComment,
-                winCondition: entry.winCondition,
-                assetPath: entry.assetPath,
-              },
-            });
-            setShowBuilderPanelOpen(true);
-          }}
-          isAdmin={isAdmin}
-          accessLevel={accessLevel}
-          solvedPuzzleIds={solvedPuzzleIds}
-          refreshSignal={puzzleListRefresh}
-        />
-        <button
-          type="button"
-          onClick={() => { setEditState(null); setShowBuilderPanelOpen(true); }}
-          className="shrink-0 self-start rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500/25"
-        >
-          Build New Puzzle
-        </button>
-      </div>
-    ) : null}
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/35 px-4 py-3 backdrop-blur-sm">
       <div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
