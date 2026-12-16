@@ -16,7 +16,7 @@ this skill cares about is the preflight in Step 1.
 
 ## Modes
 
-**Default (batch):** the loop unit is a batch of up to 20 cards. One "go" covers the whole scope
+**Default (batch):** the loop unit is a batch of up to 50 cards. One "go" covers the whole scope
 and the run proceeds unattended.
 
 **`--iterative`:** the loop unit is a **single card**, and the run **stops after each one** for
@@ -25,7 +25,7 @@ says "one at a time". A leader is one card — **both sides in the same pass**.
 
 | | default | `--iterative` |
 |---|---|---|
-| loop unit | batch (≤20) | one card |
+| loop unit | batch (≤50) | one card |
 | approval | one "go" for the scope | stop after **every** card |
 | ambiguous card | note it, keep going | raise it at that card's review |
 | green gate | per batch | per card |
@@ -138,7 +138,7 @@ count table at the top, then a section per phase with a checkbox per batch.
 - [ ] **Batch 1.1** — SET_001 SET_002 …
 ```
 
-Order batches **simplest first** unless the user says otherwise, and keep each ≤20 cards
+Order batches **simplest first** unless the user says otherwise, and keep each ≤50 cards
 (`implement-swu-card`'s cap). State the order at the start of the run.
 
 ## Step 5 — State the contract, then wait for "go"

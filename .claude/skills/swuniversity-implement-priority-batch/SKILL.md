@@ -29,7 +29,7 @@ admin UI — the batch never depends on a write path being available.
    ```
    Priority is ranked — `#1` is genuinely first. Work in that order unless the user says otherwise.
 
-2. **Confirm scope.** More than 20 cards: ask which 20, and list the deferred ids. Report the
+2. **Confirm scope.** More than 50 cards: ask which 50, and list the deferred ids. Report the
    queue back to the user before starting so they can reorder or drop entries.
 
 3. **Implement.** REQUIRED SUB-SKILL: use `implement-swu-card` with the resolved ids. It
