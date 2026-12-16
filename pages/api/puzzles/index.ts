@@ -109,7 +109,10 @@ export default async function handler(
       const setupError = winConditionSetupError(startState, winCondition)
         ?? (winCondition === "mirror" ? mirrorSetupError(startState) : null);
       if (setupError) return response.status(400).json({ error: setupError });
-      const saved = await repo.save(puzzle, session.user.id);
+      // The image is Admin-curated: for everyone else an edit leaves the stored image untouched and a
+      // new puzzle takes the default (the repository treats an absent assetPath that way).
+      const toSave = viewer.level === "admin" ? puzzle : { ...puzzle, assetPath: undefined };
+      const saved = await repo.save(toSave, session.user.id);
       return response.status(200).json(saved);
     } catch (error) {
       console.error("puzzle save error", error);

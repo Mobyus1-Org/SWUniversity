@@ -149,6 +149,19 @@ describe("POST /api/puzzles (save)", () => {
     }
   });
 
+  it("ignores an image from a non-admin, so an Admin-set image survives their edits", async () => {
+    mocks.session = alice;
+    mocks.repo.find.mockResolvedValue({ id: "p1", status: "hidden", createdBy: "alice" });
+    expect((await post({ id: "p1", assetPath: "puzzles/hacked.png" })).status).toBe(200);
+    expect(mocks.repo.save.mock.calls[0][0].assetPath).toBeUndefined();
+  });
+
+  it("lets an Admin set the image", async () => {
+    mocks.session = admin;
+    expect((await post({ name: "x", assetPath: "puzzles/ok.png" })).status).toBe(200);
+    expect(mocks.repo.save.mock.calls[0][0].assetPath).toBe("puzzles/ok.png");
+  });
+
   it("refuses edits once the puzzle is in review, test or deployed", async () => {
     mocks.session = alice;
     for (const status of ["review", "test", "deployed"]) {

@@ -96,7 +96,8 @@ export class MongoDBPuzzleRepository implements PuzzleRepository {
           alternateFailExplanation: puzzle.alternateFailExplanation ?? "",
           solutionComment: puzzle.solutionComment ?? "",
           winCondition: asWinCondition(puzzle.winCondition),
-          assetPath: puzzle.assetPath || DEFAULT_PUZZLE_IMAGE,
+          // Absent = leave the stored image alone (non-admin edits must not reset an admin-set one).
+          ...(puzzle.assetPath !== undefined ? { assetPath: puzzle.assetPath || DEFAULT_PUZZLE_IMAGE } : {}),
         },
         { new: true, lean: true },
       );

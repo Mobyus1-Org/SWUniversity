@@ -1258,6 +1258,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
           }}
           initialId={editState?.id}
           defaultAuthor={authorName ?? undefined}
+          isAdmin={isAdmin}
           initialRaw={editState?.raw ?? undefined}
           initialMeta={editState?.meta ?? undefined}
         />

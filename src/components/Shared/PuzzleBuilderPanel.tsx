@@ -1066,10 +1066,12 @@ type Props = {
   initialId?: string;
   /** Pre-fills the byline of a NEW puzzle (members are credited by username unless they change it). */
   defaultAuthor?: string;
+  /** The Image field is Admin-only; everyone else's puzzles keep the default (or Admin-set) image. */
+  isAdmin?: boolean;
   initialMeta?: { name?: string; description?: string; infoText?: string; difficulty?: number; author?: string; inspiredBy?: string; intendedSolution?: string[]; hints?: string[]; alternateFailExplanation?: string; solutionComment?: string; winCondition?: PuzzleWinCondition; assetPath?: string };
 };
 
-export function PuzzleBuilderPanel({ onClose, onSaved, initialRaw, initialMeta, initialId, defaultAuthor }: Props) {
+export function PuzzleBuilderPanel({ onClose, onSaved, initialRaw, initialMeta, initialId, defaultAuthor, isAdmin = false }: Props) {
   const [cards, setCards] = React.useState<CardCatalogEntry[]>([]);
   const [cardsLoading, setCardsLoading] = React.useState(true);
   const [state, setState] = React.useState<BuilderState>(() => (defaultAuthor ? { ...initialBuilderState(), author: defaultAuthor } : initialBuilderState()));
@@ -1132,7 +1134,8 @@ export function PuzzleBuilderPanel({ onClose, onSaved, initialRaw, initialMeta, 
       solutionComment: state.solutionComment?.trim() ?? "",
       winCondition: asWinCondition(state.winCondition),
       difficulty: state.difficulty,
-      assetPath: normalizePuzzleAssetPath(state.assetPath),
+      // Non-admins never send an image (the server ignores it anyway).
+      ...(isAdmin ? { assetPath: normalizePuzzleAssetPath(state.assetPath) } : {}),
       initialGamestate: toRaw(state),
     };
     fetch("/api/puzzles", {
@@ -1262,23 +1265,25 @@ export function PuzzleBuilderPanel({ onClose, onSaved, initialRaw, initialMeta, 
                     className="w-full rounded-lg border border-white/15 bg-black/30 px-2 py-1 text-xs text-white outline-none placeholder:text-white/30"
                   />
                 </FieldRow>
-                <FieldRow label="Image">
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={state.assetPath ?? ""}
-                      onChange={(e) => patchGlobal({ assetPath: e.target.value })}
-                      placeholder="filename.png — file lives in /public/assets/puzzles/"
-                      className="w-full rounded-lg border border-white/15 bg-black/30 px-2 py-1 text-xs text-white outline-none placeholder:text-white/30"
-                    />
-                    <img
-                      src={puzzleImageSrc(normalizePuzzleAssetPath(state.assetPath ?? ""))}
-                      alt=""
-                      onError={(e) => { const img = e.currentTarget; if (!img.src.endsWith(DEFAULT_PUZZLE_IMAGE)) img.src = `/assets/${DEFAULT_PUZZLE_IMAGE}`; }}
-                      className="h-12 w-12 shrink-0 rounded border-2 border-white/80 bg-black/30 object-cover"
-                    />
-                  </div>
-                </FieldRow>
+                {isAdmin ? (
+                  <FieldRow label="Image">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={state.assetPath ?? ""}
+                        onChange={(e) => patchGlobal({ assetPath: e.target.value })}
+                        placeholder="filename.png — file lives in /public/assets/puzzles/"
+                        className="w-full rounded-lg border border-white/15 bg-black/30 px-2 py-1 text-xs text-white outline-none placeholder:text-white/30"
+                      />
+                      <img
+                        src={puzzleImageSrc(normalizePuzzleAssetPath(state.assetPath ?? ""))}
+                        alt=""
+                        onError={(e) => { const img = e.currentTarget; if (!img.src.endsWith(DEFAULT_PUZZLE_IMAGE)) img.src = `/assets/${DEFAULT_PUZZLE_IMAGE}`; }}
+                        className="h-12 w-12 shrink-0 rounded border-2 border-white/80 bg-black/30 object-cover"
+                      />
+                    </div>
+                  </FieldRow>
+                ) : null}
                 <FieldRow label="Difficulty">
                   <div className="flex items-center gap-2">
                     {[1, 2, 3, 4, 5].map((n) => {
