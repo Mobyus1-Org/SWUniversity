@@ -28,8 +28,8 @@ describe("puzzleStatusOf", () => {
 });
 
 describe("visibleStatusesFor", () => {
-  it("admin sees all five", () => {
-    expect(visibleStatusesFor("admin")).toEqual(["hidden", "review", "needs-work", "test", "deployed"]);
+  it("admin sees all six", () => {
+    expect(visibleStatusesFor("admin")).toEqual(["user-hidden", "hidden", "review", "needs-work", "test", "deployed"]);
   });
   it("preview sees test and deployed", () => {
     expect(visibleStatusesFor("preview")).toEqual(["test", "deployed"]);

@@ -1,13 +1,17 @@
 import { describe, it, expect } from "vitest";
-import { statusFilterOptionsFor, visibleStatusesFor } from "@/server/puzzle/puzzle-status";
+import { reviewTabFilterOptions, statusFilterOptionsFor, visibleStatusesFor } from "@/server/puzzle/puzzle-status";
 
 // The puzzle list's status-filter buttons are derived from the viewer's access level, so they can
 // never offer a status whose list would come back empty (the list endpoint filters by the same
 // level). Admins slice by everything; preview users get a two-way All/Testing toggle; the public
 // sees a single status, so no filter at all.
 describe("puzzle list — status filter options by access level", () => {
-  it("admins get every status", () => {
-    expect(statusFilterOptionsFor("admin")).toEqual(["all", "hidden", "review", "needs-work", "test", "deployed"]);
+  it("admins get every status the main tab shows (member submissions are on the Review tab)", () => {
+    expect(statusFilterOptionsFor("admin")).toEqual(["all", "hidden", "test", "deployed"]);
+  });
+
+  it("the Review tab slices the three member-submission statuses", () => {
+    expect(reviewTabFilterOptions()).toEqual(["all", "user-hidden", "review", "needs-work"]);
   });
 
   it("preview users get exactly All and Testing", () => {

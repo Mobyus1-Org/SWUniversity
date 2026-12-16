@@ -1,5 +1,5 @@
 import type { PuzzleAccessLevel, PuzzleStatus } from "@/server/puzzle/puzzle-status";
-import { isPuzzleVisibleTo } from "@/server/puzzle/puzzle-status";
+import { REVIEW_TAB_STATUSES, isPuzzleVisibleTo } from "@/server/puzzle/puzzle-status";
 
 /**
  * The one place that answers "may this viewer see / edit / move this puzzle?". Every puzzle
@@ -31,33 +31,35 @@ export function canView(viewer: PuzzleViewer, puzzle: PermissionSubject): boolea
 
 /**
  * Whether a puzzle belongs on the main Puzzles tab. That tab shows what the viewer's level shows
- * everyone (Admins: everything); a member's own work-in-progress lives on the Editor tab instead.
+ * everyone; a member's own work-in-progress lives on the Editor tab instead, and for Admins the
+ * member submissions (user-hidden / review / needs-work) live on the Review tab.
  */
 export function showsOnMainTab(viewer: PuzzleViewer, puzzle: PermissionSubject): boolean {
+  if (viewer.level === "admin" && REVIEW_TAB_STATUSES.includes(puzzle.status)) return false;
   return isPuzzleVisibleTo(puzzle.status, viewer.level);
 }
 
 /** Owners edit only while the puzzle is theirs to work on; Admins edit anything. */
 export function canEdit(viewer: PuzzleViewer, puzzle: PermissionSubject): boolean {
   if (viewer.level === "admin") return true;
-  return isMine(viewer, puzzle) && (puzzle.status === "hidden" || puzzle.status === "needs-work");
+  return isMine(viewer, puzzle) && (puzzle.status === "user-hidden" || puzzle.status === "needs-work");
 }
 
 /**
- * Admins move any status to any status. An owner may submit (`hidden`/`needs-work` → `review`) or
- * withdraw (`review` → `hidden`) their own puzzle, and nothing else.
+ * Admins move any status to any status. An owner may submit (`user-hidden`/`needs-work` → `review`)
+ * or withdraw (`review` → `user-hidden`) their own puzzle, and nothing else.
  */
 export function canMoveStatus(viewer: PuzzleViewer, puzzle: PermissionSubject, to: PuzzleStatus): boolean {
   if (viewer.level === "admin") return true;
   if (!isMine(viewer, puzzle)) return false;
-  if (to === "review") return puzzle.status === "hidden" || puzzle.status === "needs-work";
-  if (to === "hidden") return puzzle.status === "review";
+  if (to === "review") return puzzle.status === "user-hidden" || puzzle.status === "needs-work";
+  if (to === "user-hidden") return puzzle.status === "review";
   return false;
 }
 
 /**
  * Deleting is permanent, so it is as tight as editing: Admins delete anything; an owner only while
- * the puzzle is still in progress (`hidden`/`needs-work`). Once submitted, or live, it is the
+ * the puzzle is still in progress (`user-hidden`/`needs-work`). Once submitted, or live, it is the
  * Admin's call (an owner can Withdraw a review puzzle first if they change their mind).
  */
 export function canDelete(viewer: PuzzleViewer, puzzle: PermissionSubject): boolean {
@@ -81,9 +83,9 @@ export function puzzleTabsFor(viewer: PuzzleViewer): PuzzleTab[] {
   return [];
 }
 
-/** Review tab (Admins only): puzzles awaiting their decision. */
+/** Review tab (Admins only): member submissions, from drafts through to sent-back. */
 export function inReviewQueue(viewer: PuzzleViewer, puzzle: PermissionSubject): boolean {
-  return viewer.level === "admin" && puzzle.status === "review";
+  return viewer.level === "admin" && REVIEW_TAB_STATUSES.includes(puzzle.status);
 }
 
 /**

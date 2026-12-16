@@ -2,7 +2,7 @@ import React from "react";
 import { globalBackgroundStyle } from "@/util/style-const";
 import { puzzleImageSrc, DEFAULT_PUZZLE_IMAGE } from "@/util/puzzle-image";
 import type { RawPuzzleGameState } from "@/server/puzzle/adapters/puzzle-runtime";
-import { statusFilterOptionsFor } from "@/server/puzzle/puzzle-status";
+import { reviewTabFilterOptions, statusFilterOptionsFor } from "@/server/puzzle/puzzle-status";
 import type { PuzzleStatus, PuzzleAccessLevel, PuzzleStatusFilter } from "@/server/puzzle/puzzle-status";
 import { canDelete, canEdit, canMoveStatus, editorSection, inReviewQueue, puzzleTabsFor, showsOnMainTab } from "@/server/puzzle/puzzle-permissions";
 import type { PuzzleTab, PuzzleViewer } from "@/server/puzzle/puzzle-permissions";
@@ -46,6 +46,16 @@ function DifficultyDots({ value, max = 5 }: { value: number; max?: number }) {
     </span>
   );
 }
+
+const STATUS_FILTER_LABEL: Record<PuzzleStatusFilter, string> = {
+  all: "All",
+  "user-hidden": "User Hidden",
+  hidden: "Hidden",
+  review: "Review",
+  "needs-work": "Needs Work",
+  test: "Test",
+  deployed: "Deployed",
+};
 
 type SortKey = "title" | "difficulty";
 type SortDir = "asc" | "desc";
@@ -135,9 +145,9 @@ export function LoadPuzzlePanel(props: Props) {
   const tab: PuzzleTab = tabs.includes(chosenTab) ? chosenTab : "puzzles";
   const onReviewTab = tab === "review";
   const onEditorTab = tab === "editor";
-  // Review and Editor are fixed scopes (the queue / your own puzzles), so the status filter would
-  // only get in the way.
-  const statusOptions = tab === "puzzles" ? statusFilterOptionsFor(accessLevel) : [];
+  // Puzzles slices by the statuses it shows; Review slices the member-submission statuses. Editor is
+  // a fixed scope (your own puzzles), so a status filter would only get in the way.
+  const statusOptions = tab === "puzzles" ? statusFilterOptionsFor(accessLevel) : onReviewTab ? reviewTabFilterOptions() : [];
   // Admin picked Needs Work and is writing the optional note before it is saved.
   // Puzzle id awaiting a "really delete?" confirmation. Deletion is permanent.
   const [confirmDeleteId, setConfirmDeleteId] = React.useState<string | null>(null);
@@ -151,6 +161,8 @@ export function LoadPuzzlePanel(props: Props) {
   const [sortDir, setSortDir] = React.useState<SortDir>("asc");
   const [solvedFilter, setSolvedFilter] = React.useState<SolvedFilter>("all");
   const [statusFilter, setStatusFilter] = React.useState<PuzzleStatusFilter>("all");
+  // The two tabs offer different status buttons, so a pick on one must not carry over to the other.
+  React.useEffect(() => { setStatusFilter("all"); }, [tab]);
   const [modeFilter, setModeFilter] = React.useState<ModeFilter>("all");
   // Empty = no difficulty filtering (every tier shows). See DifficultyFilter.
   const [diffSelected, setDiffSelected] = React.useState<Set<number>>(() => new Set());
@@ -274,10 +286,10 @@ export function LoadPuzzlePanel(props: Props) {
     return mul * (a.difficulty - b.difficulty) || a.name.localeCompare(b.name);
   });
 
-  // Badge: Admins see how many puzzles await their review; members see how many of their own
-  // were sent back with Needs Work.
+  // Badge: Admins see how many puzzles await their decision (status Review; drafts and sent-back
+  // puzzles are not waiting on them); members see how many of their own were sent back with Needs Work.
   const tabAttention: Partial<Record<PuzzleTab, number>> = {
-    review: puzzles.filter((p) => inReviewQueue(viewer, p)).length,
+    review: puzzles.filter((p) => inReviewQueue(viewer, p) && p.status === "review").length,
     editor: puzzles.filter((p) => editorSection(viewer, p) !== null && p.status === "needs-work").length,
   };
 
@@ -323,9 +335,9 @@ export function LoadPuzzlePanel(props: Props) {
               <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-rose-400/40 bg-rose-500/15 px-2 py-0.5 text-3xs font-semibold text-rose-200">
                 Needs Work
               </span>
-            ) : entry.status === "hidden" ? (
+            ) : entry.status === "hidden" || entry.status === "user-hidden" ? (
               <span className="shrink-0 inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-3xs font-semibold text-white/50">
-                Hidden
+                {entry.status === "user-hidden" ? "User Hidden" : "Hidden"}
               </span>
             ) : null;
             const reviewNoteBlock = entry.status === "needs-work" && entry.reviewNote ? (
@@ -351,10 +363,10 @@ export function LoadPuzzlePanel(props: Props) {
                 Submit for Review
               </button>
             ) : null;
-            const withdrawBtn = !isAdmin && canMoveStatus(viewer, entry, "hidden") ? (
+            const withdrawBtn = !isAdmin && canMoveStatus(viewer, entry, "user-hidden") ? (
               <button
                 type="button"
-                onClick={() => void setPuzzleStatus(id, "hidden")}
+                onClick={() => void setPuzzleStatus(id, "user-hidden")}
                 className="rounded-md border border-white/20 bg-white/10 px-3 py-1 text-2xs font-semibold text-white transition hover:bg-white/20"
               >
                 Withdraw
@@ -383,6 +395,7 @@ export function LoadPuzzlePanel(props: Props) {
                 aria-label="Puzzle visibility status"
                 className="rounded-md border border-white/15 bg-black/40 px-2 py-1 text-xs font-semibold text-white/90 outline-none"
               >
+                <option value="user-hidden">User Hidden</option>
                 <option value="hidden">Hidden</option>
                 <option value="review">Review</option>
                 <option value="needs-work">Needs Work</option>
@@ -609,7 +622,7 @@ export function LoadPuzzlePanel(props: Props) {
               >
                 {/* Preview users see "Testing", matching the badge on the cards themselves.
                     Admins keep their existing shorter "Test" label. */}
-                {v === "test" && !isAdmin ? "Testing" : v}
+                {v === "test" && !isAdmin ? "Testing" : STATUS_FILTER_LABEL[v]}
               </button>
             ))}
           </div>
@@ -634,7 +647,7 @@ export function LoadPuzzlePanel(props: Props) {
       ) : puzzles.length === 0 ? (
         <p className="text-sm opacity-60">No puzzles found.</p>
       ) : onReviewTab && !puzzles.some((p) => inReviewQueue(viewer, p)) ? (
-        <p className="text-sm opacity-60">Nothing is waiting for review.</p>
+        <p className="text-sm opacity-60">No member puzzles to review.</p>
       ) : sortedPuzzles.length === 0 ? (
         <p className="text-sm opacity-60">No puzzles match these filters.</p>
       ) : (

@@ -1,11 +1,16 @@
 /**
- * Pipeline: hidden → review → (needs-work | test) → deployed. A puzzle's owner drives
- * `hidden`/`needs-work` → `review`; every other move is an Admin's (see puzzle-permissions.ts).
+ * Pipeline: user-hidden → review → (needs-work | test) → deployed. A member's new puzzle starts as
+ * `user-hidden`; its owner drives `user-hidden`/`needs-work` → `review`; every other move is an
+ * Admin's (see puzzle-permissions.ts). `hidden` is the Admin's own shelf (Admin-made puzzles and
+ * anything an Admin parks), kept apart from members' drafts so the two never mix in one list.
  */
-export type PuzzleStatus = "hidden" | "review" | "needs-work" | "test" | "deployed";
+export type PuzzleStatus = "user-hidden" | "hidden" | "review" | "needs-work" | "test" | "deployed";
 export type PuzzleAccessLevel = "admin" | "preview" | "public";
 
-export const ALL_STATUSES: PuzzleStatus[] = ["hidden", "review", "needs-work", "test", "deployed"];
+export const ALL_STATUSES: PuzzleStatus[] = ["user-hidden", "hidden", "review", "needs-work", "test", "deployed"];
+
+/** The member-submission statuses: these live on the Admin Review tab, not the main Puzzles tab. */
+export const REVIEW_TAB_STATUSES: PuzzleStatus[] = ["user-hidden", "review", "needs-work"];
 
 /** Resolve a puzzle's status, honoring the new `status` field and falling back to legacy `deploy`. */
 export function puzzleStatusOf(doc: { status?: string | null; deploy?: boolean | null }): PuzzleStatus {
@@ -23,7 +28,7 @@ export function puzzleStatusOf(doc: { status?: string | null; deploy?: boolean |
 export function visibleStatusesFor(level: PuzzleAccessLevel): PuzzleStatus[] {
   switch (level) {
     case "admin":
-      return ["hidden", "review", "needs-work", "test", "deployed"];
+      return ["user-hidden", "hidden", "review", "needs-work", "test", "deployed"];
     case "preview":
       return ["test", "deployed"];
     case "public":
@@ -35,21 +40,27 @@ export function visibleStatusesFor(level: PuzzleAccessLevel): PuzzleStatus[] {
 export type PuzzleStatusFilter = "all" | PuzzleStatus;
 
 /**
- * Status-filter choices a viewer gets in the puzzle list UI.
+ * Status-filter choices a viewer gets on the main Puzzles tab.
  *
- * Admins can slice by every status. Preview users get a two-way "is this still under test?"
+ * Admins can slice by every status that tab shows (the member-submission statuses are on the
+ * Review tab instead, see `reviewTabFilterOptions`). Preview users get a two-way "is this still under test?"
  * toggle — the only other status they can see is `deployed`, which is just the complement, so a
  * third button would carry no information. Public viewers see a single status, so no filter.
  */
 export function statusFilterOptionsFor(level: PuzzleAccessLevel): PuzzleStatusFilter[] {
   switch (level) {
     case "admin":
-      return ["all", "hidden", "review", "needs-work", "test", "deployed"];
+      return ["all", "hidden", "test", "deployed"];
     case "preview":
       return ["all", "test"];
     case "public":
       return [];
   }
+}
+
+/** Status-filter choices on the Admin Review tab. */
+export function reviewTabFilterOptions(): PuzzleStatusFilter[] {
+  return ["all", ...REVIEW_TAB_STATUSES];
 }
 
 /**

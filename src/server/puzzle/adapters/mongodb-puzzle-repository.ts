@@ -77,7 +77,7 @@ export class MongoDBPuzzleRepository implements PuzzleRepository {
     return doc.initialGamestate as RawPuzzleGameState;
   }
 
-  async save(puzzle: PuzzleData, ownerId?: string): Promise<PuzzleData> {
+  async save(puzzle: PuzzleData, ownerId?: string, initialStatus?: PuzzleStatus): Promise<PuzzleData> {
     await this.connect();
 
     if (puzzle.id) {
@@ -107,6 +107,7 @@ export class MongoDBPuzzleRepository implements PuzzleRepository {
 
     const doc = await PuzzleModel.create({
       ...(ownerId ? { createdBy: ownerId } : {}),
+      ...(initialStatus ? { status: initialStatus } : {}),
       name: puzzle.name,
       description: puzzle.description,
       infoText: puzzle.infoText ?? "",

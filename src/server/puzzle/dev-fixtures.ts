@@ -21,6 +21,7 @@ const DEV_FIXTURE_DOCS: Array<{
   status?: string;
   deploy?: boolean;
 }> = [
+  { id: "dev-status-user-hidden", label: "Status: User Hidden", status: "user-hidden" },
   { id: "dev-status-hidden", label: "Status: Hidden", status: "hidden" },
   { id: "dev-status-review", label: "Status: Review", status: "review" },
   { id: "dev-status-needs-work", label: "Status: Needs Work", status: "needs-work" },

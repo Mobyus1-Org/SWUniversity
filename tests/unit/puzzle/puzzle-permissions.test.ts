@@ -48,13 +48,13 @@ describe("canView", () => {
   });
 
   it("members never see another member's non-public puzzle", () => {
-    for (const s of ["hidden", "review", "needs-work", "test"] as const) {
+    for (const s of ["user-hidden", "hidden", "review", "needs-work", "test"] as const) {
       expect(canView(alice, theirs(s))).toBe(false);
     }
   });
 
   it("members never see legacy (ownerless) non-public puzzles", () => {
-    for (const s of ["hidden", "review", "needs-work", "test"] as const) {
+    for (const s of ["user-hidden", "hidden", "review", "needs-work", "test"] as const) {
       expect(canView(alice, legacy(s))).toBe(false);
     }
   });
@@ -62,7 +62,7 @@ describe("canView", () => {
   it("preview users also see test puzzles, but not other people's drafts", () => {
     expect(canView(tester, theirs("test"))).toBe(true);
     expect(canView(tester, theirs("deployed"))).toBe(true);
-    for (const s of ["hidden", "review", "needs-work"] as const) expect(canView(tester, theirs(s))).toBe(false);
+    for (const s of ["user-hidden", "hidden", "review", "needs-work"] as const) expect(canView(tester, theirs(s))).toBe(false);
   });
 
   it("signed-out visitors see deployed only", () => {
@@ -78,8 +78,10 @@ describe("showsOnMainTab", () => {
     expect(showsOnMainTab(tester, theirs("test"))).toBe(true);
     expect(showsOnMainTab(tester, theirs("hidden"))).toBe(false);
   });
-  it("shows admins everything", () => {
-    for (const s of ALL_STATUSES) expect(showsOnMainTab(admin, theirs(s))).toBe(true);
+  it("shows admins everything except member submissions, which live on the Review tab", () => {
+    for (const s of ALL_STATUSES) {
+      expect(showsOnMainTab(admin, theirs(s))).toBe(!["user-hidden", "review", "needs-work"].includes(s));
+    }
   });
 });
 
@@ -91,8 +93,9 @@ describe("canEdit", () => {
     }
   });
 
-  it("owners edit only while hidden or needs-work", () => {
-    expect(canEdit(alice, mine("hidden"))).toBe(true);
+  it("owners edit only while user-hidden or needs-work", () => {
+    expect(canEdit(alice, mine("user-hidden"))).toBe(true);
+    expect(canEdit(alice, mine("hidden"))).toBe(false);
     expect(canEdit(alice, mine("needs-work"))).toBe(true);
     expect(canEdit(alice, mine("review"))).toBe(false);
     expect(canEdit(alice, mine("test"))).toBe(false);
@@ -100,7 +103,7 @@ describe("canEdit", () => {
   });
 
   it("preview-list owners get no extra rights", () => {
-    expect(canEdit(tester, mine("hidden"))).toBe(true);
+    expect(canEdit(tester, mine("user-hidden"))).toBe(true);
     expect(canEdit(tester, mine("test"))).toBe(false);
   });
 
@@ -123,17 +126,18 @@ describe("canMoveStatus", () => {
     }
   });
 
-  it("owners submit hidden and needs-work puzzles to review", () => {
-    expect(canMoveStatus(alice, mine("hidden"), "review")).toBe(true);
+  it("owners submit user-hidden and needs-work puzzles to review", () => {
+    expect(canMoveStatus(alice, mine("user-hidden"), "review")).toBe(true);
+    expect(canMoveStatus(alice, mine("hidden"), "review")).toBe(false);
     expect(canMoveStatus(alice, mine("needs-work"), "review")).toBe(true);
   });
 
-  it("owners can withdraw review back to hidden", () => {
-    expect(canMoveStatus(alice, mine("review"), "hidden")).toBe(true);
+  it("owners can withdraw review back to user-hidden", () => {
+    expect(canMoveStatus(alice, mine("review"), "user-hidden")).toBe(true);
   });
 
   it("owners cannot make any other move on their own puzzle", () => {
-    const allowed = new Set(["hidden>review", "needs-work>review", "review>hidden"]);
+    const allowed = new Set(["user-hidden>review", "needs-work>review", "review>user-hidden"]);
     for (const from of ALL_STATUSES) {
       for (const to of ALL_STATUSES) {
         if (allowed.has(`${from}>${to}`)) continue;
@@ -149,12 +153,12 @@ describe("canMoveStatus", () => {
   });
 
   it("nobody moves someone else's or a legacy puzzle", () => {
-    expect(canMoveStatus(alice, theirs("hidden"), "review")).toBe(false);
-    expect(canMoveStatus(alice, legacy("hidden"), "review")).toBe(false);
+    expect(canMoveStatus(alice, theirs("user-hidden"), "review")).toBe(false);
+    expect(canMoveStatus(alice, legacy("user-hidden"), "review")).toBe(false);
   });
 
   it("signed-out visitors never move status", () => {
-    expect(canMoveStatus(anon, mine("hidden"), "review")).toBe(false);
+    expect(canMoveStatus(anon, mine("user-hidden"), "review")).toBe(false);
   });
 });
 
@@ -166,8 +170,8 @@ describe("canDelete", () => {
     }
   });
 
-  it("owners delete their own in-progress puzzles (hidden, needs-work)", () => {
-    expect(canDelete(alice, mine("hidden"))).toBe(true);
+  it("owners delete their own in-progress puzzles (user-hidden, needs-work)", () => {
+    expect(canDelete(alice, mine("user-hidden"))).toBe(true);
     expect(canDelete(alice, mine("needs-work"))).toBe(true);
   });
 
@@ -216,10 +220,9 @@ describe("tabs", () => {
 });
 
 describe("review queue (admins)", () => {
-  it("queues every review puzzle and nothing else", () => {
-    expect(inReviewQueue(admin, theirs("review"))).toBe(true);
-    expect(inReviewQueue(admin, theirs("needs-work"))).toBe(false);
-    expect(inReviewQueue(admin, theirs("hidden"))).toBe(false);
+  it("queues member submissions (user-hidden, review, needs-work) and nothing else", () => {
+    for (const s of ["user-hidden", "review", "needs-work"] as const) expect(inReviewQueue(admin, theirs(s))).toBe(true);
+    for (const s of ["hidden", "test", "deployed"] as const) expect(inReviewQueue(admin, theirs(s))).toBe(false);
   });
   it("members have no queue", () => {
     expect(inReviewQueue(alice, mine("review"))).toBe(false);

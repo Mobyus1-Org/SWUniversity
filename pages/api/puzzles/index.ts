@@ -112,7 +112,8 @@ export default async function handler(
       // The image is Admin-curated: for everyone else an edit leaves the stored image untouched and a
       // new puzzle takes the default (the repository treats an absent assetPath that way).
       const toSave = viewer.level === "admin" ? puzzle : { ...puzzle, assetPath: undefined };
-      const saved = await repo.save(toSave, session.user.id);
+      // A member's new puzzle starts as a private draft (`user-hidden`); an Admin's goes on the Admin shelf.
+      const saved = await repo.save(toSave, session.user.id, viewer.level === "admin" ? "hidden" : "user-hidden");
       return response.status(200).json(saved);
     } catch (error) {
       console.error("puzzle save error", error);

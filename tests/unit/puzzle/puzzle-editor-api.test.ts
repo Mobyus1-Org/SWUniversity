@@ -75,9 +75,9 @@ describe("POST /api/puzzles/status", () => {
     expect((await post({ id: "p1", status: "review" })).status).toBe(401);
   });
 
-  it("lets an owner submit their own hidden puzzle", async () => {
+  it("lets an owner submit their own user-hidden puzzle", async () => {
     mocks.session = alice;
-    mocks.repo.find.mockResolvedValue({ id: "p1", status: "hidden", createdBy: "alice" });
+    mocks.repo.find.mockResolvedValue({ id: "p1", status: "user-hidden", createdBy: "alice" });
     expect((await post({ id: "p1", status: "review" })).status).toBe(200);
     expect(mocks.repo.setStatus).toHaveBeenCalledWith("p1", "review", "");
   });
@@ -91,7 +91,7 @@ describe("POST /api/puzzles/status", () => {
 
   it("refuses an owner publishing their own puzzle", async () => {
     mocks.session = alice;
-    mocks.repo.find.mockResolvedValue({ id: "p1", status: "hidden", createdBy: "alice" });
+    mocks.repo.find.mockResolvedValue({ id: "p1", status: "user-hidden", createdBy: "alice" });
     expect((await post({ id: "p1", status: "deployed" })).status).toBe(403);
     expect((await post({ id: "p1", status: "test" })).status).toBe(403);
   });
@@ -116,7 +116,7 @@ describe("POST /api/puzzles/status", () => {
     expect(mocks.repo.setStatus).toHaveBeenLastCalledWith("p1", "test", "");
 
     mocks.session = alice;
-    mocks.repo.find.mockResolvedValue({ id: "p1", status: "hidden", createdBy: "alice" });
+    mocks.repo.find.mockResolvedValue({ id: "p1", status: "user-hidden", createdBy: "alice" });
     await post({ id: "p1", status: "review", reviewNote: "sneaky" });
     expect(mocks.repo.setStatus).toHaveBeenLastCalledWith("p1", "review", "");
   });
@@ -138,12 +138,12 @@ describe("POST /api/puzzles (save)", () => {
   it("lets an owner create, stamping them as the owner", async () => {
     mocks.session = alice;
     expect((await post({ name: "x" })).status).toBe(200);
-    expect(mocks.repo.save).toHaveBeenCalledWith(expect.objectContaining({ name: "x" }), "alice");
+    expect(mocks.repo.save).toHaveBeenCalledWith(expect.objectContaining({ name: "x" }), "alice", "user-hidden");
   });
 
-  it("lets an owner edit their own hidden or needs-work puzzle", async () => {
+  it("lets an owner edit their own user-hidden or needs-work puzzle", async () => {
     mocks.session = alice;
-    for (const status of ["hidden", "needs-work"]) {
+    for (const status of ["user-hidden", "needs-work"]) {
       mocks.repo.find.mockResolvedValue({ id: "p1", status, createdBy: "alice" });
       expect((await post({ id: "p1" })).status).toBe(200);
     }
@@ -151,7 +151,7 @@ describe("POST /api/puzzles (save)", () => {
 
   it("ignores an image from a non-admin, so an Admin-set image survives their edits", async () => {
     mocks.session = alice;
-    mocks.repo.find.mockResolvedValue({ id: "p1", status: "hidden", createdBy: "alice" });
+    mocks.repo.find.mockResolvedValue({ id: "p1", status: "user-hidden", createdBy: "alice" });
     expect((await post({ id: "p1", assetPath: "puzzles/hacked.png" })).status).toBe(200);
     expect(mocks.repo.save.mock.calls[0][0].assetPath).toBeUndefined();
   });
@@ -193,7 +193,7 @@ describe("POST /api/puzzles (save)", () => {
   it("never blocks editing an existing puzzle, even at the cap", async () => {
     mocks.session = alice;
     mocks.atCap = true;
-    mocks.repo.find.mockResolvedValue({ id: "p1", status: "hidden", createdBy: "alice" });
+    mocks.repo.find.mockResolvedValue({ id: "p1", status: "user-hidden", createdBy: "alice" });
     expect((await post({ id: "p1" })).status).toBe(200);
   });
 
@@ -232,7 +232,7 @@ describe("DELETE /api/puzzles?id=", () => {
 
   it("lets an owner delete their own in-progress puzzle", async () => {
     mocks.session = alice;
-    for (const status of ["hidden", "needs-work"]) {
+    for (const status of ["user-hidden", "needs-work"]) {
       mocks.repo.find.mockResolvedValue({ id: "p1", status, createdBy: "alice" });
       expect((await del("p1")).status).toBe(200);
     }
@@ -268,7 +268,7 @@ describe("GET /api/puzzles?id= (load by id)", () => {
   const get = (id: string) => call(indexHandler, { method: "GET", query: { id } } as Partial<NextApiRequest>);
 
   it("404s a puzzle the viewer may not see, without loading it", async () => {
-    mocks.repo.find.mockResolvedValue({ id: "p1", status: "hidden", createdBy: "alice" });
+    mocks.repo.find.mockResolvedValue({ id: "p1", status: "user-hidden", createdBy: "alice" });
     expect((await get("p1")).status).toBe(404);
     mocks.session = { sessionId: "s", user: { id: "bob", username: "bob", email: "b@x.io", role: "user" } };
     expect((await get("p1")).status).toBe(404);
@@ -287,7 +287,7 @@ describe("GET /api/puzzles (list)", () => {
     atPuzzleCap?: boolean;
   };
   const sample = [
-    { id: "a", status: "hidden", createdBy: "alice" },
+    { id: "a", status: "user-hidden", createdBy: "alice" },
     { id: "b", status: "deployed", createdBy: "bob" },
     { id: "c", status: "deployed" },
   ];

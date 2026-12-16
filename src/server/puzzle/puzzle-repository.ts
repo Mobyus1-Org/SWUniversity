@@ -36,8 +36,8 @@ export interface PuzzleRepository {
   /** The puzzle's status + owner without its board, for permission checks. Null if it does not exist. */
   find(id: string): Promise<PermissionSubjectWithId | null>;
   load(id: string): Promise<RawPuzzleGameState>;
-  /** `ownerId` stamps `createdBy` on create only; edits never change owner or status. */
-  save(puzzle: PuzzleData, ownerId?: string): Promise<PuzzleData>;
+  /** `ownerId` and `initialStatus` apply on create only; edits never change owner or status. */
+  save(puzzle: PuzzleData, ownerId?: string, initialStatus?: PuzzleStatus): Promise<PuzzleData>;
   /** Permanently remove a puzzle. Returns whether one was deleted. */
   delete(id: string): Promise<boolean>;
   /** Set status; `reviewNote` is stored for `needs-work` and cleared for every other status. */

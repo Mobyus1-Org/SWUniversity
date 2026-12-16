@@ -1059,6 +1059,9 @@ function UnitAdder({ playerId, unitCards, units, cards, leaderCardId, attachedLe
 // Main component
 // ---------------------------------------------------------------------------
 
+/** The Round / Phase / Active Player / Initiative box. Off: puzzles keep the defaults. Kept in case it is needed again. */
+const SHOW_GAME_STATE_EDITOR = false;
+
 type Props = {
   onClose: () => void;
   onSaved: (id: string) => void;
@@ -1306,7 +1309,8 @@ export function PuzzleBuilderPanel({ onClose, onSaved, initialRaw, initialMeta, 
                 </FieldRow>
               </div>
 
-              {/* Global state */}
+              {/* Global state — hidden for now (puzzles start at the defaults); flip SHOW_GAME_STATE_EDITOR to bring it back. */}
+              {SHOW_GAME_STATE_EDITOR ? (
               <div className="rounded-lg bg-black/20 p-3 sm:p-4 space-y-3">
                 <div className="text-2xs font-semibold uppercase tracking-[0.2em] text-white/50">Game State</div>
                 <div className="grid sm:grid-cols-3 gap-3">
@@ -1355,6 +1359,7 @@ export function PuzzleBuilderPanel({ onClose, onSaved, initialRaw, initialMeta, 
                   />
                 </div>
               </div>
+              ) : null}
               </>)}
 
               {/* Player sections */}
