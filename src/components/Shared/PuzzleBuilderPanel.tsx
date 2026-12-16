@@ -308,6 +308,41 @@ function PlayerSection({ label, playerId, state, cards, onChange }: PlayerSectio
     <div className="space-y-3">
       <h3 className="text-2xs font-semibold uppercase tracking-[0.25em] text-white/60">{label}</h3>
 
+      {/* Leader */}
+      <div className="rounded-lg bg-black/20 p-3 space-y-2">
+        <div className="text-2xs font-semibold uppercase tracking-[0.2em] text-white/50">Leader</div>
+        <FieldRow label="Card">
+          <CardPicker
+            cards={cards}
+            filterType={["Leader"]}
+            value={state.leaderCardId}
+            // Swapping leaders drops the flipped face — it belongs to the old card, not the new one.
+            onChange={(v) => patch({ leaderCardId: v, leaderFlipped: false })}
+            placeholder="Select leader…"
+          />
+        </FieldRow>
+        <div className="flex flex-wrap gap-3">
+          <Checkbox checked={state.leaderReady} onChange={(v) => patch({ leaderReady: v })} label="Ready" />
+          <Checkbox
+            checked={state.leaderDeployed || leaderAttachedAsPilot}
+            onChange={(v) => patch({ leaderDeployed: v })}
+            label="Deployed"
+            disabled={leaderAttachedAsPilot}
+            title={leaderAttachedAsPilot ? "Attached to a unit as a Pilot — deployed is implied." : undefined}
+          />
+          <Checkbox checked={state.leaderEpicActionUsed} onChange={(v) => patch({ leaderEpicActionUsed: v })} label="Epic Used" />
+          {leaderBackSide && (
+            // Only a double-sided leader has a second LEADER face to start on; every other
+            // leader's back is a unit side reached by deploying.
+            <Checkbox
+              checked={state.leaderFlipped}
+              onChange={(v) => patch({ leaderFlipped: v })}
+              label={`Start as ${leaderBackSide.title}`}
+            />
+          )}
+        </div>
+      </div>
+
       {/* Base */}
       <div className="rounded-lg bg-black/20 p-3 space-y-2">
         <div className="text-2xs font-semibold uppercase tracking-[0.2em] text-white/50">Base</div>
@@ -381,39 +416,106 @@ function PlayerSection({ label, playerId, state, cards, onChange }: PlayerSectio
         <Checkbox checked={state.forceToken} onChange={(v) => patch({ forceToken: v })} label="Has the Force" />
       </div>
 
-      {/* Leader */}
+      {/* Deck */}
       <div className="rounded-lg bg-black/20 p-3 space-y-2">
-        <div className="text-2xs font-semibold uppercase tracking-[0.2em] text-white/50">Leader</div>
-        <FieldRow label="Card">
-          <CardPicker
-            cards={cards}
-            filterType={["Leader"]}
-            value={state.leaderCardId}
-            // Swapping leaders drops the flipped face — it belongs to the old card, not the new one.
-            onChange={(v) => patch({ leaderCardId: v, leaderFlipped: false })}
-            placeholder="Select leader…"
-          />
-        </FieldRow>
-        <div className="flex flex-wrap gap-3">
-          <Checkbox checked={state.leaderReady} onChange={(v) => patch({ leaderReady: v })} label="Ready" />
-          <Checkbox
-            checked={state.leaderDeployed || leaderAttachedAsPilot}
-            onChange={(v) => patch({ leaderDeployed: v })}
-            label="Deployed"
-            disabled={leaderAttachedAsPilot}
-            title={leaderAttachedAsPilot ? "Attached to a unit as a Pilot — deployed is implied." : undefined}
-          />
-          <Checkbox checked={state.leaderEpicActionUsed} onChange={(v) => patch({ leaderEpicActionUsed: v })} label="Epic Used" />
-          {leaderBackSide && (
-            // Only a double-sided leader has a second LEADER face to start on; every other
-            // leader's back is a unit side reached by deploying.
-            <Checkbox
-              checked={state.leaderFlipped}
-              onChange={(v) => patch({ leaderFlipped: v })}
-              label={`Start as ${leaderBackSide.title}`}
-            />
-          )}
+        <div className="flex items-center justify-between">
+          <div className="text-2xs font-semibold uppercase tracking-[0.2em] text-white/50">Deck ({state.deck.length})</div>
+          <div className="flex items-center gap-2">
+            {state.deck.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowDeck((v) => !v)}
+                className="text-3xs text-white/40 hover:text-white/70 underline-offset-2 underline"
+              >
+                {showDeck ? "Hide" : "See Deck"}
+              </button>
+            )}
+            {state.deck.length > 0 && (
+              <button
+                type="button"
+                onClick={() => patch({ deck: [] })}
+                className="text-3xs text-white/30 hover:text-rose-300"
+              >
+                Clear all
+              </button>
+            )}
+          </div>
         </div>
+        <div className="grid grid-cols-[1fr_4rem_auto] items-center gap-2">
+          <CardPicker cards={cards} value={newDeckCardId} onChange={setNewDeckCardId} placeholder="Card…" />
+          <input
+            type="number"
+            min={1}
+            max={60}
+            value={newDeckCount}
+            onChange={(e) => setNewDeckCount(Math.max(1, Math.min(60, Number(e.target.value))))}
+            className="w-full rounded-lg border border-white/15 bg-black/30 px-2 py-1 text-xs text-white outline-none"
+          />
+          <button
+            type="button"
+            disabled={!newDeckCardId}
+            onClick={() => {
+              const added = Array.from({ length: newDeckCount }, () => newDeckCardId);
+              patch({ deck: [...state.deck, ...added] });
+              setNewDeckCardId("");
+              setNewDeckCount(1);
+            }}
+            className="rounded-md border border-white/20 bg-white/10 px-2 py-1 text-2xs font-semibold text-white hover:bg-white/20 disabled:opacity-40"
+          >
+            Add
+          </button>
+        </div>
+        {showDeck && state.deck.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 mt-1">
+            {[...state.deck].reverse().map((cardId, i) => {
+              const originalIndex = state.deck.length - 1 - i;
+              return (
+                <span key={i} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-3xs text-white/70">
+                  <CardName cards={cards} cardId={cardId} />
+                  <button
+                    type="button"
+                    onClick={() => patch({ deck: state.deck.filter((_, j) => j !== originalIndex) })}
+                    className="ml-0.5 text-white/40 hover:text-white/70"
+                  >×</button>
+                </span>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Discard */}
+      <div className="rounded-lg bg-black/20 p-3 space-y-2">
+        <div className="text-2xs font-semibold uppercase tracking-[0.2em] text-white/50">Discard ({state.discard.length})</div>
+        <div className="grid grid-cols-[1fr_auto] items-center gap-2">
+          <CardPicker cards={cards} value={newDiscardCardId} onChange={setNewDiscardCardId} placeholder="Card…" />
+          <button
+            type="button"
+            disabled={!newDiscardCardId}
+            onClick={() => {
+              patch({ discard: [...state.discard, newDiscardCardId] });
+              setNewDiscardCardId("");
+            }}
+            className="rounded-md border border-white/20 bg-white/10 px-2 py-1 text-2xs font-semibold text-white hover:bg-white/20 disabled:opacity-40"
+          >
+            Add
+          </button>
+        </div>
+        {state.discard.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {state.discard.map((cardId, i) => (
+              <span key={i} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-3xs text-white/70">
+                <ReorderButtons index={i} count={state.discard.length} onMove={(d) => patch({ discard: moveItem(state.discard, i, d) })} />
+                <CardName cards={cards} cardId={cardId} />
+                <button
+                  type="button"
+                  onClick={() => patch({ discard: state.discard.filter((_, j) => j !== i) })}
+                  className="ml-0.5 text-white/40 hover:text-white/70"
+                >×</button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Resources */}
@@ -504,108 +606,6 @@ function PlayerSection({ label, playerId, state, cards, onChange }: PlayerSectio
                 >×</button>
               </span>
             ))}
-          </div>
-        )}
-      </div>
-
-      {/* Discard */}
-      <div className="rounded-lg bg-black/20 p-3 space-y-2">
-        <div className="text-2xs font-semibold uppercase tracking-[0.2em] text-white/50">Discard ({state.discard.length})</div>
-        <div className="grid grid-cols-[1fr_auto] items-center gap-2">
-          <CardPicker cards={cards} value={newDiscardCardId} onChange={setNewDiscardCardId} placeholder="Card…" />
-          <button
-            type="button"
-            disabled={!newDiscardCardId}
-            onClick={() => {
-              patch({ discard: [...state.discard, newDiscardCardId] });
-              setNewDiscardCardId("");
-            }}
-            className="rounded-md border border-white/20 bg-white/10 px-2 py-1 text-2xs font-semibold text-white hover:bg-white/20 disabled:opacity-40"
-          >
-            Add
-          </button>
-        </div>
-        {state.discard.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {state.discard.map((cardId, i) => (
-              <span key={i} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-3xs text-white/70">
-                <ReorderButtons index={i} count={state.discard.length} onMove={(d) => patch({ discard: moveItem(state.discard, i, d) })} />
-                <CardName cards={cards} cardId={cardId} />
-                <button
-                  type="button"
-                  onClick={() => patch({ discard: state.discard.filter((_, j) => j !== i) })}
-                  className="ml-0.5 text-white/40 hover:text-white/70"
-                >×</button>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Deck */}
-      <div className="rounded-lg bg-black/20 p-3 space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="text-2xs font-semibold uppercase tracking-[0.2em] text-white/50">Deck ({state.deck.length})</div>
-          <div className="flex items-center gap-2">
-            {state.deck.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowDeck((v) => !v)}
-                className="text-3xs text-white/40 hover:text-white/70 underline-offset-2 underline"
-              >
-                {showDeck ? "Hide" : "See Deck"}
-              </button>
-            )}
-            {state.deck.length > 0 && (
-              <button
-                type="button"
-                onClick={() => patch({ deck: [] })}
-                className="text-3xs text-white/30 hover:text-rose-300"
-              >
-                Clear all
-              </button>
-            )}
-          </div>
-        </div>
-        <div className="grid grid-cols-[1fr_4rem_auto] items-center gap-2">
-          <CardPicker cards={cards} value={newDeckCardId} onChange={setNewDeckCardId} placeholder="Card…" />
-          <input
-            type="number"
-            min={1}
-            max={60}
-            value={newDeckCount}
-            onChange={(e) => setNewDeckCount(Math.max(1, Math.min(60, Number(e.target.value))))}
-            className="w-full rounded-lg border border-white/15 bg-black/30 px-2 py-1 text-xs text-white outline-none"
-          />
-          <button
-            type="button"
-            disabled={!newDeckCardId}
-            onClick={() => {
-              const added = Array.from({ length: newDeckCount }, () => newDeckCardId);
-              patch({ deck: [...state.deck, ...added] });
-              setNewDeckCardId("");
-              setNewDeckCount(1);
-            }}
-            className="rounded-md border border-white/20 bg-white/10 px-2 py-1 text-2xs font-semibold text-white hover:bg-white/20 disabled:opacity-40"
-          >
-            Add
-          </button>
-        </div>
-        {showDeck && state.deck.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mt-1">
-            {[...state.deck].reverse().map((cardId, i) => {
-              const originalIndex = state.deck.length - 1 - i;
-              return (
-                <span key={i} className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-3xs text-white/70">
-                  <CardName cards={cards} cardId={cardId} />
-                  <button
-                    type="button"
-                    onClick={() => patch({ deck: state.deck.filter((_, j) => j !== originalIndex) })}
-                    className="ml-0.5 text-white/40 hover:text-white/70"
-                  >×</button>
-                </span>
-              );
-            })}
           </div>
         )}
       </div>
@@ -1529,7 +1529,7 @@ export function PuzzleBuilderPanel({ onClose, onSaved, initialRaw, initialMeta, 
                     onClick={handleSave}
                     className="rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500/30 disabled:opacity-40"
                   >
-                    {saving ? "Saving…" : "Save Puzzle"}
+                    {saving ? "Saving…" : "Save & Close"}
                   </button>
                   {saveError ? <span className="text-xs text-rose-300">{saveError}</span> : null}
                   {unknownCardRefs.length > 0 ? (
@@ -1560,7 +1560,7 @@ export function PuzzleBuilderPanel({ onClose, onSaved, initialRaw, initialMeta, 
                       onClick={handleSave}
                       className="rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500/30 disabled:opacity-40"
                     >
-                      {saving ? "Saving…" : "Save"}
+                      {saving ? "Saving…" : "Save & Close"}
                     </button>
                     <button
                       type="button"
