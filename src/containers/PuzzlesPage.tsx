@@ -1447,6 +1447,11 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
         ? "border-amber-400/40 bg-amber-500/15 text-amber-100"
         : "border-white/10 bg-white/5 text-white";
 
+  // A won puzzle's status doubles as the way back to the congratulations/solution modal once it has been closed.
+  const statusLine = status === "won" && puzzleMeta
+    ? <button type="button" onClick={() => { setSolutionReason("solved"); setShowSolutionModal(true); }} title="View the solution" className="block w-full cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:decoration-solid">{formatStatus(status, resolutionNeeded)} <span className="opacity-70">View solution</span></button>
+    : <div>{formatStatus(status, resolutionNeeded)}</div>;
+
   return <div className="relative z-10 mx-auto w-full max-w-[120rem] px-3 py-4 text-white sm:px-4 lg:px-6">
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-black/35 px-4 py-3 backdrop-blur-sm">
       <div>
@@ -1521,7 +1526,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
         </SectionShell>
         <SectionShell title="Status" className="mt-2 rounded-lg p-2">
           <div className={`mt-2 rounded-lg border px-2 py-1.5 text-3xs ${statusTone}`}>
-            <div>{formatStatus(status, resolutionNeeded)}</div>
+            {statusLine}
             {actionError ? <div className="mt-1 text-3xs text-rose-200">{actionError}</div> : null}
           </div>
         </SectionShell>
@@ -2926,7 +2931,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
       </SectionShell>
       <SectionShell title="Status" className="rounded-lg p-3">
         <div className={`mt-2 rounded-lg border px-3 py-2 text-xs ${statusTone}`}>
-          <div>{formatStatus(status, resolutionNeeded)}</div>
+          {statusLine}
           {actionError ? <div className="mt-1 text-xs text-rose-200">{actionError}</div> : null}
         </div>
       </SectionShell>
