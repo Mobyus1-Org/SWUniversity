@@ -40,7 +40,38 @@ describe("computeMirrorMatch", () => {
   it("an identical board matches every check", () => {
     const m = computeMirrorMatch(mirrored().Build());
     // 2 ground positions + base + leader + resources + tokens
-    expect(m).toEqual({ matched: 6, total: 6, mismatches: [] });
+    expect(m).toMatchObject({ matched: 6, total: 6, mismatches: [] });
+  });
+
+  describe("checks — the full breakdown behind the tracker", () => {
+    it("lists every check, in order, each marked matched", () => {
+      const { checks } = computeMirrorMatch(mirrored().Build());
+      expect(checks.map(c => c.label)).toEqual(["Ground 1", "Ground 2", "Base", "Leader", "Resources", "Tokens"]);
+      expect(checks.every(c => c.matched && c.detail === undefined)).toBe(true);
+    });
+
+    it("a failing unit check names the fields that differ", () => {
+      const gs = mirrored().Build();
+      ground(gs, 1, 1).damage = 2;
+      ground(gs, 1, 1).ready = false;
+      const failing = computeMirrorMatch(gs).checks.find(c => c.label === "Ground 2");
+      expect(failing?.matched).toBe(false);
+      expect(failing?.detail).toBe("remaining HP, damage, ready");
+    });
+
+    it("an extra unit says which side is missing it", () => {
+      const gs = mirrored().WithGroundUnitForPlayer(2, MARINE).Build();
+      const failing = computeMirrorMatch(gs).checks.find(c => c.label === "Ground 3");
+      expect(failing?.detail).toMatch(/your side/i);
+    });
+
+    it("checks agree with mismatches", () => {
+      const gs = mirrored().Build();
+      gs.player2.base.damage = 7;
+      const m = computeMirrorMatch(gs);
+      expect(m.checks.filter(c => !c.matched).map(c => c.label)).toEqual(m.mismatches);
+      expect(m.checks.find(c => c.label === "Base")?.detail).toBe("damage");
+    });
   });
 
   it("ignores hand, deck and discard", () => {

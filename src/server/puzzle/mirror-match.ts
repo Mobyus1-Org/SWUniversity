@@ -8,7 +8,7 @@ import { CardSubtitle, CardTitle } from "@/server/engine/card-db/generated";
 import { RaidAmount } from "@/server/engine/card-db/keyword-dictionaries.ts/raid";
 import { RestoreAmount } from "@/server/engine/card-db/keyword-dictionaries.ts/restore";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
-import type { MirrorMatch } from "@/util/puzzle-win-condition";
+import type { MirrorCheck, MirrorMatch } from "@/util/puzzle-win-condition";
 
 // ---------------------------------------------------------------------------
 // Mirror puzzles: "make your side of the table mirror your opponent's."
@@ -32,17 +32,25 @@ function identity(cardId: string): string {
   return `${CardTitle(cardId)}|${CardSubtitle(cardId) ?? ""}`;
 }
 
+/** What one side of a check looks like on the table: named fields, so a mismatch can say which. */
+type Signature = Record<string, unknown>;
+
+/** The names of the fields on which two signatures differ. */
+function differingFields(mine: Signature, theirs: Signature): string[] {
+  return Object.keys(mine).filter(k => JSON.stringify(mine[k]) !== JSON.stringify(theirs[k]));
+}
+
 /** Order-independent identity list of a unit's or base's sub-cards (upgrades, captives). */
 function identities(cards: Card[] | undefined): string[] {
   return (cards ?? []).map(c => identity(c.cardId)).sort();
 }
 
-function unitSignature(u: UnitState): string {
+function unitSignature(u: UnitState): Signature {
   const unit = Unit.FromInterface(u);
-  return JSON.stringify({
+  return {
     card: identity(u.cardId),
     power: unit.CurrentPower(),
-    hp: unit.CurrentHP(),
+    "remaining HP": unit.CurrentHP(),
     damage: u.damage,
     ready: u.ready,
     silenced: unit.LostAbilities(),
@@ -52,36 +60,36 @@ function unitSignature(u: UnitState): string {
     bounties: CountBounties(u.cardId, u.playId, u.controller),
     upgrades: identities(u.upgrades),
     captives: identities(u.captives),
-  });
+  };
 }
 
-function baseSignature(p: PlayerState): string {
-  return JSON.stringify({
+function baseSignature(p: PlayerState): Signature {
+  return {
     card: identity(p.base.cardId),
     damage: p.base.damage,
-    epicActionUsed: p.base.epicActionUsed,
+    "epic action used": p.base.epicActionUsed,
     upgrades: identities(p.base.upgrades),
     captives: identities(p.base.captives),
-  });
+  };
 }
 
-function leaderSignature(p: PlayerState): string {
-  return JSON.stringify({
+function leaderSignature(p: PlayerState): Signature {
+  return {
     card: identity(p.leader.cardId),
     deployed: p.leader.deployed,
     // A deployed leader's ready state lives on its unit in the arena, which is compared there.
     ready: p.leader.deployed ? null : p.leader.ready,
-    epicActionUsed: p.leader.epicActionUsed,
+    "epic action used": p.leader.epicActionUsed,
     flipped: p.leader.flipped === true,
-  });
+  };
 }
 
-function resourceSignature(p: PlayerState): string {
-  return JSON.stringify({ count: p.resources.length, ready: p.resources.filter(r => r.ready).length });
+function resourceSignature(p: PlayerState): Signature {
+  return { count: p.resources.length, ready: p.resources.filter(r => r.ready).length };
 }
 
-function tokenSignature(p: PlayerState): string {
-  return JSON.stringify({ credits: p.supplemental.creditTokens ?? 0, force: p.supplemental.forceToken === true });
+function tokenSignature(p: PlayerState): Signature {
+  return { credits: p.supplemental.creditTokens ?? 0, force: p.supplemental.forceToken === true };
 }
 
 /** Runs `fn` with a hydrated scratch copy of `gs` as the engine's ambient game. */
@@ -103,12 +111,19 @@ function withScratchGame<T>(gs: GameState, fn: (scratch: GameState) => T): T {
  */
 export function computeMirrorMatch(gs: GameState): MirrorMatch {
   return withScratchGame(gs, (state) => {
-    const mismatches: string[] = [];
-    let total = 0;
+    const checks: MirrorCheck[] = [];
 
-    const compare = (label: string, mine: string, theirs: string) => {
-      total++;
-      if (mine !== theirs) mismatches.push(label);
+    // `null` is an empty arena position: a unit facing nothing never matches.
+    const compare = (label: string, mine: Signature | null, theirs: Signature | null) => {
+      if (mine === null && theirs === null) return; // not reached: positions run to the longer side
+      if (mine === null || theirs === null) {
+        checks.push({ label, matched: false, detail: mine === null ? "nothing on your side" : "nothing on your opponent's side" });
+        return;
+      }
+      const differing = differingFields(mine, theirs);
+      checks.push(differing.length === 0
+        ? { label, matched: true }
+        : { label, matched: false, detail: differing.join(", ") });
     };
 
     const arenas = [
@@ -119,8 +134,8 @@ export function computeMirrorMatch(gs: GameState): MirrorMatch {
       for (let i = 0; i < Math.max(mine.length, theirs.length); i++) {
         compare(
           `${label} ${i + 1}`,
-          mine[i] ? unitSignature(mine[i]) : "",
-          theirs[i] ? unitSignature(theirs[i]) : "",
+          mine[i] ? unitSignature(mine[i]) : null,
+          theirs[i] ? unitSignature(theirs[i]) : null,
         );
       }
     }
@@ -130,7 +145,8 @@ export function computeMirrorMatch(gs: GameState): MirrorMatch {
     compare("Resources", resourceSignature(state.player1), resourceSignature(state.player2));
     compare("Tokens", tokenSignature(state.player1), tokenSignature(state.player2));
 
-    return { matched: total - mismatches.length, total, mismatches };
+    const mismatches = checks.filter(c => !c.matched).map(c => c.label);
+    return { matched: checks.length - mismatches.length, total: checks.length, mismatches, checks };
   });
 }
 

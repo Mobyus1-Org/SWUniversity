@@ -22,7 +22,14 @@ export const WIN_CONDITION_INFO: Record<PuzzleWinCondition, { title: string; goa
  * How closely the two sides of the table match, for Mirror puzzles. Computed on the server (live
  * power, HP and keywords need the engine) and shipped with every state the client receives.
  */
-export type MirrorMatch = { matched: number; total: number; mismatches: string[] };
+export type MirrorCheck = {
+  /** "Ground 2", "Base", "Resources"... */
+  label: string;
+  matched: boolean;
+  /** For a failing check: what differs, e.g. "power, damage" or "nothing on the opponent's side". */
+  detail?: string;
+};
+export type MirrorMatch = { matched: number; total: number; mismatches: string[]; checks: MirrorCheck[] };
 
 export function asWinCondition(value: unknown): PuzzleWinCondition {
   return (PUZZLE_WIN_CONDITIONS as readonly unknown[]).includes(value)

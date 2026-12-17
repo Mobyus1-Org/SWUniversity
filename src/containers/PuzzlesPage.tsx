@@ -778,6 +778,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
   const [puzzleName, setPuzzleName] = React.useState<string | null>(null);
   const [puzzleMeta, setPuzzleMeta] = React.useState<{ name: string; author: string; inspiredBy?: string; intendedSolution: string[]; infoText?: string; description?: string; hints?: string[]; alternateFailExplanation?: string; solutionComment?: string; winCondition?: PuzzleWinCondition } | null>(null);
   const [showInfoModal, setShowInfoModal] = React.useState(false);
+  const [showMirrorModal, setShowMirrorModal] = React.useState(false);
   const [showSolutionModal, setShowSolutionModal] = React.useState(false);
   const [loggedIn, setLoggedIn] = React.useState(false);
   const [solutionReason, setSolutionReason] = React.useState<"solved" | "revealed">("solved");
@@ -1454,9 +1455,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
           {puzzleMeta ? <WinConditionChip winCondition={winCondition} className="text-xs" /> : null}
         </div>
         {!puzzleName ? <p className="mt-1 text-xs text-white/65 sm:text-sm">Board-first tactical sandbox. Opponent already has initiative.</p> : null}
-        {puzzleMeta ? <p className="mt-1 text-xs font-semibold text-white/80">Goal: <span className="font-normal text-white/70">{WIN_CONDITION_INFO[winCondition].goal}.</span>
-          {winCondition === "mirror" && mirrorMatch ? <span title={mirrorMatched ? "Everything matches" : `Not matching: ${mirrorMatch.mismatches.join(", ")}`} className={`ml-2 rounded-full border px-2 py-0.5 text-3xs font-semibold ${mirrorMatched ? "border-emerald-400/40 bg-emerald-500/20 text-emerald-200" : "border-purple-400/40 bg-purple-500/15 text-purple-200"}`}>{mirrorMatch.matched} / {mirrorMatch.total} matched</span> : null}
-        </p> : null}
+        {puzzleMeta ? <p className="mt-1 text-xs font-semibold text-white/80">Goal: <span className="font-normal text-white/70">{WIN_CONDITION_INFO[winCondition].goal}.</span></p> : null}
         {puzzleMeta?.author ? <p className="mt-0.5 text-xs text-white/45">By {puzzleMeta.author}{puzzleMeta.inspiredBy ? <span className="ml-2 text-white/30">· Inspired by {puzzleMeta.inspiredBy}</span> : null}</p> : null}
       </div>
       {showClosePuzzleConfirm ? (
@@ -1504,6 +1503,9 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
             <button type="button" onClick={handleClaimInitiative} disabled={isResolving || gameState.initiativeClaimed || isGameOver || !!resolutionNeeded} className="rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-left text-2xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Initiative</button>
             {(puzzleMeta?.hints?.length ?? 0) > 0 ? (
               <button type="button" onClick={() => setShowHintsModal(true)} className="rounded-lg border border-amber-400/30 bg-amber-500/15 px-2 py-1.5 text-left text-2xs font-semibold text-white transition hover:bg-amber-500/25">Hints</button>
+            ) : null}
+            {winCondition === "mirror" && mirrorMatch ? (
+              <button type="button" onClick={() => setShowMirrorModal(true)} title="See what matches" className={`rounded-lg border px-2 py-1.5 text-left text-2xs font-semibold transition ${mirrorMatched ? "border-emerald-400/40 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30" : "border-purple-400/40 bg-purple-500/15 text-purple-200 hover:bg-purple-500/25"}`}>{mirrorMatch.matched} / {mirrorMatch.total} matched</button>
             ) : null}
             <div className="h-3" />
             <button type="button" onClick={() => { if (selectedPuzzleFilename !== null) void loadPuzzle(selectedPuzzleFilename); }} disabled={isResolving || selectedPuzzleFilename === null} className="rounded-lg border border-white/15 bg-rose-500/20 px-2 py-1.5 text-left text-2xs font-semibold text-white transition hover:bg-rose-500/30 disabled:cursor-not-allowed disabled:opacity-40">Reset</button>
@@ -2655,6 +2657,26 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
       </div>
     </div> : null}
 
+    {showMirrorModal && winCondition === "mirror" && mirrorMatch ? <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={() => setShowMirrorModal(false)}>
+      <div className="w-[min(92vw,30rem)] max-h-[85dvh] overflow-y-auto rounded-xl border border-purple-400/30 bg-[rgba(8,12,26,0.94)] p-5 sm:p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className="mb-3 border-b border-white/10 pb-3">
+          <h3 className="text-lg font-black uppercase tracking-[0.2em] text-white">Mirror Match</h3>
+          <p className={`mt-1 text-xs font-semibold ${mirrorMatched ? "text-emerald-300" : "text-purple-200"}`}>{mirrorMatch.matched} / {mirrorMatch.total} matched</p>
+        </div>
+        <ul className="space-y-1.5 text-sm">
+          {mirrorMatch.checks.map(check => <li key={check.label} className="flex items-baseline gap-2">
+            <span aria-hidden className={`w-4 shrink-0 text-center font-black ${check.matched ? "text-emerald-300" : "text-rose-300"}`}>{check.matched ? "✓" : "✗"}</span>
+            <span className={check.matched ? "text-white/70" : "font-semibold text-white"}>{check.label}</span>
+            {check.detail ? <span className="text-xs text-white/50">— {check.detail}</span> : null}
+          </li>)}
+        </ul>
+        <p className="mt-4 text-xs text-white/40">Units are compared by position: slot 1 on your side faces slot 1 on your opponent&apos;s. Hand, deck and discard don&apos;t count.</p>
+        <button type="button" onClick={() => setShowMirrorModal(false)} className="mt-5 w-full rounded-lg border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white/80 transition hover:bg-white/20">
+          Close
+        </button>
+      </div>
+    </div> : null}
+
     {showSolutionModal && puzzleMeta ? <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={() => setShowSolutionModal(false)}>
       <div className="w-[min(92vw,67.5rem)] max-h-[85dvh] overflow-y-auto rounded-xl border border-emerald-400/30 bg-[rgba(8,12,26,0.92)] p-5 sm:p-10 shadow-2xl" onClick={e => e.stopPropagation()}>
         <h3 className="mb-3 text-base font-bold text-emerald-300">{solutionReason === "revealed" ? "Puzzle Solution" : "Congratulations! You've solved the puzzle!"}</h3>
@@ -2886,6 +2908,9 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
           <button type="button" onClick={handleClaimInitiative} disabled={isResolving || gameState.initiativeClaimed || isGameOver || !!resolutionNeeded} className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-left text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Take Initiative</button>
           {(puzzleMeta?.hints?.length ?? 0) > 0 ? (
             <button type="button" onClick={() => setShowHintsModal(true)} className="rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-left text-sm font-semibold text-white transition hover:bg-amber-500/25">Hints</button>
+          ) : null}
+          {winCondition === "mirror" && mirrorMatch ? (
+            <button type="button" onClick={() => setShowMirrorModal(true)} title="See what matches" className={`rounded-xl border px-3 py-2 text-left text-sm font-semibold transition ${mirrorMatched ? "border-emerald-400/40 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30" : "border-purple-400/40 bg-purple-500/15 text-purple-200 hover:bg-purple-500/25"}`}>{mirrorMatch.matched} / {mirrorMatch.total} matched</button>
           ) : null}
           <div className="hidden sm:block h-3" />
           <button type="button" onClick={() => { if (selectedPuzzleFilename !== null) void loadPuzzle(selectedPuzzleFilename); }} disabled={isResolving || selectedPuzzleFilename === null} className="rounded-xl border border-white/15 bg-rose-500/20 px-3 py-2 text-left text-sm font-semibold text-white transition hover:bg-rose-500/30 disabled:cursor-not-allowed disabled:opacity-40">Reset Puzzle</button>
