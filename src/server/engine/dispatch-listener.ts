@@ -122,7 +122,7 @@ import { LeaderDeployPilotThreshold } from "@/server/engine/card-db/keyword-dict
 import { HasPlot } from "@/server/engine/card-db/keyword-dictionaries.ts/plot";
 import { resolveWhenDeployed } from "@/server/engine/actions/when-deployed";
 import { applyDarksaberOnAttack } from "./on-attack-helper";
-import { BaseTargetId, BaseTargetPlayer } from "@/server/engine/card-db/keyword-dictionaries.ts/fortify";
+import { BaseTargetId, BaseTargetPlayer, HasFortify } from "@/server/engine/card-db/keyword-dictionaries.ts/fortify";
 import { EffectiveRaid } from "@/server/engine/core-functions";
 import { QueueUnitEnteredPlayReaction, AfterNonCombatUnitDamage, buildJarJarDamageAndHeal, UnitHasWhenDefeatedAbility, UnitTraits, UnitTitle, BaseMaxHp, BaseRemainingHp, FightersReadyToAttack, IsVehicleUnitCard, CountOnAttackAbilities, DiscardCardsWithTitleFromHandAndDeck } from "@/server/engine/core-functions";
 import { CreateBeast, GiveTokenUpgrade, RecordEnteredPlay, PlayerGaveTokenUpgradeThisPhase, GiveWeaknessToken, UnitsWithoutWeaknessToken, WEAKNESS_TOKEN } from "@/server/engine/token-helpers";
@@ -2038,9 +2038,11 @@ function payBaseUpgradeActionCost(
       } satisfies DiscardFromHandPending;
     }
     default:
-      // Cost: defeat this upgrade (HMW_037 Bacta Tank). A cost is never offered to HMW_060 Rampart.
-      defeatBaseUpgrade(game, log, upgrade.playId, `${CardTitle(upgrade.cardId)} (cost of its Action)`, null, { bypassReplacement: true });
-      return resolveBaseUpgradeAction(game, player, upgrade.cardId);
+      // Cost: defeat this upgrade (HMW_037 Bacta Tank). A replacement effect CAN replace a cost
+      // (the cost still counts as paid), so HMW_060 Rampart is offered; the Action's effect is the
+      // offer's continuation and resolves whichever way he answers.
+      const effect = resolveBaseUpgradeAction(game, player, upgrade.cardId);
+      return defeatBaseUpgrade(game, log, upgrade.playId, `${CardTitle(upgrade.cardId)} (cost of its Action)`, effect) ?? effect;
   }
 }
 
@@ -7723,6 +7725,10 @@ function completePlayCard(
     // Leader "when you play an upgrade" reactions (e.g. SHD_018 The Mandalorian).
     queueLeaderPlayReactions(game, player, cardId, game.triggerBag.length > 0);
     queueTobias217Reactions(game, player, cardId, game.triggerBag.length > 0);
+    // Fortify has exactly one legal host — your own base — so there is nothing to choose: attach it
+    // straight away instead of asking the player to click the only option.
+    if (HasFortify(cardId) && eligiblePlayIds.length === 1)
+      return attachUpgradeAndResume(game, log, { targetPlayIds: eligiblePlayIds }, upgradePending);
     return { response: resolutionResponse(pendingToResolution(upgradePending, game)), pending: upgradePending, stateChanged: false };
   } else {
     // Event branch
@@ -8940,6 +8946,29 @@ function resolveEclEpicAction(game: GameState, log: string[], player: PlayerId):
   log.push(`Player ${player} used Energy Conversion Lab.`);
   const pending: PlayFromHandPending = { type: "play-from-hand", cardId: "SOR_022", player };
   return { response: resolutionResponse(pendingToResolution(pending, game)), pending, stateChanged: false };
+}
+
+/**
+ * Attach the chosen host, then carry on with whatever the upgrade play was part of.
+ *
+ * An upgrade played mid-attack (SEC_003 Lama Su's deployed side) carries the rest of that attack.
+ * Whatever attaching it raises — its own When Played prompt (LOF_091 Craving Power), a reaction,
+ * or nothing — the attack resumes after it.
+ */
+function attachUpgradeAndResume(
+  game: GameState,
+  log: string[],
+  data: ChooseTargetDispatchData,
+  pending: UpgradeTargetPending,
+): HandlerResult {
+  const attached = attachChosenUpgrade(game, log, data, pending);
+  const cont = pending.continuation;
+  if (!cont || attached.response.invalidAction) return attached;
+  if (attached.pending) {
+    const chained = injectContinuation(attached.pending, cont);
+    return { response: resolutionResponse(pendingToResolution(chained, game)), pending: chained, stateChanged: true };
+  }
+  return resumeWith(game, log, cont);
 }
 
 /**
@@ -11353,17 +11382,7 @@ function handleChooseTarget(
   }
 
   if (pending.type === "upgrade-target") {
-    // An upgrade played mid-attack (SEC_003 Lama Su's deployed side) carries the rest of that attack.
-    // Whatever attaching it raises — its own When Played prompt (LOF_091 Craving Power), a reaction,
-    // or nothing — the attack resumes after it.
-    const attached = attachChosenUpgrade(game, log, data, pending);
-    const cont = pending.continuation;
-    if (!cont || attached.response.invalidAction) return attached;
-    if (attached.pending) {
-      const chained = injectContinuation(attached.pending, cont);
-      return { response: resolutionResponse(pendingToResolution(chained, game)), pending: chained, stateChanged: true };
-    }
-    return resumeWith(game, log, cont);
+    return attachUpgradeAndResume(game, log, data, pending);
   }
   if (pending.type === "exploit-target") {
     const chosen = data.targetPlayIds ?? [];

@@ -37,7 +37,6 @@ const res = (g: GameTestAdapter) => g.lastDispatchResponse?.resolutionNeeded as
 
 async function playToBase(g: GameTestAdapter) {
   await g.playCardFromHandAsync(1, 0);
-  await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] });
 }
 
 const enemyPower = (g: GameTestAdapter, i = 0) => Unit.FromInterface(g.state.player2.groundArena[i]).CurrentPower();
@@ -203,7 +202,6 @@ describe("HMW_206 The Tarkin Doctrine — attached base: when you play a Fortifi
     );
 
     await g.playCardFromHandAsync(2, 0);
-    await g.dispatchAsync(2, "choose-target", { targetPlayIds: ["player2.base"] });
 
     expect(res(g)).toBeUndefined();
     expect(g.state.player1.groundArena[0].ready).toBe(true);

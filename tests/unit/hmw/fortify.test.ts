@@ -25,13 +25,14 @@ function setup() {
 }
 
 describe("Fortify — upgrades that attach to your base", () => {
-  it("attaches to your own base", async () => {
+  it("attaches to your own base automatically — there is no target to choose", async () => {
     const g = new GameTestAdapter();
     g.loadNewState(setup().Build());
 
     await g.playCardFromHandAsync(1, 0);
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] });
 
+    expect(g.lastDispatchResponse?.invalidAction).toBeFalsy();
+    expect(g.lastDispatchResponse?.resolutionNeeded).toBeUndefined(); // no upgrade-target prompt
     expect(g.state.player1.base.upgrades!.map(u => u.cardId)).toEqual([SHIELD_GEN]);
     expect(g.state.player1.hand).toHaveLength(0);
   });
@@ -44,29 +45,46 @@ describe("Fortify — upgrades that attach to your base", () => {
 
     // An ordinary upgrade would have no legal target here; a Fortify upgrade always has one.
     expect(g.lastDispatchResponse?.invalidAction).toBeFalsy();
-    expect(g.lastDispatchResponse?.resolutionNeeded).toBeDefined();
+    expect(g.state.player1.base.upgrades!.map(u => u.cardId)).toEqual([SHIELD_GEN]);
   });
 
-  it("cannot attach to a unit", async () => {
+  it("never lands on a unit, even with units on the board", async () => {
     const g = new GameTestAdapter();
-    g.loadNewState(setup().WithGroundUnitForPlayer(1, MARINE).Build());
+    g.loadNewState(
+      setup().WithGroundUnitForPlayer(1, MARINE).WithGroundUnitForPlayer(2, MARINE).Build(),
+    );
 
     await g.playCardFromHandAsync(1, 0);
-    await g.chooseGroundUnitAsync(1, 0);
 
-    expect(g.lastDispatchResponse?.invalidAction).toBe(true);
+    expect(g.lastDispatchResponse?.resolutionNeeded).toBeUndefined();
     expect(g.state.player1.groundArena[0].upgrades).toHaveLength(0);
+    expect(g.state.player2.groundArena[0].upgrades).toHaveLength(0);
+    expect(g.state.player1.base.upgrades!.map(u => u.cardId)).toEqual([SHIELD_GEN]);
   });
 
-  it("cannot attach to the ENEMY base — 'your base'", async () => {
+  it("never lands on the ENEMY base — 'your base'", async () => {
     const g = new GameTestAdapter();
     g.loadNewState(setup().Build());
 
     await g.playCardFromHandAsync(1, 0);
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player2.base"] });
 
-    expect(g.lastDispatchResponse?.invalidAction).toBe(true);
     expect(g.state.player2.base.upgrades ?? []).toHaveLength(0);
+  });
+
+  it("auto-attaches for player 2 as well", async () => {
+    const g = new GameTestAdapter();
+    g.loadNewState(
+      setup()
+        .WithActivePlayer(2)
+        .FillResourcesForPlayer(2, MARINE, 14)
+        .WithCardInHandForPlayer(2, TRAP_FIELD)
+        .Build(),
+    );
+
+    await g.playCardFromHandAsync(2, 0);
+
+    expect(g.state.player2.base.upgrades!.map(u => u.cardId)).toEqual([TRAP_FIELD]);
+    expect(g.state.player1.base.upgrades ?? []).toHaveLength(0);
   });
 
   it("two different Fortify upgrades can sit on the same base", async () => {
@@ -74,10 +92,8 @@ describe("Fortify — upgrades that attach to your base", () => {
     g.loadNewState(setup().WithCardInHandForPlayer(1, TRAP_FIELD).Build());
 
     await g.playCardFromHandAsync(1, 0);
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] });
     await g.dispatchAsync(2, "pass-action", {});
     await g.playCardFromHandAsync(1, 0);
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] });
 
     expect(g.state.player1.base.upgrades).toHaveLength(2);
   });

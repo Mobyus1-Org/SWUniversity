@@ -89,7 +89,6 @@ describe("HMW_205 Intelligence Agency — look at the top card of your deck at a
 
     expect(PeekableTopCard(g.state.player1)).toBeNull();
     await g.playCardFromHandAsync(1, 0);
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] });
 
     expect(PeekableTopCard(g.state.player1)?.cardId).toBe(TURTLE);
   });

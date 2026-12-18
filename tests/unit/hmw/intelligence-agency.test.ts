@@ -35,7 +35,6 @@ const res = (g: GameTestAdapter) => g.lastDispatchResponse?.resolutionNeeded as
 
 async function playAgency(g: GameTestAdapter) {
   await g.playCardFromHandAsync(1, 0);
-  await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] }); // Fortify host
 }
 
 describe("HMW_205 Intelligence Agency", () => {

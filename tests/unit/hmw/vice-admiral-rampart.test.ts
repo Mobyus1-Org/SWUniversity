@@ -332,7 +332,6 @@ describe("HMW_060 Vice Admiral Rampart", () => {
     );
 
     await g.playCardFromHandAsync(1, 0);
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] }); // Fortify host
     const copies = (g.state.player1.base.upgrades ?? []).filter(u => u.cardId === DOCTRINE);
     expect(copies).toHaveLength(2);
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: [copies[0].playId] });
@@ -351,25 +350,66 @@ describe("HMW_060 Vice Admiral Rampart", () => {
     expect(g.state.player1.discard.some(c => c.cardId === DOCTRINE)).toBe(true);
   });
 
-  describe("a defeat paid as a COST is not replaceable", () => {
-    it("Bacta Tank's Action [defeat this upgrade] offers nothing", async () => {
+  describe("Bacta Tank's Action [defeat this upgrade] — a cost, but still replaceable", () => {
+    function bactaBoard() {
+      return setup()
+        .WithUpgradesOnBaseForPlayer(1, [up(BACTA, 1)])
+        .WithCardInDiscardForPlayer(1, TURTLE)
+        .WithActivePlayer(1);
+    }
+    const useBacta = (g: GameTestAdapter) =>
+      g.dispatchAsync(1, "use-ability", { playId: baseUpgrade(g, 1, BACTA)!.playId, cardId: BACTA });
+
+    it("offers the replacement", async () => {
       const g = new GameTestAdapter();
-      g.loadNewState(
-        setup()
-          .WithUpgradesOnBaseForPlayer(1, [up(BACTA, 1)])
-          .WithCardInDiscardForPlayer(1, TURTLE)
-          .WithActivePlayer(1)
-          .Build(),
-      );
+      g.loadNewState(bactaBoard().Build());
 
-      await g.dispatchAsync(1, "use-ability", { playId: baseUpgrade(g, 1, BACTA)!.playId, cardId: BACTA });
+      await useBacta(g);
 
-      expect(isRampartOffer(g)).toBe(false);
-      expect(prompt(g)?.type).toBe("Option"); // Bacta Tank's own discard pick
+      expect(isRampartOffer(g)).toBe(true);
+    });
+
+    it("accepting: Rampart dies, Bacta Tank stays, and its effect still resolves", async () => {
+      const g = new GameTestAdapter();
+      g.loadNewState(bactaBoard().Build());
+      const bactaId = baseUpgrade(g, 1, BACTA)!.playId;
+
+      await useBacta(g);
+      await g.chooseYesAsync(1);
+
+      expect(rampartInDiscard(g)).toBe(true);
+      expect(baseUpgrade(g, 1, BACTA)?.playId).toBe(bactaId);
+      expect(prompt(g)?.type).toBe("Option"); // Bacta Tank's own discard pick still follows
+    });
+
+    it("declining: Bacta Tank is defeated as the cost and its effect resolves", async () => {
+      const g = new GameTestAdapter();
+      g.loadNewState(bactaBoard().Build());
+
+      await useBacta(g);
+      await g.chooseNoAsync(1);
+
+      expect(rampartInPlay(g)).toBe(true);
       expect(g.state.player1.base.upgrades ?? []).toHaveLength(0);
       expect(g.state.player1.discard.some(c => c.cardId === BACTA)).toBe(true);
-      expect(rampartInPlay(g)).toBe(true);
+      expect(prompt(g)?.type).toBe("Option");
     });
+
+    it("control: without Rampart the cost is paid straight away", async () => {
+      const g = new GameTestAdapter();
+      const state = bactaBoard().Build();
+      state.player1.groundArena = [];
+      g.loadNewState(state);
+
+      await useBacta(g);
+
+      expect(isRampartOffer(g)).toBe(false);
+      expect(prompt(g)?.type).toBe("Option");
+      expect(g.state.player1.base.upgrades ?? []).toHaveLength(0);
+    });
+  });
+
+  describe("a defeat paid as a COST elsewhere is not replaceable", () => {
 
     it("Vane's Action [defeat a friendly upgrade] offers nothing", async () => {
       const g = new GameTestAdapter();

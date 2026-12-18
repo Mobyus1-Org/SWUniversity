@@ -68,7 +68,6 @@ describe("HMW_172 Heavy Ion Cannon", () => {
       );
 
       await g.playCardFromHandAsync(1, 0);
-      await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] }); // Fortify host
 
       expect((g.state.player1.base.upgrades ?? []).map(u => u.cardId)).toEqual([CANNON]);
       expect(g.state.player1.hand.map(c => c.cardId)).toEqual([WAMPA]);
@@ -80,7 +79,6 @@ describe("HMW_172 Heavy Ion Cannon", () => {
       g.loadNewState(setup().WithCardInHandForPlayer(1, CANNON).Build());
 
       await g.playCardFromHandAsync(1, 0);
-      await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] });
 
       expect(g.state.player1.base.damage).toBe(3);
     });

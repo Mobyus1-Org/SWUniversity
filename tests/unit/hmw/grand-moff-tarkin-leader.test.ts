@@ -76,7 +76,6 @@ describe("HMW_004 Grand Moff Tarkin — front", () => {
     g.loadNewState(base(2).WithCardInHandForPlayer(1, TRAP_FIELD).Build());
 
     await g.playCardFromHandAsync(1, 0);
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] }); // Fortify → your base
 
     expect(g.state.player1.base.upgrades?.map(u => u.cardId)).toEqual([TRAP_FIELD]);
     expect(readyResources(g)).toBe(0);
@@ -145,7 +144,6 @@ describe("HMW_004 — deployed as The Death Star", () => {
     await g.dispatchAsync(2, "pass-action", {});
 
     await g.playCardFromHandAsync(1, 0);
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] });
 
     expect(g.state.player1.base.upgrades?.map(u => u.cardId)).toEqual([TRAP_FIELD]);
     expect(readyResources(g)).toBe(9); // 11 − 2

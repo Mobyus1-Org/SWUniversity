@@ -62,7 +62,6 @@ describe("HMW_037 Bacta Tank", () => {
       );
 
       await g.playCardFromHandAsync(1, 0);
-      await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] }); // Fortify host
       await g.chooseGroundUnitAsync(1, 0);
 
       expect(g.state.player1.groundArena[0].damage).toBe(2); // 5 - 3
@@ -78,7 +77,6 @@ describe("HMW_037 Bacta Tank", () => {
       );
 
       await g.playCardFromHandAsync(1, 0);
-      await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] });
       await g.chooseGroundUnitAsync(1, 0);
 
       expect(g.state.player1.groundArena[0].damage).toBe(0); // not negative
@@ -95,7 +93,6 @@ describe("HMW_037 Bacta Tank", () => {
       );
 
       await g.playCardFromHandAsync(1, 0);
-      await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] });
 
       const pending = g.lastDispatchResponse?.resolutionNeeded ?? null;
       expect(pending?.type).toBe("Target");
@@ -110,7 +107,6 @@ describe("HMW_037 Bacta Tank", () => {
       g.loadNewState(setup().WithCardInHandForPlayer(1, BACTA).Build());
 
       await g.playCardFromHandAsync(1, 0);
-      await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["player1.base"] });
 
       expect((g.state.player1.base.upgrades ?? []).map(u => u.cardId)).toEqual([BACTA]);
     });
