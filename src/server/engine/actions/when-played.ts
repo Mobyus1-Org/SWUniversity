@@ -1,6 +1,7 @@
 import { PilotingCost } from "@/server/engine/card-db/keyword-dictionaries.ts/piloting";
 import { PlayerId } from "@/lib/engine/core-models";
-import { UpgradeImmuneToEnemyAbilities, CheapUpgradeBounceOffer, ReadyUnit, BaylanTargets, EliteSquadOffer, NuteGunrayOffer, buildIndirectDamage, CreateForceToken, PlayerHasUnitsInHand, buildCaptainRexSentinel, AllCaptives, AllGroundUnits, AllSpaceUnits, AllUnits, GetOtherPlayer, CanDisclose, DealDamageToBase, GetGame, GetUnitByPlayId, GetUnitsForPlayer, GetPlayer, TraitContains, CardIsLeader, IsLeaderUnit, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, HasTheForce, HealBaseForPlayer, GetHand, UseTheForce, DefeatableUpgradePlayIds, UnitHasWhenDefeatedAbility, PlayerHasAspectInDiscard, FindUpgradeByPlayId, ReadyUnitByPlayId, LAWBRINGER_ASPECTS, UnitImmuneToEnemyDefeat, UnitImmuneToEnemyBounce, UnitImmuneToEnemyCapture, DealDamageToUnit, CanUnitAttack, optionalPayResource, buildMultiAttack, ArenasWhereYouControlTheMostUnits, GiveStatModForPhase, UnitWasDefeatedThisPhase, EnemyNonLeadersThatAttackedBase, UnitRemainingHp, buildPurrgilUltraOffer, buildPhasmaOnMyCommandOffer, buildInvisibleHandOffer, UnitArenaOf, IsVehicleUnitCard, DiscardFromTopOfDeck, buildAnnihilatorOffer, UnitTraits, CanUnitReady, buildThrawnExperience, buildBadFeelingShield, BossNassOffer, DefeatableNonLeaderUnitsAtOrBelowHp, CovetousRivalsOffer, XanaduBloodOffer, PlayerControlsCardWithTitle, EnfysNest198Offer, ProfundityChoice, SavageOpressChoice, GetResources, FriendlyNonLeaderSharesTraitWithLeader, BossLyonieOffer, BogaDiscardPick, BaseUpgradeHolder } from "@/server/engine/core-functions";
+import { BaseTargetId } from "@/server/engine/card-db/keyword-dictionaries.ts/fortify";
+import { UpgradeImmuneToEnemyAbilities, CheapUpgradeBounceOffer, ReadyUnit, BaylanTargets, EliteSquadOffer, NuteGunrayOffer, buildIndirectDamage, CreateForceToken, PlayerHasUnitsInHand, buildCaptainRexSentinel, AllCaptives, AllGroundUnits, AllSpaceUnits, AllUnits, GetOtherPlayer, CanDisclose, DealDamageToBase, GetGame, GetUnitByPlayId, GetUnitsForPlayer, GetPlayer, TraitContains, CardIsLeader, IsLeaderUnit, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, HasTheForce, HealBaseForPlayer, GetHand, UseTheForce, DefeatableUpgradePlayIds, UnitHasWhenDefeatedAbility, PlayerHasAspectInDiscard, FindUpgradeByPlayId, ReadyUnitByPlayId, LAWBRINGER_ASPECTS, UnitImmuneToEnemyDefeat, UnitImmuneToEnemyBounce, UnitImmuneToEnemyCapture, DealDamageToUnit, CanUnitAttack, optionalPayResource, buildMultiAttack, ArenasWhereYouControlTheMostUnits, GiveStatModForPhase, UnitWasDefeatedThisPhase, EnemyNonLeadersThatAttackedBase, UnitRemainingHp, buildPurrgilUltraOffer, buildPhasmaOnMyCommandOffer, buildInvisibleHandOffer, UnitArenaOf, IsVehicleUnitCard, DiscardFromTopOfDeck, buildAnnihilatorOffer, UnitTraits, CanUnitReady, buildThrawnExperience, buildBadFeelingShield, BossNassOffer, DefeatableNonLeaderUnitsAtOrBelowHp, CovetousRivalsOffer, XanaduBloodOffer, PlayerControlsCardWithTitle, EnfysNest198Offer, ProfundityChoice, SavageOpressChoice, GetResources, FriendlyNonLeaderSharesTraitWithLeader, BossLyonieOffer, BogaDiscardPick, BaseUpgradeHolder, DistinctAspectsAmongUnits } from "@/server/engine/core-functions";
 import { onlyHopeCost, aspectPenalty, palpatinesReturnCost, spendableFor, playCost, CardIsPlayable, DiscardUnitsPlayableAtDiscount, DefeatedThisPhaseDiscardUnitsAtDiscount } from "@/server/engine/card-playability";
 import { WhenPlayedLostWithWhenDefeated, buildActOfAggressionBuff, DrawCardForPlayer, DrawCardsForPlayer, DefeatableNonLeadersWithPowerAtMost, ReadyableUnitsWithPowerAtMost, UpgradesOnEnemyUnits } from "@/server/engine/core-functions";
 import { chooseFriendlyForPowerDamage } from "@/server/engine/actions/deal-power-damage";
@@ -422,6 +423,36 @@ export function buildMysteriousDisappearancePick(
 }
 
 /**
+ * HMW_244 Separatist Harbinger — "When Played/On Attack: An opponent chooses a unit or base they
+ * control. You may deal 2 damage to it." The OPPONENT picks (a unit or their base); the caster's
+ * "you may" rides as the continuation and the pick fills in which target it is about, the same
+ * two-step shape as HMW_058 Mysterious Disappearance.
+ */
+export function buildHarbingerPick(
+  caster: PlayerId,
+  continuation: PendingResolution | null,
+): AbilityTargetPending {
+  const foe = GetOtherPlayer(caster);
+  return {
+    type: "ability-target",
+    cardId: "HMW_244_pick",
+    player: foe,
+    helperText: `${CardTitle("HMW_244")}: choose a unit or base you control.`,
+    fromPlayIds: [...GetUnitsForPlayer(foe).map(u => u.playId), BaseTargetId(foe)],
+    continuation: {
+      type: "ability-option",
+      cardId: "HMW_244_deal",
+      player: caster,
+      helperText: `${CardTitle("HMW_244")}: deal 2 damage to it?`,
+      yesLabel: "Deal 2",
+      noLabel: "Skip",
+      onYes: null,
+      continuation,
+    } satisfies AbilityOptionPending,
+  } satisfies AbilityTargetPending;
+}
+
+/**
  * "Attack with a [<trait>] unit. It gets +N/+0 for this attack." events: the trait the attacker
  * must have (none = any unit) and N. The When Played offer and the dispatch handler both read it.
  */
@@ -537,6 +568,112 @@ export function resolveWhenPlayed(
         continuation: discardStep242,
       } satisfies AbilityOptionPending;
     }
+    case "ASH_255": { // Anakin Skywalker (You Were Right About Me) — "Give a Shield token to another
+                      // friendly unit."
+      const others255 = GetUnitsForPlayer(player).filter(u => u.playId !== playId);
+      if (others255.length === 0) return null;
+      return mandatoryTarget("ASH_255", player, others255.map(u => u.playId));
+    }
+    case "HMW_052": // A'Koba (Restless Raider) — "Give a unit +2/+0 for this phase." Any unit, himself included.
+      return mandatoryTarget("HMW_052", player, AllUnits().map(u => u.playId));
+    case "HMW_092": // Starlit Purrgil — "You may exhaust a unit."
+      return optionalTarget("HMW_092", player, AllUnits().map(u => u.playId), "Exhaust a unit?", { yesLabel: "Exhaust", noLabel: "Skip" });
+    case "IC27_155": // Han Solo (Gamblin' Man) — "Search the top 10 cards of your deck for a card and draw it,
+                     // then discard a random card from your hand." The discard follows the draw in the
+                     // deck-search handler; with an empty deck there is no search and the trigger does it.
+      return searchDeck(cardId, player, 10, "draw", { maxChoices: 1 });
+    case "LAW_136": // Syndicate Spice Runner — "Search the top 3 cards of your deck for an Underworld unit, reveal it, and draw it."
+      return searchDeck(cardId, player, 3, "draw", { filter: { type: "Unit", trait: "Underworld" }, maxChoices: 1 });
+    case "LAW_145": // R2-D2 (Part of the Plan) — "Search the top 5 cards for a unit that shares an aspect with a friendly unit."
+      return searchDeck(cardId, player, 5, "draw", {
+        filter: { type: "Unit", anyAspect: [...DistinctAspectsAmongUnits(player)] }, maxChoices: 1,
+      });
+    case "LAW_063": // L3-37 (Radical Instigator) — "Search the top 10 cards for any number of Droid units with combined cost 5 or less and play each for free."
+      return searchDeck(cardId, player, 10, "play", { filter: { type: "Unit", trait: "Droid" }, maxCombinedCost: 5, costModifier: "free" });
+    case "LAW_124": { // Industrious Team — "You may defeat a non-leader unit with 4 or less remaining HP." Either side.
+      const doomed124 = DefeatableNonLeaderUnitsAtOrBelowHp(player, 4);
+      if (doomed124.length === 0) return null;
+      return optionalTarget(cardId, player, doomed124.map(u => u.playId),
+        "Defeat a non-leader unit with 4 or less remaining HP?", { yesLabel: "Defeat" });
+    }
+    case "JTL_219": { // Rafa Martez — "Deal 1 damage to a friendly unit and ready a resource." (On Attack shares the effect.)
+      const friendly219 = GetUnitsForPlayer(player);
+      if (friendly219.length === 0) return null;
+      return mandatoryTarget("JTL_219", player, friendly219.map(u => u.playId));
+    }
+    case "HMW_231": // Dragonboat Freighter — "You may give a Weakness token to a unit. If it's a <uq> unit, exhaust it."
+      return optionalTarget("HMW_231", player, AllUnits().map(u => u.playId), "Give a Weakness token to a unit?", { yesLabel: "Give Weakness", noLabel: "Skip" });
+    case "HMW_197": { // Cid Scaleback — "An opponent chooses a unit they control. Give a Weakness token to it."
+      const foe197 = GetOtherPlayer(player);
+      const theirs197 = GetUnitsForPlayer(foe197);
+      if (theirs197.length === 0) return null;
+      return mandatoryTarget("HMW_197", foe197, theirs197.map(u => u.playId)); // the OPPONENT answers
+    }
+    case "HMW_200": { // Rish Loo — "Take control of an enemy non-leader unit with a Weakness token on it."
+      const stealable200 = GetUnitsForPlayer(GetOtherPlayer(player))
+        .filter(u => !IsLeaderUnit(u) && u.upgrades.some(x => x.cardId === "HMW_T02"));
+      if (stealable200.length === 0) return null;
+      return mandatoryTarget("HMW_200", player, stealable200.map(u => u.playId));
+    }
+    case "HMW_244": // Separatist Harbinger (When Played half; On Attack shares the builder)
+      return buildHarbingerPick(player, null);
+    case "HMW_091": // Pelta Relief Frigate — "Heal 2 damage from a friendly base and 2 damage from a friendly
+                    // unit." The base heal rides on the unit pick (applyAbilityEffect), because this runs
+                    // twice for a unit and a base heal here would double. The Frigate itself is always a legal unit.
+      return mandatoryTarget("HMW_091", player, GetUnitsForPlayer(player).map(u => u.playId));
+    case "HMW_136": { // Lifetree Caravan — "If you control 3 or more units (including this one), you may
+                      // resource the top card of your deck."
+      if (GetUnitsForPlayer(player).length < 3) return null;
+      if (GetPlayer(game.currentGameState, player).deck.length === 0) return null;
+      return {
+        type: "ability-option",
+        cardId: "HMW_136",
+        player,
+        sourcePlayId: playId,
+        helperText: "Resource the top card of your deck?",
+        yesLabel: "Resource",
+        noLabel: "Skip",
+        onYes: null,
+        continuation: null,
+      } satisfies AbilityOptionPending;
+    }
+    case "HMW_079": // Radiant VII (Negotiating for Naboo) — "You may deal 3 damage to this unit. If you do, give a Shield token to it."
+      return {
+        type: "ability-option",
+        cardId: "HMW_079",
+        player,
+        sourcePlayId: playId,
+        helperText: "Deal 3 damage to this unit to give it a Shield token?",
+        yesLabel: "Deal 3",
+        noLabel: "Skip",
+        onYes: null,
+        continuation: null,
+      } satisfies AbilityOptionPending;
+    case "HMW_180": { // Stormchaser — "You may reveal a Disaster card from your hand. If you do…, draw a card."
+                      // Offered only when the discard pile has no Disaster (that case draws on its own, in
+                      // resolveWhenPlayedTrigger, and a reveal would add nothing).
+      const pState180 = GetPlayer(game.currentGameState, player);
+      if (pState180.discard.some(c => CardTraits(c.cardId).includes("Disaster"))) return null;
+      if (!pState180.hand.some(c => CardTraits(c.cardId).includes("Disaster"))) return null;
+      return {
+        type: "ability-option",
+        cardId: "HMW_180",
+        player,
+        sourcePlayId: playId,
+        helperText: "Reveal a Disaster card from your hand to draw a card?",
+        yesLabel: "Reveal",
+        noLabel: "Skip",
+        onYes: null,
+        continuation: null,
+      } satisfies AbilityOptionPending;
+    }
+    case "LAW_151": { // Profiteering Hunter — "Another friendly unit gets +1/+1 for this phase."
+      const others151 = GetUnitsForPlayer(player).filter(u => u.playId !== playId);
+      if (others151.length === 0) return null;
+      return mandatoryTarget("LAW_151", player, others151.map(u => u.playId));
+    }
+    case "LAW_167": // Common Cause (Event) — "Give a unit +1/+1 for this phase for each different aspect among units you control."
+      return mandatoryTarget("LAW_167", player, AllUnits().map(u => u.playId));
     case "JTL_193": { // I Have You Now (Event) — "Attack with a Vehicle unit. Prevent all damage
                       // that would be dealt to it during this attack." Vehicle-only, unlike the
                       // otherwise identical ASH_184 Follow Me.
@@ -3543,6 +3680,123 @@ export function resolveWhenPlayed(
         readyUnitIfBaseDamaged: playId,
         continuation: null,
       } satisfies ChooseIndirectTargetPending;
+    case "JTL_116": // Dornean Gunship — "Deal indirect damage to a player equal to the number of Vehicle units you control."
+      return {
+        type: "choose-indirect-target",
+        cardId: "JTL_116",
+        sourcePlayer: player,
+        totalDamage: GetUnitsForPlayer(player).filter(u => UnitTraits(u).includes("Vehicle")).length,
+        sourcePlayId: playId,
+        continuation: null,
+      } satisfies ChooseIndirectTargetPending;
+    case "JTL_222": // Kimogila Heavy Fighter — "Deal 3 indirect damage to a player. Exhaust each unit damaged this way."
+      return {
+        type: "choose-indirect-target",
+        cardId: "JTL_222",
+        sourcePlayer: player,
+        totalDamage: 3,
+        sourcePlayId: playId,
+        exhaustDamagedUnits: true,
+        continuation: null,
+      } satisfies ChooseIndirectTargetPending;
+    case "JTL_226": // Radiant VII (Ambassadors' Arrival) — "Deal 5 indirect damage to a player." (The –1/–0 aura is in unit.ts.)
+      return {
+        type: "choose-indirect-target",
+        cardId: "JTL_226",
+        sourcePlayer: player,
+        totalDamage: 5,
+        sourcePlayId: playId,
+        continuation: null,
+      } satisfies ChooseIndirectTargetPending;
+    case "LAW_140": { // Intimidator (Citadel Overwatch) — "Return any number of friendly resources to their owners' hands.
+                      // For each resource returned this way, create a Credit token." Offered one resource at a time
+                      // (the effect offers the next), so the player stops whenever they like.
+      const resources140 = GetPlayer(game.currentGameState, player).resources;
+      if (resources140.length === 0) return null;
+      return optionalTarget("LAW_140", player, resources140.map(r => r.playId),
+        "Return a friendly resource to its owner's hand? (You create a Credit token for each.)", { yesLabel: "Return", noLabel: "Done" });
+    }
+    case "LAW_066": { // Tear This Ship Apart (Event) — "Look at all of an opponent's resources. You may play 1 of those
+                      // cards for free." Each resource is named in the prompt (that is the "look"); "none" declines.
+      const foe066 = GetOtherPlayer(player);
+      const theirs066 = GetPlayer(game.currentGameState, foe066).resources;
+      if (theirs066.length === 0) return null;
+      return {
+        type: "choose-one",
+        cardId: "LAW_066",
+        player,
+        options: [
+          ...theirs066.map(r => ({ id: r.playId, label: `Play ${CardTitle(r.cardId)} for free` })),
+          { id: "none", label: "Don't play any of them" },
+        ],
+        continuation: null,
+      } satisfies ChooseOnePending;
+    }
+    case "JTL_195": { // Cat and Mouse (Event) — "Exhaust an enemy unit. If you do, ready a friendly unit…" Step 1: the enemy unit.
+      const foes195 = GetUnitsForPlayer(GetOtherPlayer(player));
+      if (foes195.length === 0) return null;
+      return mandatoryTarget("JTL_195", player, foes195.map(u => u.playId));
+    }
+    case "JTL_228": { // Barrel Roll (Event) — "Attack with a space unit. After completing this attack, you may exhaust a space unit."
+      const spaceAttackers228 = GetUnitsForPlayer(player, true)
+        .filter(u => UnitArenaOf(game.currentGameState, u.playId) === "Space" && CanUnitAttack(u));
+      if (spaceAttackers228.length === 0) return null;
+      return mandatoryTarget("JTL_228", player, spaceAttackers228.map(u => u.playId));
+    }
+    case "JTL_233": { // Sweep the Area (Event) — "Return up to 2 non-leader units in the same arena with a combined cost 3 or less
+                      // to their owners' hands." An enemy unit that can't be returned by enemy abilities is left out.
+      const eligible233 = AllUnits().filter(u => !IsLeaderUnit(u) && (CardCost(u.cardId) ?? 0) <= 3
+        && (u.controller === player || !UnitImmuneToEnemyBounce(u)));
+      if (eligible233.length === 0) return null;
+      return {
+        type: "budget-select",
+        cardId: "JTL_233",
+        player,
+        eligiblePlayIds: eligible233.map(u => u.playId),
+        maxCount: 2,
+        maxTotalCost: 3,
+        sameArena: true,
+        continuation: null,
+      } satisfies BudgetSelectPending;
+    }
+    case "JTL_074": // Close the Shield Gate (Event) — "Choose a base." Either side's.
+      return mandatoryTarget("JTL_074", player, [BaseTargetId(1), BaseTargetId(2)]);
+    case "HMW_218": { // New Tactics (Event) — "Choose a non-leader unit. Its owner puts it on the top or bottom of their deck."
+      const targets218 = AllUnits().filter(u => !IsLeaderUnit(u) && (u.controller === player || !UnitImmuneToEnemyBounce(u)));
+      if (targets218.length === 0) return null;
+      return mandatoryTarget("HMW_218", player, targets218.map(u => u.playId));
+    }
+    case "LAW_103": { // Display Piece (Event) — "Defeat an enemy non-leader unit." One that can't be defeated by enemy abilities is left out.
+      const targets103 = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => !IsLeaderUnit(u) && !UnitImmuneToEnemyDefeat(u));
+      if (targets103.length === 0) return null;
+      return mandatoryTarget("LAW_103", player, targets103.map(u => u.playId));
+    }
+    case "LAW_157": { // Target Tagger — "You may attack with a unit. If it's a Bounty Hunter, it gets +2/+0 for this attack."
+      const attackers157 = GetUnitsForPlayer(player, true).filter(u => CanUnitAttack(u));
+      if (attackers157.length === 0) return null;
+      return optionalTarget("LAW_157", player, attackers157.map(u => u.playId), "Attack with a unit?", { yesLabel: "Attack" });
+    }
+    case "LAW_096": { // Rhydonium Detonation (Event) — "Each player may return a non-leader unit to its owner's hand. Then, defeat
+                      // all non-leader units." Each player decides about a unit THEY control, the caster first. The LAST
+                      // prompt (`LAW_096_last`) carries the wipe, whichever way it is answered.
+      const deciders096 = ([player, GetOtherPlayer(player)] as PlayerId[])
+        .filter(p => GetUnitsForPlayer(p).some(u => !IsLeaderUnit(u)));
+      if (deciders096.length === 0) return null;
+      let chain096: PendingResolution | null = null;
+      for (let i = deciders096.length - 1; i >= 0; i--) {
+        const p = deciders096[i];
+        chain096 = optionalTarget(i === deciders096.length - 1 ? "LAW_096_last" : "LAW_096", p,
+          GetUnitsForPlayer(p).filter(u => !IsLeaderUnit(u)).map(u => u.playId),
+          "Return a non-leader unit you control to its owner's hand?", { yesLabel: "Return", noLabel: "Skip", continuation: chain096 });
+      }
+      return chain096;
+    }
+    case "JTL_127": { // Lightspeed Assault (Event) — step 1: the friendly space unit to defeat. The enemy half follows
+                      // from the effect, because it needs the sacrificed unit's power (read before it dies).
+      const sacrifice127 = GetUnitsForPlayer(player).filter(u => UnitArenaOf(game.currentGameState, u.playId) === "Space");
+      if (sacrifice127.length === 0) return null;
+      return mandatoryTarget("JTL_127", player, sacrifice127.map(u => u.playId));
+    }
     case "JTL_240": // Fett's Firespray — the When Played half (On Attack lives in on-attack.ts).
       return {
         type: "choose-indirect-target",

@@ -136,6 +136,8 @@ function solverHasAnyUnit(gameState: GameState): boolean {
  *   "soak"     — the unit P2 feeds to incoming damage (Cad Bane's ping). They spend a unit that
  *                isn't a blocker and can absorb it, i.e. the non-Sentinel with the MOST remaining
  *                HP, so the damage is wasted.
+ *   "save"     — the unit P2 keeps out of a wipe (Rhydonium Detonation's "may return a unit"). They
+ *                save the one that cost them most, whatever it does; ties go to the earliest.
  *
  * Sentinel is evaluated live (it is often conditional), and ties break toward the earliest
  * `fromPlayIds` entry, which mirrors arena order.
@@ -143,7 +145,7 @@ function solverHasAnyUnit(gameState: GameState): boolean {
 function pickOpponentOwnUnit(
   fromPlayIds: string[],
   gameState: GameState,
-  mode: "give-up" | "soak",
+  mode: "give-up" | "soak" | "save",
 ): string | null {
   const theirUnits = [...gameState.player2.spaceArena, ...gameState.player2.groundArena];
   const byPlayId = new Map(theirUnits.map(u => [u.playId, u]));
@@ -162,6 +164,13 @@ function pickOpponentOwnUnit(
     });
   }
   if (candidates.length === 0) return null;
+
+  // Saving a unit is about its value, not its role: Sentinel or not, the priciest one goes to hand.
+  if (mode === "save") {
+    let saved = candidates[0];
+    for (const c of candidates.slice(1)) if (c.cost > saved.cost) saved = c;
+    return saved.playId;
+  }
 
   // Non-Sentinel units are preferred in both modes; only fall back to Sentinels if that is all
   // they have.
@@ -685,6 +694,53 @@ function resolveAutoOption(
     return { dispatchType: "choose-option", dispatchData: { option: solverHasAnyUnit(gameState) ? "Yes" : "No" } };
   }
   if (pending.type === "ability-target" && pending.cardId === "LAW_047" && pending.player === 2) {
+    const targetPlayId = pickOpponentTargetAmongMyUnits(pending.fromPlayIds, gameState, { preferUnguardedArena: true });
+    return targetPlayId
+      ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [targetPlayId] } }
+      : NOTHING_TO_DO;
+  }
+
+  // HMW_197 Cid Scaleback played by the solver: "An opponent chooses a unit they control. Give a Weakness
+  // token to it." P2 offers the sturdiest non-Sentinel unit, so the –1/–1 does the least ("soak").
+  if (pending.type === "ability-target" && pending.cardId === "HMW_197" && pending.player === 2) {
+    const targetPlayId = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "soak");
+    return targetPlayId
+      ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [targetPlayId] } }
+      : NOTHING_TO_DO;
+  }
+  // HMW_244 Separatist Harbinger played by the solver: "An opponent chooses a unit or base they control. You
+  // may deal 2 damage to it." P2 names the unit that soaks it best; with no unit, their base. (The "may" is
+  // the solver's, so it still reaches them.)
+  if (pending.type === "ability-target" && pending.cardId === "HMW_244_pick" && pending.player === 2) {
+    const unitId = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "soak");
+    const targetPlayId = unitId ?? pending.fromPlayIds.find(id => id === "player2.base") ?? null;
+    return targetPlayId
+      ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [targetPlayId] } }
+      : NOTHING_TO_DO;
+  }
+  // HMW_218 New Tactics on a P2 unit: its OWNER chooses top or bottom of their deck. In a one-turn puzzle the
+  // difference is moot; the bottom keeps it from ever being redrawn.
+  if (pending.type === "choose-one" && pending.cardId === "HMW_218" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "bottom" } };
+  }
+  // LAW_096 Rhydonium Detonation played by the solver: "Each player may return a non-leader unit to its owner's
+  // hand." P2 always does, saving their most expensive unit from the wipe that follows.
+  if (pending.type === "ability-option" && (pending.cardId === "LAW_096" || pending.cardId === "LAW_096_last") && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+  }
+  if (pending.type === "ability-target" && (pending.cardId === "LAW_096" || pending.cardId === "LAW_096_last") && pending.player === 2) {
+    const targetPlayId = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "save");
+    return targetPlayId
+      ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [targetPlayId] } }
+      : NOTHING_TO_DO;
+  }
+  // HMW_196 Qimir controlled by the opponent (P2), defeated by the solver: "You may discard the top card of your
+  // deck. If it's not Villainy, give a Weakness token to an enemy unit." Free for P2, so always taken; the token
+  // goes on a solver unit like Karis's below.
+  if (pending.type === "ability-option" && pending.cardId === "HMW_196" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+  }
+  if (pending.type === "ability-target" && pending.cardId === "HMW_196_weakness" && pending.player === 2) {
     const targetPlayId = pickOpponentTargetAmongMyUnits(pending.fromPlayIds, gameState, { preferUnguardedArena: true });
     return targetPlayId
       ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [targetPlayId] } }

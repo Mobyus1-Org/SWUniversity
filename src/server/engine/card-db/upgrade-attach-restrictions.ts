@@ -1,4 +1,5 @@
 import type { GameState } from "@/lib/engine/game";
+import { Unit } from "@/server/engine/unit";
 import type { PlayerId } from "@/lib/engine/core-models";
 import { CardIsLeader, IsLeaderUnit, TraitContains } from "../core-functions";
 import { CardCost, CardIsUnique, CardType } from "@/server/engine/card-db/generated";
@@ -82,7 +83,18 @@ export function UpgradeEligibleTargets(
     case "ASH_183": //Whistling Birds
     case "ASH_055": //Blade of Talzin
     case "ASH_180": //Bokken Saber
+    case "HMW_127": //Chewbacca's Bowcaster — Handcrafted Tradition
       return everyone.filter(u => !TraitContains(u.cardId, "Vehicle", u.controller, u.playId)).map(u => u.playId);
+
+    // "Attach to a Capital Ship or Transport unit."
+    case "JTL_227": //Superheavy Ion Cannon
+      return everyone.filter(u => TraitContains(u.cardId, "Capital Ship", u.controller, u.playId)
+        || TraitContains(u.cardId, "Transport", u.controller, u.playId)).map(u => u.playId);
+
+    // "Attach to a non-Vehicle unit with 3 or less power." Current power, so a shrunk unit qualifies.
+    case "HMW_235": //Gaderffii Stick
+      return everyone.filter(u => !TraitContains(u.cardId, "Vehicle", u.controller, u.playId)
+        && Unit.FromInterface(u).CurrentPower() <= 3).map(u => u.playId);
 
     // "Attach to a damaged unit."
     case "TWI_119": //Nameless Valor — "Attach to a token unit."

@@ -223,6 +223,8 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     case "HMW_208": amount += 1; break; //Luke Skywalker (Dreaming Farmboy)
     case "HMW_167": amount += 3; break; //Dune Sea Nomads
     case "HMW_106": amount += 1; break; //Secessionist Convert
+    case "HMW_052": amount += 1; break; //A'Koba - Restless Raider
+    case "LAW_055": amount += 1; break; //Chopper - Spectre Three
     case "HMW_120": amount += 2; break; //Auzituck Avenger
     case "HMW_140": amount += 4; break; //Assault Frigate
     case "HMW_157": amount += 2; break; //Corpo Thugs

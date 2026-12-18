@@ -12,7 +12,7 @@ import { spendableFor } from "@/server/engine/card-playability";
 import { IsPilotUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { CreateCloneTrooper, CreateBattleDroid, GiveAdvantageTokens, GiveExperienceTokens, CreateSpy, PlayerGaveTokenUpgradeThisPhase } from "@/server/engine/token-helpers";
 import { CreateMandalorianToken, CreateXWing, CreateBeast, UnitsWithTokenUpgrade } from "@/server/engine/token-helpers";
-import { law178Offer, law191Offer, law224Offer, jabbasRancorDamage, leiaCalculatedDistractionPick, buildTraskWalkerChoice, buildAethersprite, buildTwinsSentinel, buildPreVizslaOffer, buildC3poNumberChoice } from "@/server/engine/actions/when-played";
+import { law178Offer, law191Offer, law224Offer, jabbasRancorDamage, leiaCalculatedDistractionPick, buildTraskWalkerChoice, buildAethersprite, buildTwinsSentinel, buildPreVizslaOffer, buildC3poNumberChoice, buildHarbingerPick } from "@/server/engine/actions/when-played";
 
 /**
  * On Attack abilities — called after the attack target is chosen.
@@ -344,6 +344,15 @@ function resolveUpgradeOnAttack(
       const others186 = AllUnits().filter(u => u.playId !== attacker.playId);
       if (others186.length === 0) break;
       return optionalTarget("LAW_186", attacker.controller, others186.map(u => u.playId), "Give another unit +3/+0 for this phase?", { yesLabel: "+3/+0", continuation });
+    }
+    case "JTL_227": { // Superheavy Ion Cannon — "On Attack: You may exhaust a non-leader unit the defending
+                      // player controls. If you do, deal indirect damage equal to its power to that player."
+                      // Only a READY unit can be exhausted — an exhausted one would make "if you do" false.
+      const ready227 = GetUnitsForPlayer(GetOtherPlayer(attacker.controller)).filter(u => u.ready && !IsLeaderUnit(u));
+      if (ready227.length === 0) break;
+      return optionalTarget("JTL_227", attacker.controller, ready227.map(u => u.playId),
+        "Exhaust a non-leader unit to deal indirect damage equal to its power?",
+        { yesLabel: "Exhaust", sourcePlayId: attacker.playId, continuation });
     }
     case "TS26_52": { // Sith Traditions — "On Attack: Give an Experience token to this unit."
       const g52 = GetGame()!;
@@ -1414,6 +1423,27 @@ function resolveInnateOnAttack(
         continuation,
       } satisfies AbilityTargetPending;
     }
+    case "IC27_179": { // Morgan Elsbeth (Tales Based on Truths) — "Reveal the top card of your deck. If it costs
+                       // 6 or more, draw it. Otherwise, discard it." Mandatory; an empty deck does nothing.
+      const game179 = GetGame();
+      if (!game179) return continuation;
+      const deck179 = GetPlayer(game179.currentGameState, attacker.controller).deck;
+      const top179 = deck179[deck179.length - 1];
+      if (!top179) return continuation;
+      if ((CardCost(top179.cardId) ?? 0) >= 6) {
+        DrawCardForPlayer(game179.currentGameState, game179.gameLog, attacker.controller);
+        game179.gameLog.push(`${CardTitle("IC27_179")}: revealed ${CardTitle(top179.cardId)} (cost ${CardCost(top179.cardId)}) and drew it.`);
+      } else {
+        DiscardFromTopOfDeck(game179.currentGameState, attacker.controller, 1, game179.gameLog, "IC27_179");
+      }
+      return continuation;
+    }
+    case "JTL_219": // Rafa Martez — the On Attack half of "When Played/On Attack: Deal 1 damage to a friendly unit
+                    // and ready a resource."
+      return mandatoryTarget("JTL_219_OA", attacker.controller, GetUnitsForPlayer(attacker.controller).map(u => u.playId), continuation);
+    case "HMW_244": // Separatist Harbinger — the On Attack half of "When Played/On Attack": the opponent
+                    // chooses a unit or base they control; you may deal 2 damage to it.
+      return buildHarbingerPick(attacker.controller, continuation);
     case "HMW_063": { // Rho Medical Shuttle — the On Attack half of "When Played/On Attack: You may
                       // heal 1 damage from another unit or base."
       const targets063 = [

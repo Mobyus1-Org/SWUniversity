@@ -1662,6 +1662,9 @@ export function QueueGreefKargaReaction(gs: GameState, unit: UnitInterface): voi
   });
 }
 
+/** JTL_074 Close the Shield Gate — the armed one-shot prevention on a base (affectedPlayer = the base's player). */
+export const BASE_NEXT_HIT_PREVENTED = "JTL_074_next_hit";
+
 export function DealDamageToBase(
   gs: GameState,
   player: PlayerId,
@@ -1672,6 +1675,16 @@ export function DealDamageToBase(
 ): void {
   // HMW_185 Ty Yorrick — ability damage only (an attack's damage to a base is combat damage).
   if (!combat) amount += TyYorrickBonus(gs, byPlayer, player);
+  // JTL_074 Close the Shield Gate — "The next time damage would be dealt to it this phase, prevent that
+  // damage." One shot, spent by the first instance that would actually deal damage.
+  if (amount > 0) {
+    const gate = gs.currentEffects.findIndex(e => e.cardId === BASE_NEXT_HIT_PREVENTED && e.affectedPlayer === player);
+    if (gate !== -1) {
+      gs.currentEffects.splice(gate, 1);
+      GetGame()?.gameLog.push(`${CardTitle("JTL_074")}: prevented ${amount} damage to Player ${player}'s base.`);
+      return;
+    }
+  }
   // HMW_081 Alliance Shield Generator replaces the whole instance before anything else reads it.
   if (preventBigBaseHit(gs, player, amount)) return;
   amount = CapBaseDamage(player, amount);
@@ -2300,7 +2313,7 @@ export function buildIndirectDamage(
   amount: number,
   continuation: PendingResolution | null,
   sourcePlayId?: string,
-  opts?: { drawIfBaseDamaged?: boolean; readyUnitIfBaseDamaged?: string },
+  opts?: { drawIfBaseDamaged?: boolean; readyUnitIfBaseDamaged?: string; exhaustDamagedUnits?: boolean },
 ): PendingResolution | null {
   const gs = GetGameState();
   const total = amount + IndirectDamageBonus(sourcePlayer, targetPlayer);
@@ -2331,6 +2344,7 @@ export function buildIndirectDamage(
     sourcePlayId,
     ...(opts?.drawIfBaseDamaged ? { drawIfBaseDamaged: true } : {}),
     ...(opts?.readyUnitIfBaseDamaged ? { readyUnitIfBaseDamaged: opts.readyUnitIfBaseDamaged } : {}),
+    ...(opts?.exhaustDamagedUnits ? { exhaustDamagedUnits: true } : {}),
     continuation,
   } as PendingResolution;
 }
@@ -2767,6 +2781,9 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "TWI_246": //Tranquility — On Attack: next 3 Republic cards this phase cost 1 less
     case "TWI_203": //Chancellor Palpatine (Wartime Chancellor) — On Attack: create a Clone Trooper if a unit left play
     case "HMW_063": //Rho Medical Shuttle — On Attack: may heal 1 from another unit or base
+    case "IC27_179": //Morgan Elsbeth (Tales Based on Truths) — On Attack: reveal the top card; 6+ cost draws it, else discard
+    case "JTL_219": //Rafa Martez — On Attack: 1 damage to a friendly unit, ready a resource
+    case "HMW_244": //Separatist Harbinger — On Attack: the opponent chooses a unit or base; may deal 2 to it
     case "HMW_108": //The First Legion — On Attack: name a trait, enemy cards lose it this phase
     case "TWI_003": //Obi-Wan Kenobi (deployed) — On Attack: heal 1 from a unit; if you do, 1 damage to a different unit
     case "TWI_035": //Morgan Elsbeth — On Attack: may defeat another friendly unit → draw
@@ -3044,6 +3061,7 @@ export function UpgradeGrantsOnAttack(cardId: string, player?: PlayerId, playId?
     case "JTL_018": //Kazuda Xiono piloting — grants his On Attack to the attached Vehicle
     case "JTL_142": //Darth Vader (Scourge of Squadrons) piloting — 1 damage, then 1 more on a kill
     case "JTL_172": //Twin Laser Turret — 1 damage to each of up to 2 units in this arena
+    case "JTL_227": //Superheavy Ion Cannon — may exhaust a defending non-leader unit, then indirect = its power
       return true;
     default: return false;
   }
@@ -4635,6 +4653,8 @@ export interface SearchDeckFilter {
   notType?: string;
   /** "a Bounty Hunter, Item, or Transport card" — any one of these traits (SHD_127 Commission). */
   anyTrait?: string[];
+  /** "a unit that shares an aspect with a friendly unit" — any one of these aspects (LAW_145 R2-D2). */
+  anyAspect?: string[];
 }
 
 export interface SearchDeckOpts {
@@ -4683,6 +4703,7 @@ export function searchDeck(
         if (filter.title !== undefined && CardTitle(c.cardId) !== filter.title) return false;
         if (filter.notType && CardType(c.cardId) === filter.notType) return false;
         if (filter.anyTrait && !filter.anyTrait.some(t => TraitContains(c.cardId, t, player))) return false;
+        if (filter.anyAspect && !CardAspects(c.cardId).some(a => filter.anyAspect!.includes(a))) return false;
         return true;
       })
       .map(c => ({ ...c, cost: CardCost(c.cardId) ?? 0 }));

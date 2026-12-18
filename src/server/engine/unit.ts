@@ -215,6 +215,7 @@ export class Unit implements UnitInterface {
     power += friendlyAuraBonus(this);
     power -= enemyAuraDebuff(this);
     power -= friendlyAuraDebuff(this);
+    power -= enemyDamagePowerDebuff(this);
 
     // Gar Saxon (SHD_001) grants friendly upgraded units +1/+0 from the leader zone too. When he is
     // deployed he is caught by the loop above; when undeployed his aura still applies from the zone.
@@ -930,6 +931,23 @@ function friendlyAuraDebuff(unit: Unit): number {
     debuff += 2;
   }
   return debuff;
+}
+
+/**
+ * JTL_226 Radiant VII (Ambassadors' Arrival) — "Each enemy non-leader unit gets –1/–0 for each
+ * damage on it." Power only, so unlike enemyAuraDebuff it never touches HP. It reads the unit's own
+ * damage and the enemy's cardIds, so it cannot recurse into stat calculation.
+ */
+function enemyDamagePowerDebuff(unit: Unit): number {
+  if (unit.IsLeader() || unit.damage <= 0) return 0; // "each enemy NON-LEADER unit"
+  const enemy: PlayerId = unit.controller === 1 ? 2 : 1;
+  let radiants = 0;
+  for (const foe of GetUnitsForPlayer(enemy)) {
+    if (foe.cardId !== "JTL_226") continue;
+    if (Unit.FromInterface(foe).LostAbilities()) continue;
+    radiants += 1;
+  }
+  return radiants * unit.damage;
 }
 
 function enemyAuraDebuff(unit: Unit): number {

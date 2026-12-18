@@ -1,12 +1,12 @@
 import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidden";
-import { CardTitle, CardIsUnique } from "@/server/engine/card-db/generated";
+import { CardTitle, CardIsUnique, CardAspects, CardTraits } from "@/server/engine/card-db/generated";
 import type { TriggerEntry } from "@/lib/engine/trigger-types";
 import type { GameState } from "@/lib/engine/game";
-import { BaseHasTrait, ExhaustUnitByAbility, LOF_211_UNATTACKABLE, LeaderSideTraits, DealDamageToBase, DealDamageToUnit, HealBaseForPlayer, DiscardRandomCardFromHand, DrawCardForPlayer, GetUnitsForPlayer, PlayerHasUnitWithAspectInPlay, ReadyUnit, UnitWasDefeatedThisPhase, GetUnitByPlayId, TraitContains, HealUnit, GiveStatModForPhase, GivePowerMod, WhenPlayedLostWithWhenDefeated, UpgradesYouControl, FriendlyUnitsEnteredPlayThisPhase, PreventBaseHealingThisPhase, PlayerControlsCardWithTitle, UnitRemainingHp as UnitRemainingHpOf } from "@/server/engine/core-functions";
+import { BaseHasTrait, ExhaustUnitByAbility, LOF_211_UNATTACKABLE, LeaderSideTraits, DealDamageToBase, DealDamageToUnit, HealBaseForPlayer, DiscardRandomCardFromHand, DrawCardForPlayer, DrawCardsForPlayer, ResourceTopCardOfDeck, GetUnitsForPlayer, PlayerHasUnitWithAspectInPlay, ReadyUnit, UnitWasDefeatedThisPhase, GetUnitByPlayId, TraitContains, HealUnit, GiveStatModForPhase, GivePowerMod, WhenPlayedLostWithWhenDefeated, UpgradesYouControl, FriendlyUnitsEnteredPlayThisPhase, PreventBaseHealingThisPhase, PlayerControlsCardWithTitle, UnitRemainingHp as UnitRemainingHpOf } from "@/server/engine/core-functions";
 import { Unit } from "@/server/engine/unit";
 import { ArmInvisibleHandDiscount } from "@/server/engine/card-playability";
 import { HasShielded } from "@/server/engine/card-db/keyword-dictionaries.ts/shielded";
-import { GiveTokenUpgrade, CreateSpy, CreateTieFighter, CreateBattleDroid, CreateCloneTrooper, CreateMandalorianToken, GiveAdvantageTokens, CreateXWing, GiveExperienceTokens, CreateBeast } from "@/server/engine/token-helpers";
+import { GiveTokenUpgrade, CreateCreditToken, CreateSpy, CreateTieFighter, CreateBattleDroid, CreateCloneTrooper, CreateMandalorianToken, GiveAdvantageTokens, CreateXWing, GiveExperienceTokens, CreateBeast } from "@/server/engine/token-helpers";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
 
 /**
@@ -65,6 +65,14 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "HMW_228", // Lakeside Shaaks — ready a friendly resource
   "HMW_262", // Mylaya Rider — Beast token + heal 2 from your base
   "HMW_247", // Surveillance Cruiser — draw if an opponent controls an Endor/Kashyyyk/Naboo/Tatooine base
+  "HMW_152", // Babwa Venomor — an opponent creates a Beast token
+  "LAW_055", // Chopper (Spectre Three) — 1 Experience token, or 2 with a Cunning/Vigilance friend
+  "LAW_147", // Jaunty Light Freighter — Experience per different friendly aspect
+  "HMW_189", // Neebray Manta — draw 3 cards
+  "HMW_123", // King Grakchawwaa — resource + ready a card per other friendly Wookiee
+  "LAW_134", // Bib Fortuna (Die Wanna Wanga?) — Credit token with another Underworld unit
+  "IC27_155", // Han Solo (Gamblin' Man) — the random discard when there is no deck to search
+  "HMW_180", // Stormchaser — draw if a Disaster card is in your discard pile (the reveal offer is a prompt)
 ]);
 
 export function WhenPlayedHasAutoEffect(cardId: string): boolean {
@@ -221,6 +229,56 @@ export function resolveWhenPlayedTrigger(
       }
       break;
     }
+    case "HMW_152": // Babwa Venomor — "When Played: An opponent creates a Beast token."
+      CreateBeast(gs, trigger.fromPlayer === 1 ? 2 : 1, log, "HMW_152");
+      break;
+    case "LAW_055": { // Chopper (Spectre Three) — "Give an Experience token to this unit. If you control a
+                      // Cunning or Vigilance unit, give 2 Experience tokens to him instead." Chopper is
+                      // Command/Aggression/Heroism himself, so he never satisfies his own condition.
+      const self055 = trigger.playId ? GetUnitByPlayId(gs, trigger.playId) : undefined;
+      if (!self055) break;
+      const hasCunningOrVigilance055 = [...player.groundArena, ...player.spaceArena]
+        .some(u => CardAspects(u.cardId).some(a => a === "Cunning" || a === "Vigilance"));
+      GiveExperienceTokens(gs, self055, hasCunningOrVigilance055 ? 2 : 1, log, trigger.fromPlayer, "LAW_055");
+      break;
+    }
+    case "LAW_147": { // Jaunty Light Freighter — an Experience token for each DIFFERENT aspect among
+                      // the units you control (itself included — it is already in play).
+      const self147 = trigger.playId ? GetUnitByPlayId(gs, trigger.playId) : undefined;
+      if (!self147) break;
+      const aspects147 = new Set<string>();
+      for (const u of [...player.groundArena, ...player.spaceArena]) for (const a of CardAspects(u.cardId)) aspects147.add(a);
+      GiveExperienceTokens(gs, self147, aspects147.size, log, trigger.fromPlayer, "LAW_147");
+      break;
+    }
+    case "IC27_155": // Han Solo (Gamblin' Man) — "…then discard a random card from your hand." With cards in the
+                     // deck, the search prompt carries the discard (see the deck-search handler); with none
+                     // there is no search, but the discard still follows.
+      if (player.deck.length === 0) DiscardRandomCardFromHand(gs, trigger.fromPlayer, log, "IC27_155");
+      break;
+    case "HMW_189": // Neebray Manta — "When Played: Draw 3 cards." One draw event, not three.
+      DrawCardsForPlayer(gs, log, trigger.fromPlayer, 3);
+      break;
+    case "HMW_123": { // King Grakchawwaa — "For each other friendly Wookiee unit, resource the top card of
+                      // your deck. Ready each card resourced this way." Counted before any card moves.
+      const wookiees123 = [...player.groundArena, ...player.spaceArena]
+        .filter(u => u.playId !== trigger.playId && TraitContains(u.cardId, "Wookiee", trigger.fromPlayer, u.playId)).length;
+      for (let i = 0; i < wookiees123; i++) {
+        if (!ResourceTopCardOfDeck(gs, trigger.fromPlayer, log, "HMW_123", { ready: true })) break; // deck ran out
+      }
+      break;
+    }
+    case "LAW_134": { // Bib Fortuna (Die Wanna Wanga?) — "If you control another Underworld unit, create a Credit token."
+      const other134 = [...player.groundArena, ...player.spaceArena]
+        .some(u => u.playId !== trigger.playId && TraitContains(u.cardId, "Underworld", trigger.fromPlayer, u.playId));
+      if (other134) CreateCreditToken(gs, trigger.fromPlayer, log, "LAW_134");
+      break;
+    }
+    case "HMW_180": // Stormchaser — "…if there's a Disaster card in your discard pile, draw a card." The
+                    // alternative (reveal one from hand) is the prompt in resolveWhenPlayed, offered only
+                    // when the discard pile has none, so the two never both fire.
+      if (player.discard.some(c => CardTraits(c.cardId).includes("Disaster"))) DrawCardForPlayer(gs, log, trigger.fromPlayer);
+      break;
     case "HMW_144": // Howler Pack — "When Played/When Defeated: Create a Beast token."
       CreateBeast(gs, trigger.fromPlayer, log, "HMW_144");
       break;

@@ -235,6 +235,7 @@ export function HasOverwhelm(cardId: string,
     case "HMW_146"://Outer Rim Garrison
     case "HMW_042"://Dooku - Corruption Must Be Eradicated
     case "HMW_049"://Greater Sarlacc
+    case "HMW_152"://Babwa Venomor - Burning Kashyyyk
     case "HMW_139"://Flock of Mynocks
     case "HMW_183"://Nightsister Prodigy
     case "LOF_164"://Wampa

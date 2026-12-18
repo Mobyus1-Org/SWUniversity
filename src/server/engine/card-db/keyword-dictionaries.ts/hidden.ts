@@ -1,5 +1,7 @@
 import { BaseHasTrait, GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, LeaderAbilitiesIgnored, TraitContains, ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
+import { Unit } from "@/server/engine/unit";
+import { CardIsUnique } from "@/server/engine/card-db/generated";
 
 export function HasHidden(cardId: string, playId?: string, player?: PlayerId, isRecursion = false): boolean
 {
@@ -32,6 +34,10 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
       case "LOF_132"://Grand Inquisitor LOF
         if(TraitContains(u.cardId, "Inquisitor", player)) return true;
         break;
+      case "HMW_162"://Teebo — "Other friendly Ewok units gain Hidden."
+        if (u.playId !== playId && TraitContains(cardId, "Ewok", player, playId)
+            && !Unit.FromInterface(u).LostAbilities()) return true;
+        break;
       default: break;
     }
   }
@@ -39,6 +45,8 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
   switch (cardId) {
     case "HMW_176"://Village Troublemaker — "While you control an Endor base" (Saboteur too)
       return player !== undefined && BaseHasTrait(player, "Endor");
+    case "HMW_104"://Garnac — "While an opponent controls a <uq> unit, this unit gains Hidden."
+      return player !== undefined && GetUnitsForPlayer(player === 1 ? 2 : 1).some(u => CardIsUnique(u.cardId));
     case "ASH_008"://Moff Gideon (deployed) — gains Hidden if an Imperial unit in your discard
                    //pile has it. Printed keywords only.
       return player !== undefined && ImperialUnitInDiscardHasKeyword(player, c => HasHidden(c));
@@ -119,6 +127,10 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
     case "IC27_141": // reprint of LOF_181
     case "IC27_106"://Kylo Ren - Relentless
     case "IC27_107"://Aurra Sing - Getting Even
+    case "ASH_255"://Anakin Skywalker - You Were Right About Me
+    case "HMW_162"://Teebo - Striped Hunter
+    case "HMW_200"://Rish Loo - Traitorous Minister
+    case "LAW_063"://L3-37 - Radical Instigator
       return true;
     default: break;
   }

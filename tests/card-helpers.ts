@@ -526,6 +526,10 @@ export const Cards = {
       firstLight: "SHD_036",
     },
     jtl: {
+      radiantViiAmbassadorsArrival: "JTL_226",   // -1/-0 per damage on enemies; 5 indirect
+      kimogilaHeavyFighter: "JTL_222",   // 3 indirect, exhaust damaged units
+      rafaMartezShrewdSister: "JTL_219",   // 1 dmg friendly + ready resource
+      dorneanGunship: "JTL_116",   // indirect = Vehicles
       uWingLander: "JTL_070", // 2/2 Space — WP: 3 XP on itself; completes an attack: move an upgrade
       shuttleTydirium: "JTL_200", // 2/4 Space — On Attack: discard top card; odd cost: XP
       deathSpaceSkirmisher: "JTL_217", // 3/3 Space — WP: with another space unit, may exhaust a unit
@@ -720,6 +724,7 @@ export const Cards = {
       dooku: "LOF_211",
     },
     twi: {
+      b1AttackPlatform: "TWI_133",      // 5/2 Ground Separatist/Droid/Trooper, cost 3, no text
       ahsokaTanoUnit: "TWI_194",           // Jedi unit — Ahsoka Tano by title
       calculatingMagnaGuard: "TWI_033",   // 3/4 Ground — WP / friendly unit defeated: Sentinel this phase
       morganElsbethKeeper: "TWI_035",     // 3/6 Ground — Restore 1; OA: may defeat another friendly unit → draw
@@ -804,6 +809,7 @@ export const Cards = {
       clone: "TWI_116",
     },
     sec: {
+      imperialDarkTrooper: "SEC_080",   // 3/3 Ground Imperial/Droid/Trooper, cost 2, no text
       craitVeteran: "SEC_251", // 4/3 Ground Resistance/Trooper, cost 3, no text
       jarJarBinksMesaPropose: "SEC_111", // 2/1 Ground, cost 2 — WP: may give another friendly unit +2/+2; Plot
       queenAmidala: "SEC_101", // Championing Her People — 5/3 Ground, Naboo/Official
@@ -859,6 +865,17 @@ export const Cards = {
       synaraSan: "SEC_225",
     },
     law: {
+      targetTagger: "LAW_157",   // may attack, Bounty Hunter +2/+0
+      profiteeringHunter: "LAW_151",   // another friendly +1/+1
+      jauntyLightFreighter: "LAW_147",   // XP per aspect
+      r2d2PartOfThePlan: "LAW_145",   // top 5 shares aspect
+      intimidatorCitadelOverwatch: "LAW_140",   // resources -> Credits
+      syndicateSpiceRunner: "LAW_136",   // top 3 Underworld
+      bibFortunaDieWannaWanga: "LAW_134",   // Credit with another Underworld
+      industriousTeam: "LAW_124",   // may defeat <=4 HP unit
+      maxReboBandJatzWailers: "LAW_071",   // regroup Credit
+      l337RadicalInstigator: "LAW_063",   // Hidden; search Droids
+      chopperSpectreThree: "LAW_055",   // Raid 1; Experience
       defiantHammerhead: "LAW_062", // 6/6 Space — On Attack: +4/+0 then defeat itself
       asajjVentressReluctantHunter: "LAW_061", // 3/3 Ground — WP: may ready another Bounty Hunter
       jangoFettWilyMercenary: "LAW_087", // 6/5 Ground — Shielded; On Attack (upgraded): exhaust an enemy
@@ -950,6 +967,8 @@ export const Cards = {
       lattsRazziDeadlyWhipmaster: "LAW_039",  // 2/1 Ground — WP: Shield or XP, then damage = power to enemy ground
     },
     ash: {
+      wookieeChieftain: "ASH_175",   // 4/6 Ground Wookiee, not unique — a Wookiee fixture that never trips the unique rule
+      anakinYouWereRightAboutMe: "ASH_255",   // Hidden, Saboteur; Shield another friendly unit
       deathTrooperSquad: "ASH_242", // 5/4 Ground Villainy, no abilities
       enoch: "ASH_027",
       pazVizslaBrighterFuture: "ASH_028",
@@ -1120,6 +1139,23 @@ export const Cards = {
       scoutingTieFighter: "IBH_075", // 2/2 Space Villainy, no abilities — cheap discard-replay fodder
     },
     hmw: {
+      separatistHarbinger: "HMW_244",   // opponent chooses; may deal 2
+      dragonboatFreighter: "HMW_231",   // may Weakness; unique -> exhaust
+      rishLooTraitorousMinister: "HMW_200",   // Hidden; steal Weakened enemy until regroup
+      cidScalebackCantBeTrusted: "HMW_197",   // opponent picks own unit for Weakness
+      qimirEveryoneHasAWeakness: "HMW_196",   // WD: discard top, non-Villainy -> Weakness
+      neebrayManta: "HMW_189",   // draw 3
+      aggrocrab: "HMW_184",   // 1 less with initiative
+      stormchaser: "HMW_180",   // Disaster reveal -> draw
+      teeboStripedHunter: "HMW_162",   // Hidden; other Ewoks Hidden
+      babwaVenomor: "HMW_152",   // Overwhelm; opponent creates a Beast
+      lifetreeCaravan: "HMW_136",   // 3+ units: may resource
+      kingGrakchawwaa: "HMW_123",   // resource + ready per other Wookiee
+      garnacLetTheHuntBegin: "HMW_104",   // Hidden vs unique; WAE attack
+      starlitPurrgil: "HMW_092",   // Restore 2; may exhaust a unit
+      peltaReliefFrigate: "HMW_091",   // heal base + unit
+      radiantViiNegotiatingForNaboo: "HMW_079",   // may take 3 to gain a Shield
+      akobaRestlessRaider: "HMW_052",   // Raid 1; +2/+0 for the phase
       infernoSquad: "HMW_202", // We Can Grieve Later — 3/6 Ground, WP/WD: may deal 1 + Weakness
       captainTarpals: "HMW_254", // 0/2 Ground — Shielded, Raid 2; a 0-power unit for the power floor
       adamantEwoks: "HMW_177",      // 3/2 Ground
@@ -1234,6 +1270,8 @@ export const Cards = {
       wrecker: "HMW_263",
     },
     ic27: {
+      morganElsbethTalesBasedOnTruths: "IC27_179",   // On Attack reveal top; 6+ draw else discard
+      hanSoloGamblinMan: "IC27_155",   // Saboteur; search top 10, discard random
       concordDawnInterceptors: "IC27_036", // reprint of SHD_042 — Sentinel; +2/+0 while defending
       munificentFrigate: "IC27_051", // reprint of JTL_069 — vanilla 4/7 Space
       knightOfRen: "IC27_061", // reprint of LOF_084 — vanilla 4/4 Ground
@@ -1410,6 +1448,7 @@ export const Cards = {
       secondChance: "SHD_053",
     },
     jtl: {
+      superheavyIonCannon: "JTL_227",   // Capital/Transport; On Attack exhaust + indirect
       twinLaserTurret: "JTL_172",
       dorsalTurret: "JTL_120",
       jarekYeager: "JTL_109",
@@ -1489,6 +1528,8 @@ export const Cards = {
       targetedForRemoval: "LAW_141", // Condition — attached unit gains WD: opponent creates Credits = its cost
     },
     hmw: {
+      gaderffiiStick: "HMW_235",   // non-Vehicle, power <= 3
+      chewbaccasBowcaster: "HMW_127",   // non-Vehicle; Chewbacca resource
       allianceShieldGenerator: "HMW_081", // Fortify — prevents a 5+ damage hit on your base
       trapField: "HMW_171",              // Fortify — 3 damage to a ground unit entering play
       bestialBond: "HMW_038",            // +2/+2 Innate — Beast token on a Creature or Force host
@@ -1653,6 +1694,11 @@ export const Cards = {
       consolidationOfPower: "TWI_089",
     },
     jtl: {
+      sweepTheArea: "JTL_233",   // bounce up to 2 combined cost 3
+      barrelRoll: "JTL_228",   // attack with space unit, then exhaust space unit
+      catAndMouse: "JTL_195",   // exhaust enemy, ready friendly
+      lightspeedAssault: "JTL_127",   // defeat friendly space, damage enemy space
+      closeTheShieldGate: "JTL_074",   // prevent next damage to base
       commencePatrol: "JTL_205", // Put a discard-pile card on the bottom of its deck, then X-Wing
       coordinatedFront: "JTL_253", // +2/+2 ground and/or space
       evasiveManeuver: "JTL_262", // Exhaust a unit
@@ -1749,6 +1795,10 @@ export const Cards = {
       chooseYourPath: "ASH_257",
     },
     law: {
+      commonCause: "LAW_167",   // +1/+1 per aspect
+      displayPiece: "LAW_103",   // defeat enemy, controller resources it
+      rhydoniumDetonation: "LAW_096",   // each may bounce, defeat all
+      tearThisShipApart: "LAW_066",   // play opponent resource free
       commenceTheFestivities: "LAW_202", // attack: Saboteur; +2/+0 if you control fewer resources
       collateralDamage: "LAW_208", // Deal 2, then deal 2 to a base or another unit in same arena
       thatsARock: "LAW_206", // Deal 1; when discarded from hand or deck, may deal 1
@@ -1799,6 +1849,7 @@ export const Cards = {
       improvisedDetonation: "IBH_021", improvisedDetonationB: "IBH_030",
     },
     hmw: {
+      newTactics: "HMW_218",   // top or bottom of deck
       runAmok: "HMW_194",           // Create a Beast; 1 damage to a friendly ground unit and 1 to an enemy ground unit
       maim: "HMW_207",              // 1 damage to a unit and exhaust it
       exploitConfidence: "HMW_238", // Return a non-leader unit with 6+ power to its owner's hand

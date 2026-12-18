@@ -1,6 +1,6 @@
 import { Unit } from "@/server/engine/unit";
 import { law185Offer, law195Offer } from "@/server/engine/actions/when-played";
-import { AbilityTargetPending, DeckSearchPending, MillPending, PendingResolution, SpreadDamagePending, SpreadTokensPending } from "@/server/engine/pending-resolution";
+import { AbilityOptionPending, AbilityTargetPending, DeckSearchPending, MillPending, PendingResolution, SpreadDamagePending, SpreadTokensPending } from "@/server/engine/pending-resolution";
 import { PlayerId } from "@/lib/engine/core-models";
 import { UnitImmuneToEnemyBounce, AhsokasLightsabersOffer, BogaDiscardPick, WhenDefeatedAbilitiesSuppressed, buildAnnihilatorOffer, UnitTraits, AllUnits, HealBaseForPlayer, CanDisclose, DealDamageToBase, CaptureVictimsExistFor, IsLeaderUnit, DefeatableUpgradePlayIds, DrawCardForPlayer, DrawCardsForPlayer, GetGame, GetGameState, GetPlayer, GetUnitsForPlayer, HasTheForce, InitiativePlayer, UnitsWithAspect, mandatoryTarget, mandatoryUnitTarget, optionalTarget, buildTakeControlOfUpgrade, CreateForceToken, GrantPlayFromDiscardThisPhase, searchDeck, buildPurrgilUltraOffer, TraitContains, buildThrawnExperience, negotiatorResourceShuffle, ProfundityChoice, SavageOpressChoice } from "@/server/engine/core-functions";
 import { ArmInvisibleHandDiscount } from "@/server/engine/card-playability";
@@ -444,6 +444,22 @@ function resolveOwnWhenDefeated(
       GrantPlayFromDiscardThisPhase(game109.currentGameState, unit.owner as PlayerId, unit.playId, true, "HMW_109");
       game109.gameLog.push(`${CardTitle("HMW_109")}: may be played from the discard pile for free this phase.`);
       return null;
+    }
+    case "HMW_196": { // Qimir (Everyone Has a Weakness) — "You may discard the top card of your deck. If it's
+                      // not Villainy, give a Weakness token to an enemy unit." With no card on top there
+                      // is nothing to discard, so nothing to offer.
+      const game196 = GetGame();
+      if (!game196 || GetPlayer(game196.currentGameState, player).deck.length === 0) return null;
+      return {
+        type: "ability-option",
+        cardId: "HMW_196",
+        player,
+        helperText: "Discard the top card of your deck? If it's not Villainy, give a Weakness token to an enemy unit.",
+        yesLabel: "Discard",
+        noLabel: "Skip",
+        onYes: null,
+        continuation: null,
+      } satisfies AbilityOptionPending;
     }
     case "HMW_087": { // Venomous Wyyyshokk — "When Defeated: You may give a Weakness token to a
                       // damaged unit." Either side's.

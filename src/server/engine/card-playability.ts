@@ -727,7 +727,13 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - nextUnderworldUnitDiscount(game, player, cardId)
     - jtlConditionalSelfDiscount(game, player, cardId)
     - nextResistanceCardDiscount(game, player, cardId)
+    - aggrocrabDiscount(game, player, cardId)
   );
+}
+
+/** HMW_184 Aggrocrab — "While you have the initiative, this unit costs 1 resource less to play." */
+function aggrocrabDiscount(game: GameState, player: PlayerId, cardId: string): number {
+  return cardId === "HMW_184" && game.initiativePlayer === player ? 1 : 0;
 }
 
 /**

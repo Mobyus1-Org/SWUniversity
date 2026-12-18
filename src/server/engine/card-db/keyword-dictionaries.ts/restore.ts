@@ -187,6 +187,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     case "HMW_088": amount += 1; break;//Numa - Still Fighting
     case "HMW_076": amount += 1; break; //Yanna - Sanctuary Elder
     case "HMW_106": amount += 1; break; //Secessionist Convert
+    case "HMW_092": amount += 2; break; //Starlit Purrgil
     case "HMW_120": amount += 2; break; //Auzituck Avenger
     case "HMW_132": amount += 1; break; //Tibidee Mate
     case "HMW_269": amount += 2; break; //Friendly Eopie

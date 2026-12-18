@@ -675,6 +675,8 @@ export interface ChooseIndirectTargetPending {
   totalDamage: number;
   /** JTL_218 Guerilla Soldier: carried through to the IndirectDamagePending this becomes. */
   readyUnitIfBaseDamaged?: string;
+  /** JTL_222 Kimogila Heavy Fighter: "Exhaust each unit damaged this way" — carried to the IndirectDamagePending. */
+  exhaustDamagedUnits?: boolean;
   sourcePlayId?: string;
   /**
    * Carried through to the IndirectDamagePending this becomes. Required for any indirect effect
@@ -705,6 +707,8 @@ export interface IndirectDamagePending {
   drawIfBaseDamaged?: boolean;
   /** JTL_218 Guerilla Soldier: "If a base is damaged this way, ready this unit" — the playId to ready. */
   readyUnitIfBaseDamaged?: string;
+  /** JTL_222 Kimogila Heavy Fighter: "Exhaust each unit damaged this way." */
+  exhaustDamagedUnits?: boolean;
   continuation: PendingResolution | null;
 }
 

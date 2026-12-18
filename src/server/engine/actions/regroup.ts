@@ -4,7 +4,7 @@ import type { PendingResolution } from "@/server/engine/pending-resolution";
 import { CardArena, CardTitle } from "@/server/engine/card-db/generated";
 import { AfterNonCombatUnitDamage, DealDamageToBase, DefeatResource, DrawCardForPlayer, QueueWhenDiscardedTrigger, ReadyUnit, DealDamageToUnit } from "@/server/engine/core-functions";
 import { Unit } from "@/server/engine/unit";
-import { RecordEnteredPlay } from "@/server/engine/token-helpers";
+import { RecordEnteredPlay, CreateCreditToken } from "@/server/engine/token-helpers";
 
 function ps(gs: GameState, player: PlayerId): PlayerState {
   return player === 1 ? gs.player1 : gs.player2;
@@ -103,6 +103,10 @@ function resolveRegroupStartUnitAbilities(gs: GameState, log: string[]): void {
         unit.damage += selfDamage;
         AfterNonCombatUnitDamage(gs, unit, selfDamage);
         log.push(`${CardTitle(unit.cardId)}: took ${selfDamage} damage as the regroup phase started.`);
+      }
+      // LAW_071 The Max Rebo Band — "When the regroup phase starts: Create a Credit token."
+      if (unit.cardId === "LAW_071" && !Unit.FromInterface(unit).LostAbilities()) {
+        CreateCreditToken(gs, unit.controller as PlayerId, log, "LAW_071");
       }
       for (const upg of unit.upgrades) {
         const baseDamage = REGROUP_START_BASE_DAMAGE_UPGRADES[upg.cardId];
