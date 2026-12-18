@@ -584,6 +584,8 @@ export function resolveWhenPlayed(
       return searchDeck(cardId, player, 10, "draw", { maxChoices: 1 });
     case "LAW_136": // Syndicate Spice Runner — "Search the top 3 cards of your deck for an Underworld unit, reveal it, and draw it."
       return searchDeck(cardId, player, 3, "draw", { filter: { type: "Unit", trait: "Underworld" }, maxChoices: 1 });
+    case "HMW_085": // Remote Scout — "Search the top 8 cards of your deck for an upgrade, reveal it, and draw it."
+      return searchDeck(cardId, player, 8, "draw", { filter: { type: "Upgrade" }, maxChoices: 1 });
     case "LAW_145": // R2-D2 (Part of the Plan) — "Search the top 5 cards for a unit that shares an aspect with a friendly unit."
       return searchDeck(cardId, player, 5, "draw", {
         filter: { type: "Unit", anyAspect: [...DistinctAspectsAmongUnits(player)] }, maxChoices: 1,

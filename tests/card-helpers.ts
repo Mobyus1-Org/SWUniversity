@@ -1139,6 +1139,7 @@ export const Cards = {
       scoutingTieFighter: "IBH_075", // 2/2 Space Villainy, no abilities — cheap discard-replay fodder
     },
     hmw: {
+      remoteScout: "HMW_085",           // WP: search top 8 for an upgrade, draw it
       separatistHarbinger: "HMW_244",   // opponent chooses; may deal 2
       dragonboatFreighter: "HMW_231",   // may Weakness; unique -> exhaust
       rishLooTraitorousMinister: "HMW_200",   // Hidden; steal Weakened enemy until regroup
