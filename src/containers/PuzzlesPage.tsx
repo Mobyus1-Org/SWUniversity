@@ -25,6 +25,7 @@ import type { EngineContext } from "@/server/engine/pending-resolution";
 import { CardIsLeader } from "@/server/engine/core-functions";
 import { LeaderUnitSideOf } from "@/server/engine/card-db/double-sided-leaders";
 import { CardIsPlayable, DiscardPlayableCards, ResourceIsSmuggleable } from "@/server/engine/card-playability";
+import { PeekableTopCard } from "@/server/engine/top-deck-peek";
 
 
 // ---------------------------------------------------------------------------
@@ -1430,6 +1431,8 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
 
   const latestEnemyDiscard = opponent.discard.length > 0 ? opponent.discard[0] : null;
   const latestPlayerDiscard = player.discard.length > 0 ? player.discard[0] : null;
+  // HMW_205 Intelligence Agency: your base lets you look at the top card of your deck at any time.
+  const peekedTopCard = PeekableTopCard(player);
   const isNameCardPrompt = resolutionNeeded?.type === "Target" && (resolutionNeeded.fromChoices?.length ?? 0) > 0;
   const hasPrompt = resolutionNeeded?.type === "Option" || resolutionNeeded?.type === "Trigger" || resolutionNeeded?.type === "Player" || resolutionNeeded?.type === "DeckSearch" || resolutionNeeded?.type === "PeekHand" || resolutionNeeded?.type === "ViewCards" || isNameCardPrompt;
   const hasPlotPrompt = resolutionNeeded?.type === "Plot";
@@ -2219,10 +2222,18 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
                   value={<span className="text-2xl font-black leading-none">{player.supplemental.creditTokens ?? 0}</span>}
                 />
                 <ZoneStatPanel
-                  title="Deck"
-                  media={player.deck.length > 0
-                    ? <CardRatioImage primarySrc="/assets/SWUniversity_Cardback.png" alt="Deck" />
-                    : <div className="rounded-md border border-dashed border-white/10 bg-black/20" style={{ aspectRatio: "716 / 1000" }} />}
+                  title={peekedTopCard ? "Deck · Top Card" : "Deck"}
+                  media={peekedTopCard
+                    ? <CardRatioImage
+                        primarySrc={getCardImageLink(peekedTopCard.cardId)}
+                        fallbackSrc={getSWUDBImageLink(peekedTopCard.cardId)}
+                        alt={`Top of your deck: ${CardTitle(peekedTopCard.cardId)}`}
+                        onPreviewStart={(opts) => handlePreviewStart({ imageId: peekedTopCard.cardId, cardId: peekedTopCard.cardId, label: CardTitle(peekedTopCard.cardId) }, opts)}
+                        onPreviewEnd={handlePreviewEnd}
+                      />
+                    : player.deck.length > 0
+                      ? <CardRatioImage primarySrc="/assets/SWUniversity_Cardback.png" alt="Deck" />
+                      : <div className="rounded-md border border-dashed border-white/10 bg-black/20" style={{ aspectRatio: "716 / 1000" }} />}
                   value={pileCountValue(player.deck.length)}
                 />
                 <ZoneStatPanel

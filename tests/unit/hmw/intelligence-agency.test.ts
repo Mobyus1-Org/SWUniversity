@@ -10,8 +10,8 @@ import { HasFortify } from "@/server/engine/card-db/keyword-dictionaries.ts/fort
 //   "When Played: Look at an opponent's hand. You may discard a card from it. If you do, they
 //    draw a card."
 //
-// The base's "look at the top card at any time" is a hidden-information view the engine has no
-// state for, so it is NOT implemented (see the batch summary). Everything else is covered here.
+// The base's "look at the top card at any time" is not game state — it is a view rule, covered in
+// tests/unit/engine/top-deck-peek.test.ts (PeekableTopCard, which the Puzzles UI renders from).
 
 const AGENCY = Cards.upgrades.hmw.intelligenceAgency;
 const MARINE = Cards.units.sor.battlefieldMarine;
