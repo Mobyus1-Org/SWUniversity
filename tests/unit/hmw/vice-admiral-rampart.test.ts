@@ -382,6 +382,36 @@ describe("HMW_060 Vice Admiral Rampart", () => {
       expect(prompt(g)?.type).toBe("Option"); // Bacta Tank's own discard pick still follows
     });
 
+    it("accepting: Rampart, now in the discard, is a legal Bacta Tank target — he can fetch himself back", async () => {
+      const g = new GameTestAdapter();
+      g.loadNewState(bactaBoard().Build());
+
+      await useBacta(g);
+      await g.chooseYesAsync(1);
+
+      const labels = (prompt(g) as { optionLabels?: string[] } | undefined)?.optionLabels ?? [];
+      expect(labels).toContain("Vice Admiral Rampart");
+      expect(labels).toContain("Dinosaur Turtle");
+
+      const rampartCard = g.state.player1.discard.find(c => c.cardId === RAMPART)!;
+      await g.dispatchAsync(1, "choose-option", { option: rampartCard.playId });
+
+      expect(g.state.player1.deck[g.state.player1.deck.length - 1].cardId).toBe(RAMPART); // on top
+      expect(g.state.player1.discard.some(c => c.cardId === RAMPART)).toBe(false);
+      expect(baseUpgrade(g, 1, BACTA)).toBeDefined(); // and the Tank is still there for another go
+    });
+
+    it("declining: Rampart stays in play, so he is NOT offered as a target", async () => {
+      const g = new GameTestAdapter();
+      g.loadNewState(bactaBoard().Build());
+
+      await useBacta(g);
+      await g.chooseNoAsync(1);
+
+      const labels = (prompt(g) as { optionLabels?: string[] } | undefined)?.optionLabels ?? [];
+      expect(labels).not.toContain("Vice Admiral Rampart");
+    });
+
     it("declining: Bacta Tank is defeated as the cost and its effect resolves", async () => {
       const g = new GameTestAdapter();
       g.loadNewState(bactaBoard().Build());

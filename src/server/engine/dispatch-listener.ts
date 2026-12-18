@@ -2046,6 +2046,22 @@ function payBaseUpgradeActionCost(
   }
 }
 
+/** HMW_037 Bacta Tank's pick list: the non-Vehicle units in the player's discard right now. */
+function bactaRecurOptions(player: PlayerId): ChooseOnePending["options"] {
+  return BactaTankTargets(player).map(t => ({ id: t.playId, label: CardTitle(t.cardId) ?? t.cardId }));
+}
+
+/**
+ * Bacta Tank's pick list is built when the Action is activated, but if HMW_060 Rampart then dies
+ * in place of the Tank (paying its cost), he is in the discard by the time the effect resolves —
+ * and "a non-Vehicle unit from your discard pile" includes him. Rebuilds the list in place.
+ */
+function refreshBactaRecurOptions(pending: PendingResolution | null | undefined): void {
+  if (pending?.type === "choose-one" && pending.cardId === "HMW_037_recur") {
+    pending.options = bactaRecurOptions(pending.player);
+  }
+}
+
 /** The prompt each upgrade-hosted Action raises once its cost is paid. */
 function resolveBaseUpgradeAction(
   game: GameState,
@@ -2054,15 +2070,9 @@ function resolveBaseUpgradeAction(
 ): PendingResolution | null {
   switch (cardId) {
     case "HMW_037": { // Bacta Tank — put a non-Vehicle unit from your discard on top of your deck.
-      const targets = BactaTankTargets(player);
-      if (targets.length === 0) return null;
-      return {
-        type: "choose-one",
-        cardId: "HMW_037_recur",
-        player,
-        options: targets.map(t => ({ id: t.playId, label: CardTitle(t.cardId) ?? t.cardId })),
-        continuation: null,
-      } satisfies ChooseOnePending;
+      const options = bactaRecurOptions(player);
+      if (options.length === 0) return null;
+      return { type: "choose-one", cardId: "HMW_037_recur", player, options, continuation: null } satisfies ChooseOnePending;
     }
     case "HMW_172": { // Heavy Ion Cannon — deal 2 damage to a unit. Any unit, either side.
       const units172 = GetAllUnits(game);
@@ -13803,6 +13813,7 @@ function applyAbilityOptionEffect(
       const saved060 = FindUpgradeByPlayId(pending.replacedUpgradePlayId!);
       log.push(`${CardTitle("HMW_060")}: defeated instead of ${CardTitle(saved060?.cardId ?? "")}.`);
       const chain060 = defeatUnitsInOrder(game, log, [rampart060.playId], pending.continuation ?? null);
+      refreshBactaRecurOptions(pending.continuation); // he is a legal Bacta Tank target now
       return resolveAfterBaseUpgradeDefeat(game, log, pending.thenDealDamage, chain060);
     }
     case "SEC_264": { // Clandestine Connections Yes — pay 2, then deal 2 to a base
