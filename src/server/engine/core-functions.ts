@@ -25,6 +25,23 @@ export function GetGame(): Game | null {
   return activeGame;
 }
 
+/**
+ * Runs `fn` with `state` as the ambient game, but only when none is set. The engine's helpers
+ * (TraitContains → LeaderShowsUnitSide, UnitArenaOf, …) read the game through GetGame(); the server
+ * always has one, the browser never does. A pure view-model query the page runs at render time
+ * (CardIsPlayable, …) wraps itself in this so it works in both — and an ambient game the server
+ * already set is left alone, never swapped or cleared.
+ */
+export function WithAmbientGame<T>(state: GameState, fn: () => T): T {
+  if (activeGame) return fn();
+  activeGame = { id: "", currentGameState: state, gameStateHistory: [], gameLog: [] };
+  try {
+    return fn();
+  } finally {
+    activeGame = null;
+  }
+}
+
 export function GetGameState(): GameState {
   const g = GetGame();
   if (!g) throw new Error("Game not found");

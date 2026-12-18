@@ -983,8 +983,11 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
 
   /** Fortify upgrades on your own base that print their own Action (HMW_037 Bacta Tank). */
   const handleUpgradeAction = React.useCallback((playId: string) => {
+    // Like every other action starter: not while a prompt is open (it would replace the pending
+    // choice, e.g. Bacta Tank's own heal / The Tarkin Doctrine's exhaust prompt on play).
+    if (isResolving || resolutionNeeded) return;
     void sendDispatch(createDispatch("use-ability", { playId }));
-  }, [sendDispatch]);
+  }, [isResolving, resolutionNeeded, sendDispatch]);
 
   const handleBaseClick = React.useCallback((player: PlayerId) => {
     if (isResolving) return;
@@ -1397,6 +1400,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
   // Clickable if deploy is still available (even exhausted) OR ability is ready
   const uiCanClickLeader = !resolutionNeeded && !isGameOver && !player.leader.deployed &&
     (player.leader.ready || !player.leader.epicActionUsed);
+  const uiCanUseBaseUpgradeAction = !resolutionNeeded && !isGameOver;
   const uiCanClickBase = !resolutionNeeded && !isGameOver &&
     ((BASES_WITH_EPIC_ACTION.has(player.base.cardId) && !player.base.epicActionUsed)
       || BASES_WITH_LIMITED_ACTION.has(player.base.cardId));
@@ -1913,7 +1917,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
                     epicUsed={player.base.epicActionUsed}
                     forceToken={player.supplemental.forceToken}
                   />{spreadBaseControls("player1.base")}
-                  <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} onUseUpgradeAction={handleUpgradeAction} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
+                  <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} onUseUpgradeAction={uiCanUseBaseUpgradeAction ? handleUpgradeAction : undefined} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
                   </div>
                 </div>
               </div>
@@ -2095,7 +2099,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
                     epicUsed={player.base.epicActionUsed}
                     forceToken={player.supplemental.forceToken}
                   />{spreadBaseControls("player1.base")}
-                  <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} onUseUpgradeAction={handleUpgradeAction} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
+                  <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} onUseUpgradeAction={uiCanUseBaseUpgradeAction ? handleUpgradeAction : undefined} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
                   </div>
                 </div>
                 <div className="hidden xl:space-y-2 xl:block">
@@ -2113,7 +2117,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
                       forceToken={player.supplemental.forceToken}
                     />
                     {spreadBaseControls("player1.base")}
-                    <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} onUseUpgradeAction={handleUpgradeAction} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
+                    <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} onUseUpgradeAction={uiCanUseBaseUpgradeAction ? handleUpgradeAction : undefined} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
                   </div>
                   {!player.leader.deployed ? <CardVisual
                     cardId={player.leader.cardId}

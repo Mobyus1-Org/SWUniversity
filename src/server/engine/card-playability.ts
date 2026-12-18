@@ -6,7 +6,7 @@ import { UpgradeEligibleTargets, PilotingEligibleVehicles, IsPilotUpgrade } from
 import { ExploitAmount } from "@/server/engine/card-db/keyword-dictionaries.ts/exploit";
 import { PilotingCost } from "@/server/engine/card-db/keyword-dictionaries.ts/piloting";
 import { Unit } from "@/server/engine/unit";
-import { UsableCreditTokens, INDIRECT_DEALT_THIS_PHASE, LeaderAbilitiesIgnored, LeaderSideAspects, LeaderSideTraits, LeaderSideTitle, TraitContains, UnitTitle, UnitTraits } from "@/server/engine/core-functions";
+import { UsableCreditTokens, INDIRECT_DEALT_THIS_PHASE, LeaderAbilitiesIgnored, LeaderSideAspects, LeaderSideTraits, LeaderSideTitle, TraitContains, UnitTitle, UnitTraits, WithAmbientGame } from "@/server/engine/core-functions";
 import { HasFortify } from "@/server/engine/card-db/keyword-dictionaries.ts/fortify";
 import { SmuggleCost, SmuggleAspects } from "@/server/engine/card-db/keyword-dictionaries.ts/smuggle";
 import { SharesKeyword } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
@@ -263,6 +263,10 @@ export function DiscardPlayCost(game: GameState, player: PlayerId, cardId: strin
 /** The cards `player` could play from their discard pile right now: permitted, affordable, and
  * (for an upgrade) with somewhere to attach. */
 export function DiscardPlayableCards(game: GameState, player: PlayerId): { playId: string; cardId: string; cost: number }[] {
+  return WithAmbientGame(game, () => discardPlayableCards(game, player));
+}
+
+function discardPlayableCards(game: GameState, player: PlayerId): { playId: string; cardId: string; cost: number }[] {
   const p = player === 1 ? game.player1 : game.player2;
   const other = player === 1 ? game.player2 : game.player1;
   // The other player's pile only ever offers cards a grant opened up to this player.
@@ -927,7 +931,11 @@ export function effectiveSmuggleCost(
   return best === null ? null : best + raddusTax(game, player, cardId);
 }
 
-export function ResourceIsSmuggleable(
+export function ResourceIsSmuggleable(game: GameState, player: PlayerId, resource: Resource): boolean {
+  return WithAmbientGame(game, () => resourceIsSmuggleable(game, player, resource));
+}
+
+function resourceIsSmuggleable(
   game: GameState,
   player: PlayerId,
   resource: Resource,
@@ -1066,7 +1074,12 @@ export function FriendlyDamageDiscountRange(
   return min <= max ? { min, max } : null;
 }
 
+/** Safe to call from the browser, where no ambient game is set (see WithAmbientGame). */
 export function CardIsPlayable(game: GameState, player: PlayerId, cardId: string, costDelta = 0): boolean {
+  return WithAmbientGame(game, () => cardIsPlayable(game, player, cardId, costDelta));
+}
+
+function cardIsPlayable(game: GameState, player: PlayerId, cardId: string, costDelta: number): boolean {
   if (regionalGovernorBlocks(game, player, cardId)) return false;
 
   const p = player === 1 ? game.player1 : game.player2;
