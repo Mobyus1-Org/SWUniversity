@@ -25,6 +25,7 @@ import {
   CardTitle,
   CardType,
   AllCardTraits,
+  CardTraits,
 } from "@/server/engine/card-db/generated";
 import { HasKeyword } from "@/server/engine/card-db/dictionaries";
 import { HasOverwhelm } from "@/server/engine/card-db/keyword-dictionaries.ts/overwhelm";
@@ -8849,6 +8850,10 @@ function attachChosenUpgrade(
   if (basePlayer !== null) {
     const hostBase = GetPlayer(game, basePlayer).base;
     hostBase.upgrades ??= [];
+    // HMW_206 The Tarkin Doctrine grants its base "When you play a Fortification upgrade: Exhaust
+    // an enemy unit". Read BEFORE the push so a Doctrine entering play can't trigger itself
+    // (it is trait "Law" anyway, but the order keeps the rule independent of that).
+    const doctrineWasAttached = hostBase.upgrades.some(u => u.cardId === "HMW_206");
     hostBase.upgrades.push({
       cardId: pending.upgradeCardId,
       playId: nextPlayId(game),
@@ -8866,18 +8871,43 @@ function attachChosenUpgrade(
       DrawCardsForPlayer(game, log, pending.player, 1);
     }
 
+    // The Doctrine's reaction runs AFTER the played upgrade's own When Played, so it is the tail
+    // of whatever prompt that ability raises.
+    const enemyIds = GetUnitsForPlayer(GetOtherPlayer(pending.player)).map(u => u.playId);
+    const doctrineReaction: PendingResolution | null =
+      doctrineWasAttached && CardTraits(pending.upgradeCardId).includes("Fortification") && enemyIds.length > 0
+        ? mandatoryTarget("HMW_206_exhaust", pending.player, enemyIds)
+        : null;
+
+    let basePrompt: PendingResolution | null = doctrineReaction;
     if (pending.upgradeCardId === "HMW_037") {
       const healable037 = AllUnits().filter(
         u => !TraitContains(u.cardId, "Vehicle", u.controller, u.playId),
       );
-      if (healable037.length > 0) {
-        const heal037 = mandatoryTarget("HMW_037_heal", pending.player, healable037.map(u => u.playId));
-        updateDefeatedPlayers(game);
-        return { response: resolutionResponse(pendingToResolution(heal037, game)), pending: heal037, stateChanged: true };
-      }
+      if (healable037.length > 0) basePrompt = mandatoryTarget("HMW_037_heal", pending.player, healable037.map(u => u.playId), doctrineReaction);
+    }
+    // HMW_205 Intelligence Agency: "Look at an opponent's hand. You may discard a card from it. If
+    // you do, they draw a card." An empty hand has nothing to look at, so no prompt.
+    if (pending.upgradeCardId === "HMW_205" && GetPlayer(game, GetOtherPlayer(pending.player)).hand.length > 0) {
+      basePrompt = {
+        type: "peek-hand",
+        peekingPlayer: pending.player,
+        targetPlayer: GetOtherPlayer(pending.player),
+        mustDiscard: true,
+        optionalDiscard: true,
+        thenDrawForTarget: true,
+        continuation: doctrineReaction,
+      } satisfies PeekHandPending;
+    }
+    // HMW_206 The Tarkin Doctrine: "When Played: If you control Grand Moff Tarkin, give an enemy
+    // unit –3/–0 for this phase." Matched by TITLE, so the leader (either side) and any Tarkin unit count.
+    if (pending.upgradeCardId === "HMW_206" && enemyIds.length > 0
+        && PlayerControlsCardWithTitle(pending.player, CardTitle("SOR_007"))) {
+      basePrompt = mandatoryTarget("HMW_206", pending.player, enemyIds, doctrineReaction);
     }
 
     updateDefeatedPlayers(game);
+    if (basePrompt) return { response: resolutionResponse(pendingToResolution(basePrompt, game)), pending: basePrompt, stateChanged: true };
     const bagBase = drainTriggerBag(game, log);
     if (bagBase) return { response: resolutionResponse(pendingToResolution(bagBase, game)), pending: bagBase, stateChanged: true };
     return { response: stateResponse(game), pending: null, stateChanged: true };
@@ -18666,6 +18696,19 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const xpTarget = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (xpTarget) GiveExperienceTokens(game.currentGameState, xpTarget, 1, game.gameLog, pending.player!, pending.cardId);
+      return pending.continuation ?? null;
+    }
+    case "HMW_206": { // The Tarkin Doctrine (When Played) — –3/–0 to the chosen enemy unit.
+      if (!targetPlayId) break;
+      const target206 = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (target206) GivePowerMod("HMW_206", target206, -3, "Phase", game.gameLog);
+      return pending.continuation ?? null;
+    }
+    case "HMW_206_exhaust": { // The Tarkin Doctrine (attached base) — exhaust the chosen enemy unit.
+      if (!targetPlayId) break;
+      const target206x = GetUnitByPlayId(game.currentGameState, targetPlayId);
+      if (target206x && ExhaustUnitByAbility(target206x, pending.player))
+        game.gameLog.push(`${CardTitle("HMW_206")}: exhausted ${CardTitle(target206x.cardId)}.`);
       return pending.continuation ?? null;
     }
     case "HMW_037_heal": { // Bacta Tank — heal up to 3 from the chosen non-Vehicle unit.

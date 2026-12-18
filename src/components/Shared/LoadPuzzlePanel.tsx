@@ -381,6 +381,17 @@ export function LoadPuzzlePanel(props: Props) {
                 Edit
               </button>
             ) : null;
+            // Hidden puzzles are playable by clicking the tile, but that is not obvious to members
+            // working in the Editor tab, so give them an explicit button.
+            const playtestBtn = entry.status === "user-hidden" || entry.status === "hidden" ? (
+              <button
+                type="button"
+                onClick={() => handleLoad(entry)}
+                className="rounded-md border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-2xs font-semibold text-white transition hover:bg-emerald-500/25"
+              >
+                Playtest
+              </button>
+            ) : null;
             const draftingNote = noteDraft?.id === id ? noteDraft : null;
             const adminStatusSelect = isAdmin ? (
               <select
@@ -460,13 +471,14 @@ export function LoadPuzzlePanel(props: Props) {
                 </button>
               )
             ) : null;
-            const hasControls = isAdmin || editBtn || submitBtn || withdrawBtn || deleteBtn;
+            const hasControls = isAdmin || playtestBtn || editBtn || submitBtn || withdrawBtn || deleteBtn;
             const adminControls = (
               <>
                 {reviewNoteBlock}
                 {hasControls ? (
                   <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-white/10 pt-2" onClick={(e) => e.stopPropagation()}>
                     {editBtn}
+                    {playtestBtn}
                     {submitBtn}
                     {withdrawBtn}
                     {adminStatusSelect}

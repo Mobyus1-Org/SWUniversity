@@ -1497,6 +1497,7 @@ export const Cards = {
       sinisterWarMemorial: "HMW_113",    // Fortify — base heals 1 when a friendly unit is defeated
       bactaTank: "HMW_037",              // Fortify — Action [defeat this upgrade]: recur a unit to the deck
       heavyIonCannon: "HMW_172",         // Fortify — draw on play; base Action [discard]: 2 damage to a unit, once per phase
+      intelligenceAgency: "HMW_205",     // Fortify — When Played: peek opponent's hand, may discard a card (they draw)
       tarkinDoctrine: "HMW_206",         // unique Fortify — base gains "play a Fortification: exhaust an enemy"
       twilekKalikori: "HMW_265",         // +2/+2 Item, cost 4 — an upgrade costing MORE than 3
       enraged: "HMW_190",                // +1/+1 Innate — attached unit gains Raid 2
