@@ -126,7 +126,7 @@ import { applyDarksaberOnAttack } from "./on-attack-helper";
 import { BaseTargetId, BaseTargetPlayer, HasFortify } from "@/server/engine/card-db/keyword-dictionaries.ts/fortify";
 import { EffectiveRaid } from "@/server/engine/core-functions";
 import { QueueUnitEnteredPlayReaction, AfterNonCombatUnitDamage, buildJarJarDamageAndHeal, UnitHasWhenDefeatedAbility, UnitTraits, UnitTitle, BaseMaxHp, BaseRemainingHp, FightersReadyToAttack, IsVehicleUnitCard, CountOnAttackAbilities, DiscardCardsWithTitleFromHandAndDeck } from "@/server/engine/core-functions";
-import { CreateBeast, GiveTokenUpgrade, RecordEnteredPlay, PlayerGaveTokenUpgradeThisPhase, GiveWeaknessToken, UnitsWithoutWeaknessToken, WEAKNESS_TOKEN } from "@/server/engine/token-helpers";
+import { SHIELD_TOKEN, CreateBeast, GiveTokenUpgrade, RecordEnteredPlay, PlayerGaveTokenUpgradeThisPhase, GiveWeaknessToken, UnitsWithoutWeaknessToken, WEAKNESS_TOKEN } from "@/server/engine/token-helpers";
 import { CreateSpy, CreateCreditToken, CreateCloneTrooper, CreateBattleDroid, CreateTieFighter, CreateXWing, CreateMandalorianToken, DefeatAdvantageTokensAfterCombat, GiveAdvantageTokens, GiveExperienceTokens, DefeatCreditTokens } from "@/server/engine/token-helpers";
 import { UpgradeHpOf, UpgradePowerOf } from "@/server/engine/card-db/upgrade-stats";
 import { DamageProtectors, DamagePreventionArmed, ArmAmidalaPrevention, type DamageProtector, InitiativePlayer, MarkCardDrawn, CardsDrawnThisPhase, UpgradeImmuneToEnemyAbilities, UnitImmuneToEnemyCapture, UnitImmuneToEnemyBounce, UnitImmuneToEnemyDefeat, PlayerAssignsOwnIndirectDamage, UnitAssignsOwnIndirectDamage, buildIndirectDamage, LeaderAbilitiesIgnored, CanUnitAttack, DefeatResource, optionalTarget, searchDeck, AllUnits, FriendlyLeaderUnitCount, FriendlyLeaderUnits, QueueWhenDrawnTrigger, QueueOpponentDrewReaction, QueueWhenDiscardedTrigger, repeatTargetPrompt, repeatOptionalTargetPrompt, LeaderHasUnitSide, LeaderSideTitle, LeaderSideAspects, UnitWithAspectWasDefeatedThisPhase, CardWithAspectWasPlayedThisPhase, PlayerControlsCardWithTitle, mandatoryTarget, SpendMandoShield, ArenasWhereYouControlTheMostUnits, FriendlyUnitsWithTrait, ReadyUnitThenDealDamage, DefeatableNonLeadersWithPowerAtMost, ReadyableUnitsWithPowerAtMost, UpgradesOnEnemyUnits, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, DistinctCostsInDiscard, QueueCombatDamageSurvivesReactions, MALEVOLENCE_NO_ATTACK } from "@/server/engine/core-functions";
@@ -7644,6 +7644,7 @@ function buildPrydeIndirectReactions(
  * and no later step would otherwise clear what they killed.
  */
 const EVENT_DAMAGES_UNITS_UNTARGETED = new Set([
+  "TS26_48", // Vanquish the Legion — each enemy ground unit –2/–2
   "SEC_144", // Tempest Assault
   "TWI_239", // Execute Order 66
   "SEC_183", // Topple the Summit — 3 damage to each damaged unit
@@ -9818,6 +9819,9 @@ function attachChosenUpgrade(
     }
   }
 
+  // SEC_175 Ambition's Reward: "When Played: Create a Spy token."
+  if (pending.upgradeCardId === "SEC_175") CreateSpy(game, pending.player, log, "SEC_175");
+
   // SOR_136 Vader's Lightsaber: When Played — if attached unit is Darth Vader, may deal 4 damage to a ground unit.
   if (pending.upgradeCardId === "SOR_136") {
     if (CardTitle(targetUnit.cardId) === "Darth Vader") {
@@ -10468,6 +10472,23 @@ function handleChooseTarget(
       const bagAsh032 = drainTriggerBag(game, log);
       if (bagAsh032) return { response: resolutionResponse(pendingToResolution(bagAsh032, game)), pending: bagAsh032, stateChanged: false };
       return { response: stateResponse(game), pending: null, stateChanged: true };
+    }
+
+    if (pending.cardId === "ASH_233" || pending.cardId === "ASH_264") {
+      const chosenTwo = [...new Set(data.targetPlayIds ?? [])];
+      if (chosenTwo.length > 2 || chosenTwo.some(id => !pending.fromPlayIds.includes(id)))
+        return { response: invalidResponse(`Invalid targets for ${CardTitle(pending.cardId)}.`), pending, stateChanged: false };
+      for (const id of chosenTwo) {
+        const target = GetUnitByPlayId(game, id);
+        if (!target) continue;
+        if (pending.cardId === "ASH_264") {
+          GiveAdvantageTokens(game, target, 1, log, pending.player!, "ASH_264");
+        } else {
+          ExhaustUnitByAbility(target, pending.player);
+          log.push(`${CardTitle("ASH_233")}: exhausted ${CardTitle(target.cardId)}.`);
+        }
+      }
+      return resumeOrFinish(game, log, pending.continuation ?? null);
     }
 
     if (pending.cardId === "ASH_205") {
@@ -13003,6 +13024,25 @@ function handleChooseTarget(
       return { response: stateResponse(game), pending: null, stateChanged: true };
     }
 
+    // IBH_009 / IBH_025 I've Found Them — a revealed unit must be drawn, and the rest are discarded.
+    if (pending.cardId === "IBH_009" || pending.cardId === "IBH_025") {
+      const drawn = chosen[0] ?? pending.eligibleChoices[0].tempId;
+      for (const revealed of pending.topCards) {
+        if (revealed.tempId === drawn) {
+          pState.hand.push({ cardId: revealed.cardId });
+          QueueWhenDrawnTrigger(game, pending.player, revealed.cardId);
+          MarkCardDrawn(game, pending.player);
+          QueueOpponentDrewReaction(game, pending.player);
+          log.push(`${CardTitle(pending.cardId)}: drew ${CardTitle(revealed.cardId)}.`);
+          continue;
+        }
+        const discardPlayId = pushEventToDiscard(game, pending.player, revealed.cardId);
+        QueueWhenDiscardedTrigger(game, pending.player, revealed.cardId, discardPlayId, "Deck");
+        log.push(`${CardTitle(pending.cardId)}: discarded ${CardTitle(revealed.cardId)}.`);
+      }
+      return resumeOrFinish(game, log, pending.continuation ?? null);
+    }
+
     // For "draw" and "play": unchosen cards go to the bottom in random order.
     const unchosenCards = pending.topCards.filter(c => !takenSet.has(c.tempId)).map(c => ({ cardId: c.cardId }));
     for (let i = unchosenCards.length - 1; i > 0; i--) {
@@ -13948,6 +13988,7 @@ function applyAbilityOptionEffect(
       log.push(`${CardTitle("TWI_187")}: captive rescued; Player ${captor187y.controller} drew 2 cards.`);
       return pending.continuation ?? null;
     }
+    case "LAW_115": // reprint of SHD_057
     case "SHD_057": { // Rickety Quadjumper — reveal the top card; if it is NOT a unit, grant an
                       // Experience token to another unit. The card is REVEALED, never drawn: the
                       // deck is only read here, never mutated.
@@ -19623,6 +19664,7 @@ function applyAbilityEffect(
       }
       return pending.continuation ?? null;
     }
+    case "LAW_115": // reprint of SHD_057
     case "SHD_057": // Rickety Quadjumper
     case "IC27_033": // reprint of SHD_040
     case "SHD_040": // Clan Wren Rescuer
@@ -24889,6 +24931,7 @@ function applyAbilityEffect(
         data: { unitPlayId: targetPlayId }, continuation: pending.continuation ?? null,
       } satisfies ChooseOnePending;
     }
+    case "IC27_055": // reprint of LAW_130
     case "LAW_130": { // Betrayed Trust — the chosen enemy unit can't deal combat damage this phase.
       if (!targetPlayId) break;
       const t130 = GetUnitByPlayId(game.currentGameState, targetPlayId);
@@ -26345,6 +26388,52 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const friendly138 = GetUnitsForPlayer(pending.player!).length;
       DealDamageToUnit(game.currentGameState, pending.cardId, targetPlayId, friendly138, game.gameLog, pending.player);
+      break;
+    }
+    case "IBH_018":
+    case "IBH_045":
+    case "IBH_011":
+    case "IBH_049":
+    case "ASH_051": { // Exhaust the chosen unit.
+      const exhausted = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (exhausted) {
+        ExhaustUnitByAbility(exhausted, pending.player);
+        game.gameLog.push(`${CardTitle(pending.cardId)}: exhausted ${CardTitle(exhausted.cardId)}.`);
+      }
+      return pending.continuation ?? null;
+    }
+    case "ASH_089": { // Perseverance — heal 3, then a Shield token.
+      const t089 = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (!t089) break;
+      HealUnit(game.currentGameState, t089, 3);
+      GiveTokenUpgrade(game.currentGameState, t089, SHIELD_TOKEN, pending.player!);
+      break;
+    }
+    case "SEC_206": { // Emissaries from Ryloth
+      const t206 = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (t206) GivePowerMod("SEC_206", t206, -3, "Phase", game.gameLog);
+      break;
+    }
+    case "TS26_71": { // Take Action
+      if (targetPlayId) DealDamageToUnit(game.currentGameState, "TS26_71", targetPlayId, 3, game.gameLog, pending.player);
+      break;
+    }
+    case "TS26_72_ready": { // Fervor — ready the chosen unit, then choose what takes the damage.
+      const t72 = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (t72) ReadyUnitByPlayId(targetPlayId!, t72.controller, "TS26_72");
+      const any = GetAllUnits(game.currentGameState);
+      return any.length > 0 ? mandatoryUnitTarget("TS26_72", pending.player!, any.map(u => u.playId)) : null;
+    }
+    case "TS26_72": { // Fervor — 3 damage.
+      if (targetPlayId) DealDamageToUnit(game.currentGameState, "TS26_72", targetPlayId, 3, game.gameLog, pending.player);
+      break;
+    }
+    case "TS26_42": { // Relief Frigate — heal 3 from the base that was NOT chosen.
+      let chosenBase: PlayerId | null = null;
+      if (targetPlayId === "player1.base") chosenBase = 1;
+      else if (targetPlayId === "player2.base") chosenBase = 2;
+      else if (targetIsBase) chosenBase = targetBasePlayer ?? null;
+      if (chosenBase) HealBaseForPlayer(game.currentGameState, chosenBase === 1 ? 2 : 1, 3, game.gameLog, "TS26_42");
       break;
     }
     case "TWI_174": // Open Fire (TWI printing) — identical text to SOR_172.

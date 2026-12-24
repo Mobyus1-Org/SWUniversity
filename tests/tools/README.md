@@ -160,6 +160,15 @@ there is nothing to do.
 Seed it from the code with `node scripts/seed-card-impl.mjs` (dry run by default; `--out` for JSON,
 `--push` to write). That script derives "done" the same way `cards-remaining.md` documents.
 
+### `card-impl-next.mjs` — list the To Do lane with card text
+
+```bash
+node tests/tools/card-impl-next.mjs
+```
+
+One line per To Do card: stats, text, and whether the id (or another printing of it) already
+appears in `src/`. Used by the `swuniversity-priority-next-todo` skill to pick the next batch.
+
 ### `card-db.mjs`
 
 Shared parser for `generated.ts`. Not a CLI — import `loadCards()` / `findById()` / `formatCard()`

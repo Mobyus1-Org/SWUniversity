@@ -22,6 +22,7 @@ import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/b
  * asked to order a trigger that does nothing.
  */
 const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
+  "IBH_019", "IBH_041", "SEC_191", "LAW_262", "LAW_161", "TS26_41",
   "HMW_111", // Invasion Lander — each other friendly unit +2/+2 this phase
   "SHD_066", // Cargo Juggernaut — conditional base heal
   "SOR_039", "SOR_111", "TWI_107", "LOF_194", "TWI_208", "SHD_160", "JTL_082", "TWI_229", "SOR_134", "SEC_082",
@@ -330,6 +331,25 @@ export function resolveWhenPlayedTrigger(
       }
       break;
     }
+    case "IBH_019":
+    case "IBH_041": // C-3PO — draw while you control a Cunning unit.
+      if ([...player.groundArena, ...player.spaceArena].some(u => CardAspects(u.cardId)?.includes("Cunning"))) {
+        DrawCardsForPlayer(gs, log, trigger.fromPlayer, 1);
+      }
+      break;
+    case "SEC_191": // Trade Federation Delegates — 2 Spy tokens.
+      CreateSpy(gs, trigger.fromPlayer, log, trigger.cardId);
+      CreateSpy(gs, trigger.fromPlayer, log, trigger.cardId);
+      break;
+    case "LAW_262": // Bank Job Fugitives — a Credit token.
+      CreateCreditToken(gs, trigger.fromPlayer, log, trigger.cardId);
+      break;
+    case "LAW_161": // Partisan U-Wing — a Credit if a friendly unit was defeated this phase.
+      if (UnitWasDefeatedThisPhase(trigger.fromPlayer)) CreateCreditToken(gs, trigger.fromPlayer, log, trigger.cardId);
+      break;
+    case "TS26_41": // Twilight — heal 3 from your base with 5 or more cards in your discard pile.
+      if (player.discard.length >= 5) HealBaseForPlayer(gs, trigger.fromPlayer, 3, log, trigger.cardId);
+      break;
     case "IC27_027": // reprint of SOR_039
     case "SOR_039": // AT-AT Suppressor — When Played: Exhaust all ground units.
       for (const u of [...player.groundArena, ...otherPlayer.groundArena]) ExhaustUnitByAbility(u, trigger.fromPlayer);

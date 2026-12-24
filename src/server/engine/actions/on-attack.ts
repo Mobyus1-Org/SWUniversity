@@ -1083,6 +1083,31 @@ function resolveInnateOnAttack(
         continuation,
       } satisfies AbilityOptionPending;
     }
+    case "IBH_011":
+    case "IBH_049": { // R2-D2 — with a Command unit, exhaust an enemy ground unit that costs 4 or less.
+      const me = attacker.controller;
+      if (!GetUnitsForPlayer(me).some(u => CardAspects(u.cardId)?.includes("Command"))) return continuation;
+      const cheap = GetUnitsForPlayer(GetOtherPlayer(me))
+        .filter(u => UnitArenaOf(GetGame()!.currentGameState, u.playId) === "Ground" && (CardCost(u.cardId) ?? 0) <= 4);
+      return cheap.length > 0
+        ? mandatoryTarget(attacker.cardId, me, cheap.map(u => u.playId), continuation)
+        : continuation;
+    }
+    case "LAW_155": { // Getaway Freighter — a Credit while you control a ground unit.
+      const game155 = GetGame();
+      if (game155 && GetUnitsForPlayer(attacker.controller).some(u => UnitArenaOf(GetGame()!.currentGameState, u.playId) === "Ground")) {
+        CreateCreditToken(game155.currentGameState, attacker.controller, game155.gameLog, "LAW_155");
+      }
+      return continuation;
+    }
+    case "SEC_115": { // Taylander Shuttle — a Spy while you have the initiative.
+      const game115 = GetGame();
+      if (game115 && InitiativePlayer() === attacker.controller) {
+        CreateSpy(game115.currentGameState, attacker.controller, game115.gameLog, "SEC_115");
+      }
+      return continuation;
+    }
+    case "LAW_115": // reprint of SHD_057
     case "SHD_057": { // Rickety Quadjumper — "You may reveal the top card of your deck. If it's not
                       // a unit, give an Experience token to another unit."
                       // Offered whenever there IS a top card: the reveal is the "may", and the

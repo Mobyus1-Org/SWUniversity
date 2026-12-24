@@ -51,6 +51,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
         case "SEC_120": hasSentinel = true; break;//Naboo Security Force — chosen unit
         case "SOR_086": //Gladiator Star Destroyer
         case "HMW_246": hasSentinel = true; break;//Pyke Sarisa (same When Played)
+        case "ASH_091": hasSentinel = true; break;//Buy Time — the Mandalorian it creates
         case "SOR_003": hasSentinel = true; break;//Chewbacca (Walking Carpet)
         case "SHD_103": hasSentinel = true; break;//General Rieekan
         case "TWI_074": hasSentinel = true; break;//Guarding The Way

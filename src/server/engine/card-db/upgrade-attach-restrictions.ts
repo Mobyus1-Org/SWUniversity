@@ -144,6 +144,10 @@ export function UpgradeEligibleTargets(
     case "SOR_122": // Traitorous
       return everyone.filter(u => !IsLeaderUnit(u) && CardCost(u.cardId) <= 3).map(u => u.playId);
 
+    // "Attach to a unit that costs 4 or less."
+    case "TS26_79": // Underestimated
+      return everyone.filter(u => (CardCost(u.cardId) ?? 0) <= 4).map(u => u.playId);
+
     // "Attach to a non-leader unit."
     case "SHD_053": //Second Chance
     case "IC27_150": // reprint of SHD_193

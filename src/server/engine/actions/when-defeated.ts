@@ -126,6 +126,14 @@ function resolveWhenDefeatedInner(
     }
   }
 
+  // ASH_134 Warrior's Legacy: attached unit gains "When Defeated: Create a Mandalorian token."
+  {
+    const game134 = GetGame();
+    for (const up of unit.upgrades) {
+      if (up.cardId === "ASH_134" && game134) CreateMandalorianToken(game134.currentGameState, player, game134.gameLog, "ASH_134");
+    }
+  }
+
   // LAW_141 Targeted For Removal — attached unit gains "When Defeated: An opponent creates Credit tokens equal
   // to this unit's cost." One batch per copy; the unit's PRINTED cost, with a cost-less card paying nothing.
   if (!unit.LostAbilities() && !WhenDefeatedAbilitiesSuppressed()) {
@@ -301,6 +309,12 @@ function resolveOwnWhenDefeated(
       if (!game194 || GetPlayer(game194.currentGameState, player).hand.length === 0) return null;
       return { type: "discard-from-hand", targetPlayer: player, count: 1, continuation: null };
     }
+    case "ASH_058":   // Duchess's Protector
+    case "ASH_080": { // Covert Believers — "When Defeated: Create a Mandalorian token."
+      const gameMando = GetGame();
+      if (gameMando) CreateMandalorianToken(gameMando.currentGameState, player, gameMando.gameLog, unit.cardId);
+      return null;
+    }
     case "SEC_132": { // Imperial Occupier — "When Defeated: Create a Spy token."
                       // Mandatory and targetless, so it resolves with no prompt.
       const game132 = GetGame();
@@ -389,6 +403,8 @@ function resolveOwnWhenDefeated(
       if (troopers104.length === 0) return null;
       return optionalTarget("TWI_104", player, troopers104.map(u => u.playId), "Give a Trooper unit +2/+2 for this phase?", { yesLabel: "Give +2/+2" });
     }
+    case "IBH_082": // reprint of TWI_148
+    case "IBH_085": // reprint of TWI_148
     case "TWI_148": { // Senatorial Corvette — "When Defeated: Each opponent discards a card from their hand."
       const opp148: PlayerId = player === 1 ? 2 : 1;
       const g148 = GetGame();

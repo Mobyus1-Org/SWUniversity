@@ -765,6 +765,7 @@ export const Cards = {
       quiGonJinn: "LOF_200",
       tuskenTracker: "LOF_209",
       dooku: "LOF_211",
+      jediKnight: "LOF_145",
     },
     twi: {
       sabineWren: "TWI_195",
@@ -978,6 +979,9 @@ export const Cards = {
       kaydelConnix: "SEC_149",
       theMandalorian: "SEC_209",
       synaraSan: "SEC_225",
+      tradeFederationDelegates: "SEC_191",
+      taylanderShuttle: "SEC_115",
+      emissariesFromRyloth: "SEC_206",
     },
     law: {
       sebulbasPodracer: "LAW_176",
@@ -1096,6 +1100,10 @@ export const Cards = {
       obiWanKenobiProtectorOfFelucia: "LAW_036", // 7/7 Ground — Sentinel; 7+ units → printed 7/7
       hanSoloHibernationSick: "LAW_037",      // 1/1 Ground — Shielded; OA: XP to himself
       lattsRazziDeadlyWhipmaster: "LAW_039",  // 2/1 Ground — WP: Shield or XP, then damage = power to enemy ground
+      ricketyQuadjumper: "LAW_115",
+      bankJobFugitives: "LAW_262",
+      partisanUWing: "LAW_161",
+      getawayFreighter: "LAW_155",
     },
     ash: {
       wookieeChieftain: "ASH_175",   // 4/6 Ground Wookiee, not unique — a Wookiee fixture that never trips the unique rule
@@ -1217,6 +1225,10 @@ export const Cards = {
       ahsokaTano: "ASH_009",
       theMandalorian: "ASH_014",
       bothan5: "ASH_128",
+      consortiumStarViper: "ASH_122",
+      duchesssProtector: "ASH_058",
+      covertBelievers: "ASH_080",
+      reinforcingLightCruiser: "ASH_051",
     },
     ts26: {
       jendirianValley_18: "TS26_18",
@@ -1240,6 +1252,8 @@ export const Cards = {
       asajjVentress: "TS26_07",
       ahsokaTano: "TS26_08",
       jediGeneral: "TS26_55",
+      twilight: "TS26_41",
+      reliefFrigate: "TS26_42",
     },
     ibh: {
       lukeSkywalker: "IBH_020", // Do You Read Me? — Restore 2; WP: may deal 3 to a ground unit
@@ -1270,6 +1284,12 @@ export const Cards = {
       surfaceAssaultBomber: "IBH_078", surfaceAssaultBomberB: "IBH_093", surfaceAssaultBomberC: "IBH_094",
       blizzardOne: "IBH_099",
       scoutingTieFighter: "IBH_075", // 2/2 Space Villainy, no abilities — cheap discard-replay fodder
+      c3PO: "IBH_019",
+      c3PO041: "IBH_041",
+      r2D2: "IBH_011",
+      r2D2049: "IBH_049",
+      admiralOzzel: "IBH_082",
+      admiralOzzel085: "IBH_085",
     },
     hmw: {
       remoteScout: "HMW_085",           // WP: search top 8 for an upgrade, draw it
@@ -1624,6 +1644,7 @@ export const Cards = {
       faithInTheEmpire: "ASH_262",
       theWayOfTheMandalor: "ASH_263",
       lukesJediLightsaber: "ASH_066",
+      warriorsLegacy: "ASH_134",
     },
     twi: {
       shadowedIntentions: "TWI_220",
@@ -1656,6 +1677,7 @@ export const Cards = {
       moralAuthority: "SEC_256", // +2/+0 on a friendly unique unit; When Played it captures
       stolenStarpathUnit: "SEC_210", // +1/+1; grants On Attack "name a card" → Spy tokens
       nemiksManifesto: "SEC_156",
+      ambitionsReward: "SEC_175",
     },
     law: {
       hansGoldenDice: "LAW_225",
@@ -1708,6 +1730,7 @@ export const Cards = {
       ahsokasLightsabers: "TS26_35",
       sithTraditions: "TS26_52",
       rexsDC17s: "TS26_63",
+      underestimated: "TS26_79",
     },
   },
   events: {
@@ -1850,6 +1873,10 @@ export const Cards = {
       synchronizedStrike: "TWI_099",
       deathByDroids: "TWI_076",
       consolidationOfPower: "TWI_089",
+      helloThere: "TWI_052",
+      outflank: "TWI_123",
+      strategicAnalysis: "TWI_175",
+      petitionTheSenate: "TWI_100",
     },
     jtl: {
       sweepTheArea: "JTL_233",   // bounce up to 2 combined cost 3
@@ -1910,6 +1937,12 @@ export const Cards = {
     ts26: {
       backedByThePykes: "TS26_58",
       takeCharge: "TS26_60",
+      armsDeal: "TS26_68",
+      urgentMission: "TS26_64",
+      galacticEscalation: "TS26_56",
+      vanquishTheLegion: "TS26_48",
+      fervor: "TS26_72",
+      takeAction: "TS26_71",
     },
     sec: {
       oneWayOut: "SEC_157",
@@ -1941,6 +1974,7 @@ export const Cards = {
       knowledgeAndDefense: "SEC_075", // Give a unit –2/–2 for this phase. Draw a card.
       withThunderousApplause: "SEC_129",
       toppleTheSummit: "SEC_183",
+      reconnaissance: "SEC_125",
     },
     ash: {
       displayOfStrength: "ASH_136",
@@ -1969,6 +2003,11 @@ export const Cards = {
       farFarAway: "ASH_236",
       oneMustDestroyToCreate: "ASH_247",
       chooseYourPath: "ASH_257",
+      intimidation: "ASH_185",
+      aNewOrder: "ASH_264",
+      keepThemTalking: "ASH_233",
+      perseverance: "ASH_089",
+      buyTime: "ASH_091",
     },
     law: {
       flashTheVents: "LAW_205",
@@ -2043,6 +2082,12 @@ export const Cards = {
       targetTheMainGenerator: "IBH_059", targetTheMainGeneratorB: "IBH_071",
       illCoverForYou: "IBH_005", illCoverForYouB: "IBH_039",
       improvisedDetonation: "IBH_021", improvisedDetonationB: "IBH_030",
+      goForTheLegs: "IBH_018",
+      goForTheLegs045: "IBH_045",
+      iveFoundThem: "IBH_009",
+      iveFoundThem025: "IBH_025",
+      iWantProofNotLeads: "IBH_074",
+      iWantProofNotLeads102: "IBH_102",
     },
     hmw: {
       newTactics: "HMW_218",   // top or bottom of deck
@@ -2094,6 +2139,7 @@ export const Cards = {
       cunningPloy: "IC27_168",      // cost 4 — opp hand discard; exhaust enemy; attack +3/+0
       youreMyOnlyHope: "IC27_194",  // reprint of SOR_246
       issueACommand: "IC27_087",    // cost 4 — reveal top, draw if unit; XP; resource this event
+      betrayedTrust: "IC27_055",
     },
   },
 }

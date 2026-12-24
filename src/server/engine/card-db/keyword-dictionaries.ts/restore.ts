@@ -95,6 +95,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
 
     //conditional restore
     switch(cardId) {
+      case "ASH_122": // reprint of SOR_112
       case "SOR_112": amount += InitiativePlayer() === player ? 2 : 0; break;//Consortium Starviper
       case "TWI_062": amount += unit?.IsDamaged() ? 0 : 2; break;//Daughter of Dathomir
       case "LOF_105"://Oppo Rancisis
@@ -117,6 +118,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     case "SOR_001": amount += !LeaderAbilitiesIgnored() ? 2 : 0; break;//Director Krennic - Aspiring To Authority
     case "LAW_009": amount += !LeaderAbilitiesIgnored() ? 1 : 0; break;//Hera Syndulla - Not Fighting Alone (Leader Unit)
     case "TS26_01": amount += !LeaderAbilitiesIgnored() ? 2 : 0; break;//Count Dooku - Offering Aid (Leader Unit)
+    case "ASH_051": amount += 1; break;//Reinforcing Light Cruiser
     case "SEC_045": amount += 1; break;//Senator Chuchi
     case "LAW_109": amount += 2; break;//Tantive IV
     case "SEC_027": amount += 1; break;//The Chancellor's Shuttle

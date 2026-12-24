@@ -6,7 +6,7 @@ import { UpgradeEligibleTargets, PilotingEligibleVehicles, IsPilotUpgrade } from
 import { ExploitAmount } from "@/server/engine/card-db/keyword-dictionaries.ts/exploit";
 import { PilotingCost } from "@/server/engine/card-db/keyword-dictionaries.ts/piloting";
 import { Unit } from "@/server/engine/unit";
-import { UsableCreditTokens, INDIRECT_DEALT_THIS_PHASE, LeaderAbilitiesIgnored, LeaderSideAspects, LeaderSideTraits, LeaderSideTitle, TraitContains, UnitTitle, UnitTraits, WithAmbientGame } from "@/server/engine/core-functions";
+import { UsableCreditTokens, INDIRECT_DEALT_THIS_PHASE, LeaderAbilitiesIgnored, LeaderSideAspects, LeaderSideTraits, LeaderSideTitle, TraitContains, UnitTitle, UnitTraits, WithAmbientGame, IsLeaderUnit } from "@/server/engine/core-functions";
 import { HasFortify } from "@/server/engine/card-db/keyword-dictionaries.ts/fortify";
 import { SmuggleCost, SmuggleAspects } from "@/server/engine/card-db/keyword-dictionaries.ts/smuggle";
 import { SharesKeyword } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
@@ -797,6 +797,10 @@ function jtlConditionalSelfDiscount(game: GameState, player: PlayerId, cardId: s
       return isUniqueSeparatist(own.leader.cardId)
         || onBoard.some(u => isUniqueSeparatist(u.cardId))
         || onBoard.some(u => u.upgrades.some(up => up.controller === player && isUniqueSeparatist(up.cardId))) ? 1 : 0;
+    }
+    case "TS26_71": { // Take Action — 1 less for each friendly leader unit.
+      const own = player === 1 ? game.player1 : game.player2;
+      return [...own.groundArena, ...own.spaceArena].filter(u => IsLeaderUnit(u)).length;
     }
     case "HMW_240": { // Sandstorm — "While you control a Tatooine base, this event costs 1 resource less to play."
       const own = player === 1 ? game.player1 : game.player2;

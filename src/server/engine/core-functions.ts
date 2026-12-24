@@ -2766,6 +2766,10 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
 
   //cards with innate on-attack abilities
   switch (cardId) {
+    case "IBH_011": // R2-D2
+    case "IBH_049": // R2-D2
+    case "LAW_155": // Getaway Freighter
+    case "SEC_115": // Taylander Shuttle
     case "LAW_236": // Bix Caleen
     case "LOF_046": // Ezra Bridger
     case "LOF_258": // Peli Motto
@@ -2848,6 +2852,7 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "ASH_072": //Doctor Pershing — On Attack: draw a card if it has 3+ remaining HP
     case "ASH_099": //Gozanti Assault Carrier — On Attack: gains Sentinel for this phase
     case "TWI_187": //Cad Bane (Hostage Taker) — On Attack: the DEFENDER may rescue
+    case "LAW_115": // reprint of SHD_057
     case "SHD_057": //Rickety Quadjumper — On Attack: may reveal top card, conditional Experience
     case "JTL_200": //Shuttle Tydirium (Fly Casual) — On Attack: discard the top card; odd cost: may give an XP token
     case "JTL_238": //Sith Trooper — On Attack: +1/+0 per damaged unit the defender controls

@@ -1,4 +1,4 @@
-import { UpgradesYouControl } from "@/server/engine/core-functions";
+import { ResourceTopCardOfDeck, GrantKeywordForPhase, UpgradesYouControl } from "@/server/engine/core-functions";
 import { UpgradeEligibleTargets } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { HasSentinel } from "@/server/engine/card-db/keyword-dictionaries.ts/sentinel";
 import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidden";
@@ -594,6 +594,91 @@ export function resolveWhenPlayed(
         continuation: discardStep242,
       } satisfies AbilityOptionPending;
     }
+    case "IBH_018":
+    case "IBH_045": { // Go for the Legs — "Exhaust an enemy ground unit."
+      const ground = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => UnitArenaOf(game.currentGameState, u.playId) === "Ground");
+      return ground.length > 0 ? mandatoryUnitTarget(cardId, player, ground.map(u => u.playId)) : null;
+    }
+    case "ASH_233":   // Keep Them Talking — exhaust up to 2 units that each cost 3 or less.
+    case "ASH_264": { // A New Order — an Advantage token to each of up to 2 units.
+      const eligible = AllUnits().filter(u => cardId !== "ASH_233" || (CardCost(u.cardId) ?? 0) <= 3);
+      if (eligible.length === 0) return null;
+      return {
+        type: "ability-target", cardId, player, fromPlayIds: eligible.map(u => u.playId),
+        needsMultiple: true, maxTargets: 2, continuation: null,
+      };
+    }
+    case "ASH_089":   // Perseverance — "Heal 3 damage from a unit and give a Shield token to it."
+    case "TS26_71": { // Take Action — "Deal 3 damage to a unit."
+      const any = AllUnits();
+      return any.length > 0 ? mandatoryUnitTarget(cardId, player, any.map(u => u.playId)) : null;
+    }
+    case "TS26_72": { // Fervor — "Ready a unit. Deal 3 damage to a unit."
+      const any = AllUnits();
+      return any.length > 0 ? mandatoryUnitTarget("TS26_72_ready", player, any.map(u => u.playId)) : null;
+    }
+    case "ASH_091": { // Buy Time — a Mandalorian token with Sentinel for this phase.
+      const token = CreateMandalorianToken(game.currentGameState, player, game.gameLog, cardId);
+      GrantKeywordForPhase("ASH_091", token, game.gameLog, "Sentinel");
+      return null;
+    }
+    case "TWI_175": // Strategic Analysis — "Draw 3 cards."
+      DrawCardsForPlayer(game.currentGameState, game.gameLog, player, 3);
+      return null;
+    case "SEC_125": { // Reconnaissance — draw 2 with both a ground and a space unit.
+      const own = GetUnitsForPlayer(player);
+      if (own.some(u => UnitArenaOf(game.currentGameState, u.playId) === "Ground") && own.some(u => UnitArenaOf(game.currentGameState, u.playId) === "Space")) {
+        DrawCardsForPlayer(game.currentGameState, game.gameLog, player, 2);
+      }
+      return null;
+    }
+    case "ASH_185": // Intimidation — draw 2 with a unit of 4 or more power.
+      if (GetUnitsForPlayer(player).some(u => Unit.FromInterface(u).CurrentPower() >= 4)) {
+        DrawCardsForPlayer(game.currentGameState, game.gameLog, player, 2);
+      }
+      return null;
+    case "TWI_100": // Petition the Senate — draw 3 with 3 or more Official units.
+      if (GetUnitsForPlayer(player).filter(u => TraitContains(u.cardId, "Official", player, u.playId)).length >= 3) {
+        DrawCardsForPlayer(game.currentGameState, game.gameLog, player, 3);
+      }
+      return null;
+    case "TS26_68": // Arms Deal — "You and an opponent each draw 2 cards."
+      DrawCardsForPlayer(game.currentGameState, game.gameLog, player, 2);
+      DrawCardsForPlayer(game.currentGameState, game.gameLog, GetOtherPlayer(player), 2);
+      return null;
+    case "TS26_64": // Urgent Mission — "Deal 2 damage to your base. Draw 2 cards."
+      DealDamageToBase(game.currentGameState, player, 2, player);
+      DrawCardsForPlayer(game.currentGameState, game.gameLog, player, 2);
+      return null;
+    case "IBH_074":
+    case "IBH_102": // I Want Proof, Not Leads — "Draw 2 cards, then discard a card from your hand."
+      DrawCardsForPlayer(game.currentGameState, game.gameLog, player, 2);
+      return GetPlayer(game.currentGameState, player).hand.length > 0
+        ? { type: "discard-from-hand", targetPlayer: player, count: 1, continuation: null }
+        : null;
+    case "TS26_56": // Galactic Escalation — each player resources the top card of their deck.
+      ResourceTopCardOfDeck(game.currentGameState, player, game.gameLog, cardId);
+      ResourceTopCardOfDeck(game.currentGameState, GetOtherPlayer(player), game.gameLog, cardId);
+      return null;
+    case "TS26_48": // Vanquish the Legion — each enemy ground unit gets –2/–2 for this phase.
+      for (const u of GetUnitsForPlayer(GetOtherPlayer(player)).filter(x => UnitArenaOf(game.currentGameState, x.playId) === "Ground")) {
+        GiveStatModForPhase(cardId, Unit.FromInterface(u), -2, game.gameLog);
+      }
+      return null;
+    case "IBH_009":
+    case "IBH_025": { // I've Found Them — reveal 3, draw a unit among them, discard the rest.
+      const search = searchDeck(cardId, player, 3, "draw", { filter: { type: "Unit" }, maxChoices: 1 });
+      if (!search) DiscardFromTopOfDeck(game.currentGameState, player, 3, game.gameLog, cardId); // no unit revealed
+      return search;
+    }
+    case "ASH_051": { // Reinforcing Light Cruiser — "When Played: You may exhaust a unit."
+      return optionalTarget(cardId, player, AllUnits().map(u => u.playId), "Exhaust a unit?", { yesLabel: "Exhaust", noLabel: "Skip" });
+    }
+    case "SEC_206": { // Emissaries from Ryloth — "When Played: You may give a unit –3/–0 for this phase."
+      return optionalTarget(cardId, player, AllUnits().map(u => u.playId), "Give a unit –3/–0 for this phase?", { yesLabel: "Give –3/–0", noLabel: "Skip" });
+    }
+    case "TS26_42": // Relief Frigate — "Choose a base. Heal 3 damage from each other base."
+      return mandatoryTarget(cardId, player, ["player1.base", "player2.base"]);
     case "ASH_255": { // Anakin Skywalker (You Were Right About Me) — "Give a Shield token to another
                       // friendly unit."
       const others255 = GetUnitsForPlayer(player).filter(u => u.playId !== playId);
@@ -2733,6 +2818,7 @@ export function resolveWhenPlayed(
       return optionalTarget("SHD_258", player, targets258.map(u => u.playId),
         "Give an Experience token to another Mandalorian unit?", { yesLabel: "Give token" });
     }
+    case "TWI_123": // reprint of SHD_128
     case "SHD_128": { // Outflank (Event) — "Attack with 2 units (one at a time)."
       return buildMultiAttack(cardId, player, 2);
     }
@@ -4054,6 +4140,7 @@ export function resolveWhenPlayed(
         continuation: null,
       } satisfies AbilityOptionPending;
     }
+    case "IC27_055": // reprint of LAW_130
     case "LAW_130": { // Betrayed Trust — "Choose an enemy unit. For this phase, that unit can't deal combat damage."
       const enemies130 = GetUnitsForPlayer(GetOtherPlayer(player));
       if (enemies130.length === 0) return null;
