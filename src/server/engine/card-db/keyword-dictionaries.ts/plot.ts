@@ -10,6 +10,7 @@ export function HasPlot(cardId: string, playId?: string, player?: PlayerId)
   }
 
   switch(cardId) {
+    case "SEC_189"://Lurking Snub Fighter
     //Secrets of Power
     case "SEC_050"://Vigil
     case "SEC_033"://Sly Moore (SEC)

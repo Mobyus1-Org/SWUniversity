@@ -14,7 +14,7 @@ const unitRaw = (owner: 1 | 2, cardId: string) => ({
   cardId, playId: "@", owner, controller: owner, ready: true, damage: 0, upgrades: [], captives: [],
 });
 
-function ctx(p2Ground: string[]): EngineContext {
+function ctx(p2Ground: string[], p1Ground: string[] = []): EngineContext {
   const side = (owner: 1 | 2, ground: string[], hand: string[]) => ({
     base: { cardId: "SOR_023", damage: 0, epicActionUsed: false },
     leader: { cardId: Cards.leaders.sor.sabineWren, ready: true, deployed: false, epicActionUsed: false },
@@ -25,7 +25,7 @@ function ctx(p2Ground: string[]): EngineContext {
   });
   const gs = hydratePuzzleGame({
     activePlayer: 1, gamePhase: "ActionPhase", nextPlayId: 1, currentRound: 1, initiativePlayer: 1, initiativeClaimed: true,
-    player1: side(1, [], [Cards.events.lof.timeOfCrisis]), player2: side(2, p2Ground, []),
+    player1: side(1, p1Ground, [Cards.events.lof.timeOfCrisis]), player2: side(2, p2Ground, []),
     currentEffects: [], triggerBag: [],
   } as never);
   const game: Game = { id: randomUUID(), currentGameState: gs, gameStateHistory: [], gameLog: [] };
@@ -41,5 +41,18 @@ describe("LOF_177 Time of Crisis in a puzzle", () => {
   it("P2 saves the most expensive unit that would otherwise die", () => {
     const { context } = play(ctx([CSF, MARINE]));
     expect(context.game.currentGameState.player2.groundArena.map(u => [u.cardId, u.damage])).toEqual([[CSF, 3], [MARINE, 0]]);
+  });
+});
+
+describe("P2's When Defeated offers in a puzzle", () => {
+  it("Senate Warden discloses and gives the Experience to their sturdiest unit", () => {
+    const context = ctx([Cards.units.sec.senateWarden, CSF], [CSF]);
+    context.game.currentGameState.player2.hand.push({ cardId: CSF });
+    const gs = context.game.currentGameState;
+    const attacked = processPuzzleDispatch({ dispatchId: randomUUID(), dispatchType: "initiate-attack", fromPlayer: 1,
+      dispatchData: { playId: gs.player1.groundArena[0].playId } }, context);
+    const after = processPuzzleDispatch({ dispatchId: randomUUID(), dispatchType: "choose-target", fromPlayer: 1,
+      dispatchData: { targetPlayIds: [gs.player2.groundArena[0].playId] } }, attacked.context);
+    expect(after.context.game.currentGameState.player2.groundArena.map(u => u.upgrades.length)).toEqual([1]);
   });
 });

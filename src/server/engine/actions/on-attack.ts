@@ -373,6 +373,12 @@ function resolveUpgradeOnAttack(
       if (enemies035.length === 0) break;
       return mandatoryTarget("JTL_035", attacker.controller, enemies035.map(u => u.playId), continuation);
     }
+    case "LOF_051": { // Jedi Holocron — "On Attack: You may heal 3 damage from another unit."
+      const hurt = AllUnits().filter(u => u.playId !== attacker.playId && u.damage > 0);
+      if (hurt.length === 0) break;
+      return optionalTarget("LOF_051", attacker.controller, hurt.map(u => u.playId),
+        "Heal 3 damage from another unit?", { yesLabel: "Heal 3", continuation });
+    }
     case "SHD_074": { // Vambrace Grappleshot — attached unit gains "On Attack: Exhaust the defender."
       if (continuation.target.type !== "unit") break;
       const defender074 = GetUnitByPlayId(GetGame()!.currentGameState, continuation.target.playId);
@@ -749,6 +755,29 @@ function resolveInnateOnAttack(
     case "SEC_171": // Punishing One — "When Played/On Attack: You may deal 1 damage to a unit."
       return optionalTarget("SEC_171", attacker.controller, AllUnits().map(u => u.playId),
         "Deal 1 damage to a unit?", { yesLabel: "Deal 1", continuation });
+    case "LAW_236":   // Bix Caleen — may discard for a Credit
+    case "SEC_198": { // Bail Organa — may discard for a Spy
+      const me = attacker.controller;
+      if (GetHand(me).length === 0) return continuation;
+      const reward = sourceCardId === "LAW_236" ? { thenCreateCreditFor: me } : { thenCreateSpyFor: me };
+      return { type: "ability-option", cardId: sourceCardId, player: me, sourcePlayId: attacker.playId,
+        helperText: `Discard a card to create a ${sourceCardId === "LAW_236" ? "Credit" : "Spy"} token?`, yesLabel: "Discard", noLabel: "Skip",
+        onYes: { type: "discard-from-hand", targetPlayer: me, count: 1, ...reward, continuation }, continuation } satisfies AbilityOptionPending;
+    }
+    case "LOF_046": { // Ezra Bridger — Experience to another Creature or Spectre unit.
+      const kin = AllUnits().filter(u => u.playId !== attacker.playId
+        && (TraitContains(u.cardId, "Creature", u.controller, u.playId) || TraitContains(u.cardId, "Spectre", u.controller, u.playId)));
+      return kin.length === 0 ? continuation : optionalTarget("LOF_046", attacker.controller, kin.map(u => u.playId),
+        "Give an Experience token to a Creature or Spectre unit?", { yesLabel: "Give XP", continuation });
+    }
+    case "LOF_258": { // Peli Motto — Experience to a friendly Vehicle or Droid unit.
+      const machines = GetUnitsForPlayer(attacker.controller).filter(u =>
+        TraitContains(u.cardId, "Vehicle", attacker.controller, u.playId) || TraitContains(u.cardId, "Droid", attacker.controller, u.playId));
+      return machines.length === 0 ? continuation : mandatoryTarget("LOF_258", attacker.controller, machines.map(u => u.playId), continuation);
+    }
+    case "SEC_142": // Fulminatrix
+      return AllGroundUnits().length === 0 ? continuation : optionalTarget("SEC_142", attacker.controller, AllGroundUnits().map(u => u.playId),
+        "Deal 4 damage to a ground unit?", { yesLabel: "Deal 4", continuation });
     case "LOF_106": { // Acclamator Assault Ship — "You may give another unit +5/+5 for this phase."
       const others = AllUnits().filter(u => u.playId !== attacker.playId);
       return others.length === 0 ? continuation : optionalTarget("LOF_106", attacker.controller, others.map(u => u.playId),

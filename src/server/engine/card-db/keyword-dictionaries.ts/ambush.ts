@@ -103,6 +103,8 @@ export function HasAmbush(cardId: string, playId?: string, playedFrom?: Zones, p
 
   switch(cardId)
   {
+    case "LAW_240"://Milodon Rider
+    case "LAW_252"://Fett's Firespray
     case "IC27_173": // reprint of TWI_214
     case "IC27_086"://Enfys Nest - No More!
     case "SOR_213"://Syndicate Lackeys

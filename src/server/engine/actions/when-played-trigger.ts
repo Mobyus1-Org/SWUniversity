@@ -1,3 +1,4 @@
+import { UnitArenaOf } from "@/server/engine/core-functions";
 import { CreateForceToken, GetGame } from "@/server/engine/core-functions";
 import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidden";
 import { CardTitle, CardIsUnique, CardAspects, CardTraits } from "@/server/engine/card-db/generated";
@@ -59,6 +60,7 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "SHD_161", // Stolen Landspeeder — an opponent takes control of it; resolved in dispatch-listener
   "SOR_184", // Fett's Firespray — ready itself if you control Boba Fett or Jango Fett
   "LOF_193", // Youngling Padawan — create the Force token
+  "LAW_109", "LAW_231", "LAW_232", "SEC_055", "SEC_089", "SEC_097", "SEC_102",
   "HMW_103", // Disposable B1 — draw if another friendly unit entered play this phase
   "LAW_052", // The Mandalorian (Let's See the Puck) — draw a card
   "LAW_158", // Khetanna — the next Underworld unit this phase costs 1 less
@@ -347,6 +349,36 @@ export function resolveWhenPlayedTrigger(
     case "TWI_208": // Favorable Delegate — same When Played
       DrawCardForPlayer(gs, log, trigger.fromPlayer);
       break;
+    case "LAW_109": // Tantive IV — "If a friendly unit was defeated this phase, heal 4 from your base."
+      if (UnitWasDefeatedThisPhase(trigger.fromPlayer)) HealBaseForPlayer(gs, trigger.fromPlayer, 4, GetGame()?.gameLog ?? [], "LAW_109");
+      break;
+    case "LAW_231": { // Weequay Pirate — "If no resources were paid to play this unit, give it Experience."
+      const marker = gs.currentEffects.findIndex(e => e.cardId === "LAW_231_paid");
+      const paid = marker === -1 ? 0 : gs.currentEffects.splice(marker, 1)[0].value ?? 0;
+      const self = trigger.playId ? GetUnitByPlayId(gs, trigger.playId) : null;
+      if (paid === 0 && self) GiveExperienceTokens(gs, self, 1, GetGame()?.gameLog ?? [], trigger.fromPlayer, "LAW_231");
+      break;
+    }
+    case "LAW_232": // Champion's KT9 Podracer
+      CreateCreditToken(gs, trigger.fromPlayer, GetGame()?.gameLog ?? [], "LAW_232");
+      break;
+    case "SEC_055": // Dhani Pilgrim
+      HealBaseForPlayer(gs, trigger.fromPlayer, 1, GetGame()?.gameLog ?? [], "SEC_055");
+      break;
+    case "SEC_089": { // PreMor Personnel Carrier — an Experience token per friendly ground unit.
+      const self = trigger.playId ? GetUnitByPlayId(gs, trigger.playId) : null;
+      const ground = GetUnitsForPlayer(trigger.fromPlayer).filter(u => UnitArenaOf(gs, u.playId) === "Ground").length;
+      if (self && ground > 0) GiveExperienceTokens(gs, self, ground, GetGame()?.gameLog ?? [], trigger.fromPlayer, "SEC_089");
+      break;
+    }
+    case "SEC_097": // Beloved Orator
+      CreateSpy(gs, trigger.fromPlayer, GetGame()?.gameLog ?? [], "SEC_097");
+      break;
+    case "SEC_102": { // Renowned Dignitaries — heal 2 per friendly Official unit.
+      const officials = GetUnitsForPlayer(trigger.fromPlayer).filter(u => TraitContains(u.cardId, "Official", trigger.fromPlayer, u.playId)).length;
+      HealBaseForPlayer(gs, trigger.fromPlayer, 2 * officials, GetGame()?.gameLog ?? [], "SEC_102");
+      break;
+    }
     case "LOF_193": // Youngling Padawan — "When Played: The Force is with you."
       CreateForceToken(trigger.fromPlayer, GetGame()?.gameLog ?? [], "LOF_193");
       break;

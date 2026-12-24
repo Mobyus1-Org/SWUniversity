@@ -126,6 +126,10 @@ export function UpgradeEligibleTargets(
     case "LOF_091": // Craving Power
       return friendly.map(u => u.playId);
 
+    // "Attach to a Vehicle unit."
+    case "SEC_227": // Special Modifications
+      return everyone.filter(u => TraitContains(u.cardId, "Vehicle", u.controller, u.playId)).map(u => u.playId);
+
     // "Attach to a <uq> unit."
     case "SEC_104": // Figure of Unity
       return everyone.filter(u => CardIsUnique(u.cardId)).map(u => u.playId);
@@ -151,6 +155,7 @@ export function UpgradeEligibleTargets(
       return everyone.filter(u => !IsLeaderUnit(u)).map(u => u.playId);
 
     // "Attach to a Force unit."
+    case "LOF_051": //Jedi Holocron
     case "LOF_074": //Bolstered Endurance
     case "LOF_138": //Sith Holocron
     case "LOF_261": //Constructed Lightsaber

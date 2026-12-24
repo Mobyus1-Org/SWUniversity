@@ -30,6 +30,7 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
         case "TWI_224": return true;//Breaking In
         case "TWI_249": return true;//Heroes on Both Sides
         case "HMW_225": return true;//Boba Fett (Family Found) — an entering Ambush unit, this phase
+        case "SEC_202": return true;//Rebel Propagandist — the chosen unit, this phase
         //Jump to Lightspeed
         case "JTL_077": return false;//In The Heat of Battle
         case "JTL_015": return true;//Rio Durant leader
@@ -100,6 +101,7 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
 
   switch(cardId)
   {
+    case "LAW_231"://Weequay Pirate
     //Spark of Rebellion
     case "HMW_222"://Sandcrawler Sales Team
     case "SOR_194"://Rogue Operative

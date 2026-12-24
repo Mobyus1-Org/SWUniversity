@@ -1,3 +1,4 @@
+import { UpgradesYouControl } from "@/server/engine/core-functions";
 import { UpgradeEligibleTargets } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { HasSentinel } from "@/server/engine/card-db/keyword-dictionaries.ts/sentinel";
 import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidden";
@@ -702,6 +703,107 @@ export function resolveWhenPlayed(
       const force = GetUnitsForPlayer(player)
         .filter(u => u.playId !== playId && TraitContains(u.cardId, "Force", player, u.playId));
       return force.length === 0 ? null : mandatoryTarget(cardId, player, force.map(u => u.playId));
+    }
+    case "LAW_075": { // Interrogation Droid — "Exhaust an enemy unit. If you do and it costs 3 or less…"
+      const foes = GetUnitsForPlayer(GetOtherPlayer(player));
+      return foes.length === 0 ? null : mandatoryTarget(cardId, player, foes.map(u => u.playId));
+    }
+    case "LAW_213": { // Cutthroat Podracer — "You may deal 2 damage to an exhausted ground unit."
+      const tired = AllGroundUnits().filter(u => !u.ready); // itself included
+      return tired.length === 0 ? null : optionalTarget(cardId, player, tired.map(u => u.playId), "Deal 2 damage to an exhausted ground unit?", { yesLabel: "Deal 2" });
+    }
+    case "LAW_227": // Rookie Rocket-jumper — "You may pay 1 resource. If you do, Shield this unit."
+      return optionalPayResource(cardId, player, "Pay 1 to give this unit a Shield token?", { sourcePlayId: playId });
+    case "LAW_257": // Hidden Hand Supplier — "You may pay 1 resource. If you do, Experience to another unit."
+      if (!AllUnits().some(u => u.playId !== playId)) return null;
+      return optionalPayResource(cardId, player, "Pay 1 to give another unit an Experience token?", { sourcePlayId: playId });
+    case "LAW_236": // Bix Caleen — "You may discard a card. If you do, create a Credit token."
+      if (GetHand(player).length === 0) return null;
+      return { type: "ability-option", cardId, player, helperText: "Discard a card to create a Credit token?", yesLabel: "Discard", noLabel: "Skip",
+        onYes: { type: "discard-from-hand", targetPlayer: player, count: 1, thenCreateCreditFor: player, continuation: null }, continuation: null } satisfies AbilityOptionPending;
+    case "LAW_240": { // Milodon Rider — "You may return another friendly non-leader unit to its owner's hand."
+      const back = GetUnitsForPlayer(player).filter(u => u.playId !== playId && !IsLeaderUnit(u));
+      return back.length === 0 ? null : optionalTarget(cardId, player, back.map(u => u.playId), "Return another friendly unit to hand?", { yesLabel: "Return" });
+    }
+    case "LAW_249": { // Black Sun Cabalist — "Experience to another friendly Underworld unit."
+      const crew = GetUnitsForPlayer(player).filter(u => u.playId !== playId && TraitContains(u.cardId, "Underworld", player, u.playId));
+      return crew.length === 0 ? null : mandatoryTarget(cardId, player, crew.map(u => u.playId));
+    }
+    case "LAW_248": // Windfall — "Create 3 Credit tokens."
+      for (let i = 0; i < 3; i++) CreateCreditToken(game.currentGameState, player, game.gameLog, cardId);
+      return null;
+    case "LAW_207": // Attack From All Sides — "Deal 3 damage to a unit" (5 with 4 friendly aspects).
+      return AllUnits().length === 0 ? null : mandatoryTarget(cardId, player, AllUnits().map(u => u.playId));
+    case "LOF_071": { // Grappling Guardian — "You may defeat a space unit with 6 or less remaining HP."
+      const weak = AllSpaceUnits().filter(u => Unit.FromInterface(u).CurrentHP() <= 6 && !(UnitImmuneToEnemyDefeat(u) && u.controller !== player));
+      return weak.length === 0 ? null : optionalTarget(cardId, player, weak.map(u => u.playId), "Defeat a space unit?", { yesLabel: "Defeat" });
+    }
+    case "LOF_072": // Priestesses of the Force — "You may use the Force. If you do, Shield up to 5 units."
+      if (!HasTheForce(player)) return null;
+      return { type: "ability-option", cardId, player, helperText: "Use the Force to Shield up to 5 units?", yesLabel: "Use the Force",
+        noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    case "LOF_076": { // Soresu Stance — "Play a Force unit from your hand and give a Shield token to it."
+      const playable = GetPlayer(game.currentGameState, player).hand.map((c, i) => ({ c, i }))
+        .filter(({ c }) => CardType(c.cardId) === "Unit" && TraitContains(c.cardId, "Force", player)
+          && CardIsPlayable(game.currentGameState, player, c.cardId));
+      return playable.length === 0 ? null : { type: "play-from-hand", cardId, player, eligibleHandIndices: playable.map(x => x.i), continuation: null };
+    }
+    case "LOF_099":   // Paladin Training Corvette — Experience to each of up to 3 Force units.
+    case "SEC_124": { // Budget Scheming — Experience to each of up to 3 Official units.
+      const trait = cardId === "LOF_099" ? "Force" : "Official";
+      const picks = AllUnits().filter(u => TraitContains(u.cardId, trait, u.controller, u.playId));
+      return picks.length === 0 ? null : { type: "give-xp-multiple", cardId, player, maxCount: 3, eligiblePlayIds: picks.map(u => u.playId), continuation: null };
+    }
+    case "LOF_174": { // Ataru Onslaught — "Ready a Force unit with 4 or less power."
+      const force = AllUnits().filter(u => TraitContains(u.cardId, "Force", u.controller, u.playId) && Unit.FromInterface(u).CurrentPower() <= 4);
+      return force.length === 0 ? null : mandatoryTarget(cardId, player, force.map(u => u.playId));
+    }
+    case "LOF_198": { // Stinger Mantis — "You may deal 2 damage to an exhausted unit."
+      const tired = AllUnits().filter(u => !u.ready); // itself included
+      return tired.length === 0 ? null : optionalTarget(cardId, player, tired.map(u => u.playId), "Deal 2 damage to an exhausted unit?", { yesLabel: "Deal 2" });
+    }
+    case "LOF_263": // Last Words — "If a friendly unit was defeated this phase, give 2 Experience to a unit."
+      if (!UnitWasDefeatedThisPhase(player) || AllUnits().length === 0) return null;
+      return mandatoryTarget(cardId, player, AllUnits().map(u => u.playId));
+    case "SEC_074": // Relief Request — "Heal 3 damage from a unit…"
+    case "SEC_091": { // Corporate Warmongering
+      const picks = cardId === "SEC_091" ? GetUnitsForPlayer(player) : AllUnits();
+      return picks.length === 0 ? null : mandatoryTarget(cardId, player, picks.map(u => u.playId));
+    }
+    case "SEC_095": { // Theed Security — "If an opponent controls an upgrade, give Experience to a unit."
+      if (UpgradesYouControl(game.currentGameState, GetOtherPlayer(player)).length === 0) return null;
+      return mandatoryTarget(cardId, player, AllUnits().map(u => u.playId));
+    }
+    case "SEC_120": // Naboo Security Force — "You may disclose Command. If you do, Sentinel a friendly unit."
+      if (!CanDisclose(player, ["Command"])) return null;
+      return { type: "ability-option", cardId, player, helperText: "Disclose Command to give a friendly unit Sentinel?", yesLabel: "Disclose",
+        noLabel: "Skip", onYes: { type: "play-from-hand", cardId, player }, continuation: null } satisfies AbilityOptionPending;
+    case "SEC_142": // Fulminatrix — "You may deal 4 damage to a ground unit."
+      return AllGroundUnits().length === 0 ? null : optionalTarget(cardId, player, AllGroundUnits().map(u => u.playId), "Deal 4 damage to a ground unit?", { yesLabel: "Deal 4" });
+    case "SEC_144": { // Tempest Assault — "If you've dealt damage to an enemy base this phase…"
+      const foe = GetOtherPlayer(player);
+      const dealt = (game.currentGameState.roundState.baseDamagedThisPhase ?? []).some(e => e.byPlayer === player && e.target === foe);
+      if (dealt) {
+        for (const u of [...GetUnitsForPlayer(foe)].filter(u => UnitArenaOf(game.currentGameState, u.playId) === "Space")) {
+          DealDamageToUnit(game.currentGameState, cardId, u.playId, 2, game.gameLog, player);
+        }
+      }
+      return null;
+    }
+    case "SEC_155": // Alexsandr Kallus — "Deal 2 damage to each of up to 3 ground units."
+      return AllGroundUnits().length === 0 ? null : { type: "budget-select", cardId, player,
+        eligiblePlayIds: AllGroundUnits().map(u => u.playId), maxCount: 3, continuation: null } satisfies BudgetSelectPending;
+    case "SEC_165": { // Academy Disciplinarian — "You may deal 1 to a friendly unit with 2 or less power and ready it."
+      const meek = GetUnitsForPlayer(player).filter(u => u.playId !== playId && Unit.FromInterface(u).CurrentPower() <= 2);
+      return meek.length === 0 ? null : optionalTarget(cardId, player, meek.map(u => u.playId), "Deal 1 damage and ready a unit?", { yesLabel: "Discipline" });
+    }
+    case "SEC_189": // Lurking Snub Fighter — "You may exhaust a unit."
+      return optionalTarget(cardId, player, AllUnits().map(u => u.playId), "Exhaust a unit?", { yesLabel: "Exhaust" });
+    case "SEC_200": // Junior Senator
+      return CheapUpgradeBounceOffer(cardId, player);
+    case "SEC_202": { // Rebel Propagandist — "Give another friendly unit +1/+0 and Saboteur for this phase."
+      const others = GetUnitsForPlayer(player).filter(u => u.playId !== playId);
+      return others.length === 0 ? null : mandatoryTarget(cardId, player, others.map(u => u.playId));
     }
     case "HMW_092": // Starlit Purrgil — "You may exhaust a unit."
       return optionalTarget("HMW_092", player, AllUnits().map(u => u.playId), "Exhaust a unit?", { yesLabel: "Exhaust", noLabel: "Skip" });

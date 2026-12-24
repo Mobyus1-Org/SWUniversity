@@ -158,6 +158,8 @@ export function HasOverwhelm(cardId: string,
 
   switch(cardId)
   {
+    case "SEC_089"://PreMor Personnel Carrier
+    case "SEC_102"://Renowned Dignitaries
     //leader units
     case "LOF_229"://Kylo Ren - I Know Your Story
     case "HMW_051"://Third Sister - Cycle of Vengeance

@@ -1,3 +1,5 @@
+import { GetOtherPlayer } from "@/server/engine/core-functions";
+import { PlayerControlsCardWithTitle } from "@/server/engine/core-functions";
 import { AllGroundUnits } from "@/server/engine/core-functions";
 import { Unit } from "@/server/engine/unit";
 import { law185Offer, law195Offer } from "@/server/engine/actions/when-played";
@@ -881,6 +883,32 @@ function resolveOwnWhenDefeated(
         fromZones: ["Base"],
         continuation: null,
       };
+    }
+    case "SEC_027": // The Chancellor's Shuttle — "If you control Chancellor Palpatine, you may give an Experience token."
+      if (!PlayerControlsCardWithTitle(player, "Chancellor Palpatine") || AllUnits().length === 0) return null;
+      return optionalTarget("SEC_027", player, AllUnits().map(u => u.playId), "Give an Experience token to a unit?", { yesLabel: "Give XP" });
+    case "SEC_055": // Dhani Pilgrim
+      HealBaseForPlayer(GetGame()!.currentGameState, player, 1, GetGame()!.gameLog, "SEC_055");
+      return null;
+    case "SEC_059":   // Senate Warden
+    case "SEC_120": { // Naboo Security Force
+      const icon = unit.cardId === "SEC_059" ? "Vigilance" : "Command";
+      if (!CanDisclose(player, [icon])) return null;
+      return { type: "ability-option", cardId: unit.cardId, player, helperText: `Disclose ${icon} to ${unit.cardId === "SEC_059" ? "give an Experience token" : "give a friendly unit Sentinel"}?`,
+        yesLabel: "Disclose", noLabel: "Skip", onYes: { type: "play-from-hand", cardId: unit.cardId, player }, continuation: null } satisfies AbilityOptionPending;
+    }
+    case "SEC_154": { // Inner Rim Coalition — "You may ready a unit that costs 5 or less."
+      const cheap = AllUnits().filter(u => u.playId !== unit.playId && !u.ready && (CardCost(u.cardId) ?? 0) <= 5);
+      return cheap.length === 0 ? null : optionalTarget("SEC_154", player, cheap.map(u => u.playId), "Ready a unit that costs 5 or less?", { yesLabel: "Ready" });
+    }
+    case "SEC_202": { // Rebel Propagandist
+      const others = GetUnitsForPlayer(player).filter(u => u.playId !== unit.playId);
+      return others.length === 0 ? null : mandatoryTarget("SEC_202", player, others.map(u => u.playId));
+    }
+    case "SEC_215": { // Emissary's Sheathipede — "Each opponent may ready a resource." Never worse for them, so taken.
+      const spent = GetPlayer(GetGame()!.currentGameState, GetOtherPlayer(player)).resources.find(r => !r.ready);
+      if (spent) spent.ready = true;
+      return null;
     }
     case "LOF_207": { // Loth-Cat — "When Played/When Defeated: You may exhaust a ground unit."
       const ground = AllGroundUnits().filter(u => u.playId !== unit.playId);

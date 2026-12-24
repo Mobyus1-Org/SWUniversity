@@ -652,6 +652,15 @@ export const Cards = {
       sabinesMasterpiece: "JTL_250",       // 3/3 Space, cost 3 — OA: one effect per aspect you control
     },
     lof: {
+      peliMotto: "LOF_258",
+      caretakerMatron: "LOF_243",
+      stingerMantis: "LOF_198",
+      adeptOfAnger: "LOF_178",
+      paladinTrainingCorvette: "LOF_099",
+      priestessesOfTheForce072: "LOF_072",
+      grapplingGuardian: "LOF_071",
+      jediGuardian: "LOF_049",
+      ezraBridger: "LOF_046",
       jediVector: "LOF_244",
       refugeeOfThePath: "LOF_242",
       theSon: "LOF_237",
@@ -834,6 +843,24 @@ export const Cards = {
       clone: "TWI_116",
     },
     sec: {
+      emissarysSheathipede: "SEC_215",
+      rebelPropagandist: "SEC_202",
+      juniorSenator: "SEC_200",
+      bailOrgana: "SEC_198",
+      lurkingSnubFighter: "SEC_189",
+      academyDisciplinarian: "SEC_165",
+      alexsandrKallus: "SEC_155",
+      innerRimCoalition: "SEC_154",
+      fulminatrix: "SEC_142",
+      nabooSecurityForce: "SEC_120",
+      kinoLoy: "SEC_114",
+      renownedDignitaries: "SEC_102",
+      belovedOrator: "SEC_097",
+      theedSecurity: "SEC_095",
+      premorPersonnelCarrier: "SEC_089",
+      senateWarden: "SEC_059",
+      dhaniPilgrim: "SEC_055",
+      theChancellorsShuttle: "SEC_027",
       punishingOne: "SEC_171",
       warriorOfClanOrdo: "SEC_164",
       kazudaXiono: "SEC_151",
@@ -899,6 +926,18 @@ export const Cards = {
       synaraSan: "SEC_225",
     },
     law: {
+      hiddenHandSupplier: "LAW_257",
+      fettsFirespray: "LAW_252",
+      blackSunCabalist: "LAW_249",
+      milodonRider: "LAW_240",
+      bixCaleen: "LAW_236",
+      ladyProxima: "LAW_235",
+      championsKt9Podracer: "LAW_232",
+      weequayPirate: "LAW_231",
+      rookieRocketJumper: "LAW_227",
+      cutthroatPodracer: "LAW_213",
+      tantiveIv: "LAW_109",
+      interrogationDroid: "LAW_075",
       targetTagger: "LAW_157",   // may attack, Bounty Hunter +2/+0
       profiteeringHunter: "LAW_151",   // another friendly +1/+1
       jauntyLightFreighter: "LAW_147",   // XP per aspect
@@ -1491,6 +1530,7 @@ export const Cards = {
       deathStarPlans: "JTL_260",   // +0/+0 — swaps hands when attacked; first unit each round costs 2 less
     },
     lof: {
+      jediHolocron: "LOF_051",
       yodasLightsaber: "LOF_102",
       darthRevansLightsabers: "LOF_238",
       bolsteredEndurance: "LOF_074",
@@ -1542,6 +1582,7 @@ export const Cards = {
       squadSupport: "TWI_122",
     },
     sec: {
+      specialModifications: "SEC_227",
       figureOfUnity: "SEC_104",
       nimbleProwess: "SEC_069",
       condemn: "SEC_038", // while attacking: defender may disclose VigilanceVillainy for –6/–0; loses all other abilities
@@ -1791,6 +1832,10 @@ export const Cards = {
       takeCharge: "TS26_60",
     },
     sec: {
+      tempestAssault: "SEC_144",
+      budgetScheming: "SEC_124",
+      corporateWarmongering: "SEC_091",
+      reliefRequest: "SEC_074",
       chargedWithMurder: "SEC_076",
       retaliation: "SEC_077",
       letsCallItWar: "SEC_180", // Deal 3, then if initiative may deal 2 in same arena
@@ -1834,6 +1879,8 @@ export const Cards = {
       chooseYourPath: "ASH_257",
     },
     law: {
+      windfall: "LAW_248",
+      attackFromAllSides: "LAW_207",
       commonCause: "LAW_167",   // +1/+1 per aspect
       displayPiece: "LAW_103",   // defeat enemy, controller resources it
       rhydoniumDetonation: "LAW_096",   // each may bounce, defeat all
@@ -1859,6 +1906,9 @@ export const Cards = {
       youHoldThis: "LAW_085", // opponent takes a friendly unit; 4 damage to another unit in that arena
     },
     lof: {
+      lastWords: "LOF_263",
+      ataruOnslaught: "LOF_174",
+      soresuStance: "LOF_076",
       flightOfTheInquisitor: "LOF_240",
       inTheShadows: "LOF_241",
       tipTheScale: "LOF_226",

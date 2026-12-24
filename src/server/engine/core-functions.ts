@@ -2745,6 +2745,11 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
 
   //cards with innate on-attack abilities
   switch (cardId) {
+    case "LAW_236": // Bix Caleen
+    case "LOF_046": // Ezra Bridger
+    case "LOF_258": // Peli Motto
+    case "SEC_142": // Fulminatrix
+    case "SEC_198": // Bail Organa
     case "LOF_106": // Acclamator Assault Ship
     case "LOF_144": // Jedi Starfighter
     case "LOF_160": // Merrin
@@ -3101,6 +3106,7 @@ export function UpgradeGrantsOnAttack(cardId: string, player?: PlayerId, playId?
     case "LOF_187": //Corrupted Saber (conditional: only a Force host)
     case "JTL_035": //Tam Ryvora piloting — grants "On Attack: an enemy unit in this arena –1/–1 this phase."
     case "TWI_121": //General's Blade (conditional: only a Jedi host)
+    case "LOF_051": //Jedi Holocron — grants "On Attack: may heal 3 from another unit."
     case "SHD_074": //Vambrace Grappleshot — grants "On Attack: Exhaust the defender."
     case "SHD_175": //Armed to the Teeth — grants "On Attack: Give another friendly unit +2/+0 for this phase."
     case "SHD_126": //The Darksaber

@@ -115,6 +115,8 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     case "LAW_009": amount += !LeaderAbilitiesIgnored() ? 1 : 0; break;//Hera Syndulla - Not Fighting Alone (Leader Unit)
     case "TS26_01": amount += !LeaderAbilitiesIgnored() ? 2 : 0; break;//Count Dooku - Offering Aid (Leader Unit)
     case "SEC_045": amount += 1; break;//Senator Chuchi
+    case "LAW_109": amount += 2; break;//Tantive IV
+    case "SEC_027": amount += 1; break;//The Chancellor's Shuttle
     case "SOR_034": amount += 1; break;//Del Meeko
     case "IC27_063": amount += 1; break;//Kylo's TIE Silencer - Follow My Lead
     case "SOR_044": amount += 1; break;//Restored Arc 170

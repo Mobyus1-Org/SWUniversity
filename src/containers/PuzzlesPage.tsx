@@ -176,6 +176,9 @@ const UPGRADE_GRANTED_UNIT_ACTIONS: Record<string, string> = {
 
 const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
   LOF_098: "Move to ground", // Leia Organa
+  LAW_235: "Create a Credit", // Lady Proxima
+  LOF_178: "Exhaust a unit", // Adept of Anger
+  LOF_243: "Draw a card", // Caretaker Matron
   ASH_123: "Deal Damage", // Lang — deals damage equal to his power to a ground unit
   "SHD_028": "Draw a card",
   "SHD_031": "Grant Bounty: heal 5", // The Client

@@ -500,6 +500,10 @@ export class Unit implements UnitInterface {
       power += 2;
     }
 
+    // LOF_049 Jedi Guardian — "While this unit is defending, it gets +2/+0."
+    if (isDefending && this.cardId === "LOF_049" && !this.LostAbilities()) {
+      power += 2;
+    }
     // IC27_126 Saw Gerrera — "double another friendly unit's power for this phase". A multiplier,
     // so it applies after every +/- above (Raid included), and two doubles make ×4. Doubling before
     // CurrentPower's floor is the same as after it: a negative sum stays negative and floors to 0.
@@ -798,6 +802,8 @@ function selfPowerOnlyBonus(unit: Unit): number {
       return bonus + (unit.controller === 1 ? gs083.player1 : gs083.player2).discard
         .filter(c => CardType(c.cardId) === "Unit" && TraitContains(c.cardId, "Trooper", unit.controller)).length;
     }
+    case "SEC_114": // Kino Loy — +1/+0 for each other exhausted friendly unit.
+      return bonus + GetUnitsForPlayer(unit.controller).filter(u => u.playId !== unit.playId && !u.ready).length;
     case "LOF_153": // Paz Vizsla — +2/+0 for each damage on him.
       return bonus + 2 * unit.damage;
     case "LOF_233": // Scimitar — while damaged, +3/+0.

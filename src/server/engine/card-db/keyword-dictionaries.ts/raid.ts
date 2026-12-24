@@ -1,8 +1,8 @@
 import { FigureOfUnityGrants } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import type { GameState } from "@/lib/engine/game";
-import { GetCurrentEffectsForPlayer, GetHand, GetLeaderForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerControlsCardWithTitle, PlayerHasTokenUnitInPlay, PlayerHasUnitWithAspectInPlay, PlayerHasUnitWithTraitInPlay, TraitContains , LeaderUnitWasDefeatedThisPhase, GetGame, GetGameState, GetPlayer } from "@/server/engine/core-functions";
-import { CardAspects, CardCost } from "@/server/engine/card-db/generated";
+import { InitiativePlayer, GetCurrentEffectsForPlayer, GetHand, GetLeaderForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerControlsCardWithTitle, PlayerHasTokenUnitInPlay, PlayerHasUnitWithAspectInPlay, PlayerHasUnitWithTraitInPlay, TraitContains , LeaderUnitWasDefeatedThisPhase, GetGame, GetGameState, GetPlayer } from "@/server/engine/core-functions";
+import { CardAspects, CardCost, CardIsUnique } from "@/server/engine/card-db/generated";
 import { Unit } from "@/server/engine/unit";
 import { SupportGrantedCardId } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
 
@@ -49,6 +49,11 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     const supported = SupportGrantedCardId(playId, player);
     if (supported) amount += RaidAmount(supported);
     amount += FigureOfUnityGrants(playId, player); // SEC_104: Raid 1 per ready host
+    // SEC_155 Alexsandr Kallus — "While you have the initiative, each other friendly <uq> unit gains Raid 2."
+    if (CardIsUnique(cardId) && InitiativePlayer() === player) {
+      amount += 2 * GetUnitsForPlayer(player).filter(u => u.cardId === "SEC_155" && u.playId !== playId
+        && !Unit.FromInterface(u).LostAbilities()).length;
+    }
     // LAW_233 Galen Erso: enemy units (of Galen's controller) gain Raid 1.
     if (GetPlayIdForUniqueUnitInPlay("LAW_233", player === 1 ? 2 : 1) !== "0") amount += 1;
     const gs = GetGame()?.currentGameState;

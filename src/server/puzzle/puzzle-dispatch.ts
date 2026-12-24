@@ -724,6 +724,29 @@ function resolveAutoOption(
     return target ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target.playId] } } : NOTHING_TO_DO;
   }
 
+  // P2's "When Defeated" offers that help their own board — The Chancellor's Shuttle (SEC_027), Senate Warden
+  // (SEC_059), Naboo Security Force (SEC_120) and Rebel Propagandist (SEC_202): always taken, on their sturdiest
+  // unit. Inner Rim Coalition's ready (SEC_154) is declined: P2 takes no action, so it changes nothing.
+  if (pending.type === "ability-option" && pending.player === 2
+      && ["SEC_027", "SEC_059", "SEC_120", "SEC_154"].includes(pending.cardId)) {
+    const takes = pending.cardId !== "SEC_154" && gameState.player2.groundArena.length + gameState.player2.spaceArena.length > 0;
+    return { dispatchType: "choose-option", dispatchData: { option: takes ? "Yes" : "No" } };
+  }
+  if (pending.type === "ability-target" && pending.player === 2
+      && ["SEC_027", "SEC_059", "SEC_120", "SEC_202"].includes(pending.cardId)) {
+    const best = [...gameState.player2.spaceArena, ...gameState.player2.groundArena]
+      .filter(u => pending.fromPlayIds.includes(u.playId))
+      .sort((a, b) => Unit.FromInterface(b).CurrentHP() - Unit.FromInterface(a).CurrentHP())[0];
+    return best ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [best.playId] } } : NOTHING_TO_DO;
+  }
+  // The disclose behind Senate Warden / Naboo Security Force: the first card with the icon.
+  if (pending.type === "play-from-hand" && pending.player === 2 && (pending.cardId === "SEC_059" || pending.cardId === "SEC_120")) {
+    const icon = pending.cardId === "SEC_059" ? "Vigilance" : "Command";
+    const index = gameState.player2.hand.findIndex(c => CardsCanDisclose([c.cardId], [icon]));
+    return index === -1 ? NOTHING_TO_DO
+      : { dispatchType: "choose-target", dispatchData: { targetZones: ["Hand"], targetPlayers: [2], targetIndices: [index] } };
+  }
+
   // HMW_197 Cid Scaleback played by the solver: "An opponent chooses a unit they control. Give a Weakness
   // token to it." P2 offers the sturdiest non-Sentinel unit, so the –1/–1 does the least ("soak").
   if (pending.type === "ability-target" && pending.cardId === "HMW_197" && pending.player === 2) {

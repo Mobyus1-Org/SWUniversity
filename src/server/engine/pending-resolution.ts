@@ -186,6 +186,10 @@ export interface DiscardFromHandPending {
   thenReturnUnitToHand?: { playId: string; sourceCardId: string };
   /** HMW_010 Tarfful: after the discard COST is paid, this player creates a Beast token. */
   thenCreateBeastFor?: PlayerId;
+  /** LAW_236 Bix Caleen: after the discard, this player creates a Credit token. */
+  thenCreateCreditFor?: PlayerId;
+  /** SEC_198 Bail Organa: after the discard, this player creates a Spy token. */
+  thenCreateSpyFor?: PlayerId;
   /** SEC_008 Bail Organa: once both discards (his deploy cost) are paid, this player's leader deploys. */
   thenDeployLeader?: PlayerId;
   /**
