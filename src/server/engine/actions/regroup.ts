@@ -1,3 +1,4 @@
+import { HealUnit } from "@/server/engine/core-functions";
 import type { GameState, PlayerState } from "@/lib/engine/game";
 import type { PlayerId } from "@/lib/engine/core-models";
 import type { PendingResolution } from "@/server/engine/pending-resolution";
@@ -104,6 +105,8 @@ function resolveRegroupStartUnitAbilities(gs: GameState, log: string[]): void {
         AfterNonCombatUnitDamage(gs, unit, selfDamage);
         log.push(`${CardTitle(unit.cardId)}: took ${selfDamage} damage as the regroup phase started.`);
       }
+      // TWI_067 The Zillo Beast — "When the regroup phase starts: Heal 5 damage from this unit."
+      if (unit.cardId === "TWI_067" && !Unit.FromInterface(unit).LostAbilities()) HealUnit(gs, unit, 5);
       // LAW_071 The Max Rebo Band — "When the regroup phase starts: Create a Credit token."
       if (unit.cardId === "LAW_071" && !Unit.FromInterface(unit).LostAbilities()) {
         CreateCreditToken(gs, unit.controller as PlayerId, log, "LAW_071");

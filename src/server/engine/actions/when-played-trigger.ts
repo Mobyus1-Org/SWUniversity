@@ -60,6 +60,7 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "SHD_161", // Stolen Landspeeder — an opponent takes control of it; resolved in dispatch-listener
   "SOR_184", // Fett's Firespray — ready itself if you control Boba Fett or Jango Fett
   "LOF_193", // Youngling Padawan — create the Force token
+  "SEC_035", "TWI_067", "TWI_234",
   "SEC_240", "TWI_059", "TWI_060", "TS26_14", "TS26_16", "TS26_19",
   "LAW_109", "LAW_231", "LAW_232", "SEC_055", "SEC_089", "SEC_097", "SEC_102",
   "HMW_103", // Disposable B1 — draw if another friendly unit entered play this phase
@@ -398,6 +399,21 @@ export function resolveWhenPlayedTrigger(
     case "TS26_19": // Coleman Trebor — 1 to each enemy base, heal 1 per damage dealt.
       DealDamageToBase(gs, trigger.fromPlayer === 1 ? 2 : 1, 1, trigger.fromPlayer);
       HealBaseForPlayer(gs, trigger.fromPlayer, 1, GetGame()?.gameLog ?? [], "TS26_19");
+      break;
+    case "SEC_035": { // Darth Sion — an Experience token per enemy unit defeated this phase.
+      const fallen = gs.roundState.cardsLeftPlayThisPhase.filter(e => e.fromPlayer !== trigger.fromPlayer
+        && (e.reason === "defeated" || e.reason === "token-defeated")).length;
+      const self = trigger.playId ? GetUnitByPlayId(gs, trigger.playId) : null;
+      if (self && fallen > 0) GiveExperienceTokens(gs, self, fallen, GetGame()?.gameLog ?? [], trigger.fromPlayer, "SEC_035");
+      break;
+    }
+    case "TWI_067": // The Zillo Beast — each enemy ground unit –5/–0.
+      for (const u of GetUnitsForPlayer(trigger.fromPlayer === 1 ? 2 : 1).filter(u => UnitArenaOf(gs, u.playId) === "Ground")) {
+        GivePowerMod("TWI_067", u, -5, "Phase", GetGame()?.gameLog ?? []);
+      }
+      break;
+    case "TWI_234": // The Invisible Hand — 4 Battle Droids.
+      for (let i = 0; i < 4; i++) CreateBattleDroid(gs, trigger.fromPlayer, GetGame()?.gameLog ?? [], "TWI_234");
       break;
     case "LOF_193": // Youngling Padawan — "When Played: The Force is with you."
       CreateForceToken(trigger.fromPlayer, GetGame()?.gameLog ?? [], "LOF_193");

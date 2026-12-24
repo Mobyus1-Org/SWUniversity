@@ -538,6 +538,21 @@ export function prisonerVictims(captor: Unit): Unit[] {
   return GetUnitsForPlayer(GetOtherPlayer(captor.controller)).filter(u => !IsLeaderUnit(u) && !UnitImmuneToEnemyCapture(u)
     && UnitArenaOf(gs, u.playId) === arena && !TraitContains(u.cardId, "Vehicle", u.controller, u.playId));
 }
+/** LOF_248 Jocasta Nu — "a different eligible unit": either side, unlike the same-controller upgrade moves. */
+export function jocastaDestinations(upgradeCardId: string, holderPlayId: string, player: PlayerId): string[] {
+  return UpgradeEligibleTargets(upgradeCardId, GetGame()!.currentGameState, player).filter(id => id !== holderPlayId);
+}
+/** Enemy non-leader units `captor` could capture: the same arena, not immune. */
+export function captureVictims(captor: Unit): Unit[] {
+  const gs = GetGame()!.currentGameState;
+  const arena = UnitArenaOf(gs, captor.playId);
+  return GetUnitsForPlayer(GetOtherPlayer(captor.controller)).filter(u => !IsLeaderUnit(u) && !UnitImmuneToEnemyCapture(u)
+    && UnitArenaOf(gs, u.playId) === arena);
+}
+/** SHD_232 Relentless Pursuit — only a victim costing the same as or less than its captor. */
+export function pursuitVictims(captor: Unit): Unit[] {
+  return captureVictims(captor).filter(u => (CardCost(u.cardId) ?? 0) <= (CardCost(captor.cardId) ?? 0));
+}
 export function resolveWhenPlayed(
   cardId: string,
   player: PlayerId,
@@ -925,6 +940,90 @@ export function resolveWhenPlayed(
       const played = new Set(game.currentGameState.roundState.cardsPlayedThisPhase.map(c => c.playId));
       const picks = AllUnits().filter(u => played.has(u.playId));
       return picks.length === 0 ? null : mandatoryTarget(cardId, player, picks.map(u => u.playId));
+    }
+    case "LAW_264":   // From a Certain Point of View — ignoring aspect penalties.
+    case "SEC_257": { // Restore Freedom — 1 less per friendly Heroism icon.
+      const gs = game.currentGameState;
+      const icons = GetUnitsForPlayer(player).flatMap(u => CardAspects(u.cardId)).filter(a => a === "Heroism").length;
+      const playable = GetPlayer(gs, player).hand.map((c, i) => ({ c, i })).filter(({ c }) =>
+        (cardId === "LAW_264" || CardType(c.cardId) === "Unit")
+        && CardIsPlayable(gs, player, c.cardId, cardId === "LAW_264" ? aspectPenalty(gs, player, c.cardId) : icons));
+      return playable.length === 0 ? null : { type: "play-from-hand", cardId, player, eligibleHandIndices: playable.map(x => x.i), continuation: null };
+    }
+    case "LOF_101": // Yoda — "You may use the Force. If you do, heal 5 damage from a base."
+      if (!HasTheForce(player)) return null;
+      return { type: "ability-option", cardId, player, helperText: "Use the Force to heal 5 damage from a base?", yesLabel: "Use the Force",
+        noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    case "LOF_125": { // The Burden of Masters — bottom a Force unit first.
+      const force = GetPlayer(game.currentGameState, player).discard.filter(c => CardType(c.cardId) === "Unit" && TraitContains(c.cardId, "Force", player));
+      return force.length === 0 ? null : { type: "return-from-discard", cardId, player, maxCount: 1, eligiblePlayIds: force.map(c => c.playId), continuation: null };
+    }
+    case "LOF_248": { // Jocasta Nu — move a friendly upgrade on a friendly unit to another unit.
+      const movable = GetUnitsForPlayer(player).flatMap(h => h.upgrades.filter(u => u.controller === player && jocastaDestinations(u.cardId, h.playId, player).length > 0).map(u => u.playId));
+      return movable.length === 0 ? null : optionalTarget(cardId, player, movable, "Move a friendly upgrade to another unit?", { yesLabel: "Move" });
+    }
+    case "SEC_127": // Charged with Corruption
+      if (!CanDisclose(player, ["Command", "Command"]) || GetUnitsForPlayer(player).length === 0) return null;
+      return { type: "ability-option", cardId, player, helperText: "Disclose CommandCommand to capture a unit?", yesLabel: "Disclose", noLabel: "Skip",
+        onYes: { type: "play-from-hand", cardId, player, discloseNeeds: ["Command", "Command"] }, continuation: null } satisfies AbilityOptionPending;
+    case "SEC_139": { // Miraj Scintel — "You may deal 3 damage to an undamaged unit."
+      const fresh = AllUnits().filter(u => u.damage === 0 && u.playId !== playId);
+      return fresh.length === 0 ? null : optionalTarget(cardId, player, fresh.map(u => u.playId), "Deal 3 damage to an undamaged unit?", { yesLabel: "Deal 3" });
+    }
+    case "SEC_172": { // Cinta Kaz — "You may attack with a unit."
+      const ready = GetUnitsForPlayer(player, true).filter(u => u.playId !== playId && CanUnitAttack(u));
+      return ready.length === 0 ? null : optionalTarget(cardId, player, ready.map(u => u.playId), "Attack with a unit?", { yesLabel: "Attack" });
+    }
+    case "SEC_177": { // It's Not Over Yet — ready a unit that neither attacked nor entered; create a Spy.
+      const rs = game.currentGameState.roundState;
+      const busy = new Set([...rs.unitsAttackedThisPhase, ...rs.cardsEnteredPlayThisPhase].map(e => e.playId));
+      const picks = AllUnits().filter(u => !u.ready && !busy.has(u.playId));
+      CreateSpy(game.currentGameState, player, game.gameLog, cardId);
+      return picks.length === 0 ? null : optionalTarget(cardId, player, picks.map(u => u.playId), "Ready a unit?", { yesLabel: "Ready" });
+    }
+    case "SEC_228": { // Accelerate Our Plans — exhaust a friendly unit first.
+      const ready = GetUnitsForPlayer(player, true);
+      return ready.length === 0 ? null : mandatoryTarget(cardId, player, ready.map(u => u.playId));
+    }
+    case "SEC_233": { // Beguile — look at their hand, then bounce a unit costing 6 or less.
+      const foe = GetOtherPlayer(player);
+      const picks = GetUnitsForPlayer(foe).filter(u => !IsLeaderUnit(u) && (CardCost(u.cardId) ?? 0) <= 6 && !UnitImmuneToEnemyBounce(u));
+      const bounce = picks.length === 0 ? null : mandatoryTarget(cardId, player, picks.map(u => u.playId));
+      return GetPlayer(game.currentGameState, foe).hand.length === 0 ? bounce
+        : { type: "peek-hand", peekingPlayer: player, targetPlayer: foe, mustDiscard: false, continuation: bounce } satisfies PeekHandPending;
+    }
+    case "SHD_227": // Look the Other Way
+      return AllUnits().length === 0 ? null : mandatoryTarget(cardId, player, AllUnits().map(u => u.playId));
+    case "SHD_232": { // Relentless Pursuit
+      const captors = GetUnitsForPlayer(player).filter(u => pursuitVictims(u).length > 0);
+      return captors.length === 0 ? null : mandatoryTarget(cardId, player, captors.map(u => u.playId));
+    }
+    case "SEC_106": { // Dismantle the Conspiracy
+      const captors = GetUnitsForPlayer(player).filter(u => captureVictims(u).some(v => Unit.FromInterface(v).CurrentHP() <= 7));
+      return captors.length === 0 ? null : mandatoryTarget(cardId, player, captors.map(u => u.playId));
+    }
+    case "SEC_169": { // AAT Incinerator — 1 damage to each of up to 4 other ground units.
+      const others = AllGroundUnits().filter(u => u.playId !== playId);
+      if (others.length === 0) return { type: "budget-select", cardId, player, eligiblePlayIds: [], maxCount: 4, continuation: null } satisfies BudgetSelectPending;
+      return { type: "budget-select", cardId, player, eligiblePlayIds: others.map(u => u.playId), maxCount: 4, continuation: null } satisfies BudgetSelectPending;
+    }
+    case "TS26_18": // Jendirian Valley — "Search the top 8 cards of your deck for a card and resource it."
+      return searchDeck(cardId, player, 8, "resource", { maxChoices: 1 });
+    case "TWI_125": { // The Clone Wars — pay any number of resources.
+      const max = spendableFor(game.currentGameState, player);
+      return { type: "choose-one", cardId, player, options: Array.from({ length: max + 1 }, (_, i) => ({ id: `${i}`, label: `${i}` })), continuation: null };
+    }
+    case "TWI_146": // Steela Gerrera
+      return { type: "ability-option", cardId, player, helperText: "Deal 2 damage to your base to search for a Tactic card?", yesLabel: "Search",
+        noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    case "TWI_151": { // Resolute — 2 damage to an enemy unit and each enemy copy of it.
+      const foes = GetUnitsForPlayer(GetOtherPlayer(player));
+      return foes.length === 0 ? null : mandatoryTarget(cardId, player, foes.map(u => u.playId));
+    }
+    case "LAW_205":   // Flash the Vents
+    case "SEC_157": { // One Way Out
+      const ready = GetUnitsForPlayer(player, true).filter(u => CanUnitAttack(u));
+      return ready.length === 0 ? null : mandatoryTarget(cardId, player, ready.map(u => u.playId));
     }
     case "HMW_092": // Starlit Purrgil — "You may exhaust a unit."
       return optionalTarget("HMW_092", player, AllUnits().map(u => u.playId), "Exhaust a unit?", { yesLabel: "Exhaust", noLabel: "Skip" });

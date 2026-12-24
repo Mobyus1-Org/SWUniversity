@@ -864,6 +864,7 @@ export function UseTheForce(player: PlayerId, gameLog: string[], fromCardId?: st
 /** Cards with a "When you use the Force:" reaction. */
 function CardHasUseTheForceReaction(cardId: string): boolean {
   switch (cardId) {
+    case "LOF_101": //Yoda — may damage a unit for twice your units
     case "LOF_260": //The Father — may deal 1 damage to itself to regain the Force token
       return true;
     default:
@@ -1729,6 +1730,14 @@ export function DealDamageToBase(
   if (preventBigBaseHit(gs, player, amount)) return;
   amount = CapBaseDamage(player, amount);
   GetPlayer(gs, player).base.damage += amount;
+  // SEC_041 Populist Advisor — "When an enemy unit deals combat damage to your base: gains Sentinel for this phase."
+  if (combat && amount > 0) {
+    for (const u of GetUnitsForPlayer(player)) {
+      if (u.cardId === "SEC_041" && !Unit.FromInterface(u).LostAbilities()) {
+        gs.currentEffects.push({ cardId: "SEC_041", duration: "Phase", affectedPlayer: player, targetPlayId: u.playId });
+      }
+    }
+  }
   if (amount > 0) recordBaseDamagingUnit(gs, byPlayer, sourcePlayId);
   if (byPlayer !== undefined) {
     gs.roundState.baseDamagedThisPhase ??= [];
@@ -1815,7 +1824,7 @@ export function UnitHasWhenDefeatedAbility(unit: Unit): boolean {
   if (unit.LostAbilities() || WhenDefeatedAbilitiesSuppressed()) return false;
   if (CardText(unit.cardId).includes("When Defeated")) return true;
   // Upgrades whose text grants the attached unit a When Defeated.
-  if (unit.upgrades.some(u => ["TWI_218", "TWI_169", "SHD_053", "SHD_104", "IC27_085", "SEC_156", "LAW_201", "LAW_141", "TS26_52", "TS26_35"].includes(u.cardId))) return true;
+  if (unit.upgrades.some(u => ["TWI_218", "TWI_169", "SHD_053", "SHD_104", "IC27_085", "SEC_156", "LAW_201", "LAW_141", "TS26_52", "TS26_35", "SEC_039"].includes(u.cardId))) return true;
   // TWI_129 In Defense of Kamino — granted for the phase to each friendly Republic unit.
   if (GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "TWI_129" && e.targetPlayId === unit.playId)) return true;
   // TWI_103 Pyrrhic Assault — "For this phase, each friendly unit gains 'When Defeated: …'."
@@ -2531,6 +2540,14 @@ export function QueueWhenDiscardedTrigger(
   if (from === "Hand" && cardId === "IC27_063") {
     GrantPlayFromDiscardThisPhase(gs, owner, discardPlayId, false, "IC27_063");
   }
+  // LAW_176 Sebulba's Podracer — "When you discard a card from your deck: You may ready this unit. Once each round."
+  if (from === "Deck") {
+    for (const u of GetUnitsForPlayer(owner)) {
+      if (u.cardId === "LAW_176" && !u.ready && !Unit.FromInterface(u).LostAbilities()) {
+        gs.triggerBag.push({ triggerType: "when-discarded", cardId: "LAW_176", fromPlayer: owner, playId: u.playId, nested: true });
+      }
+    }
+  }
   if (!WHEN_DISCARDED_CARDS.has(cardId)) return;
   gs.triggerBag.push({
     triggerType: "when-discarded",
@@ -2755,6 +2772,14 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "SEC_208": // Hunter
     case "SEC_248": // B2EMO
     case "SHD_246": // Grey Squadron Y-Wing
+    case "LOF_065": // Watto
+    case "LOF_184": // Second Sister
+    case "SEC_190": // Soulless One
+    case "SEC_219": // Ebon Hawk
+    case "TWI_151": // Resolute
+    case "TWI_179": // Soulless One
+    case "TWI_195": // Sabine Wren
+    case "TWI_234": // The Invisible Hand
     case "LOF_106": // Acclamator Assault Ship
     case "LOF_144": // Jedi Starfighter
     case "LOF_160": // Merrin
@@ -3111,6 +3136,7 @@ export function UpgradeGrantsOnAttack(cardId: string, player?: PlayerId, playId?
     case "LOF_187": //Corrupted Saber (conditional: only a Force host)
     case "JTL_035": //Tam Ryvora piloting — grants "On Attack: an enemy unit in this arena –1/–1 this phase."
     case "TWI_121": //General's Blade (conditional: only a Jedi host)
+    case "LAW_225": //Han's Golden Dice — grants "On Attack: discard from your deck; odd cost, a Credit."
     case "LOF_051": //Jedi Holocron — grants "On Attack: may heal 3 from another unit."
     case "SHD_074": //Vambrace Grappleshot — grants "On Attack: Exhaust the defender."
     case "SHD_175": //Armed to the Teeth — grants "On Attack: Give another friendly unit +2/+0 for this phase."
@@ -3466,6 +3492,18 @@ export function ApplyDamagePrevention(gs: GameState, targetPlayId: string, amoun
   amount = vigilAdjusted(gs, targetPlayId, amount, log);
   if (amount <= 0) return 0;
 
+  // SEC_067 Umbaran Mobile Cannon — "The first time this unit would take damage each phase, prevent that damage."
+  const cannon = GetUnitByPlayId(gs, targetPlayId);
+  if (cannon?.cardId === "SEC_067" && !Unit.FromInterface(cannon).LostAbilities()
+      && !gs.currentEffects.some(e => e.cardId === "SEC_067_used" && e.targetPlayId === targetPlayId)) {
+    gs.currentEffects.push({ cardId: "SEC_067_used", duration: "Phase", affectedPlayer: cannon.controller, targetPlayId });
+    log?.push(`${CardTitle("SEC_067")}: prevented ${amount} damage.`);
+    return 0;
+  }
+  // TWI_053 Finn — "For this phase, if damage would be dealt to that unit, prevent 1 of that damage."
+  amount -= gs.currentEffects.filter(e => e.cardId === "TWI_053" && e.targetPlayId === targetPlayId).length;
+  if (amount <= 0) return 0;
+
   // SHD_224 Boba Fett's Armor — "If attached unit is Boba Fett and damage would be dealt to him,
   // prevent 2 of that damage." Read through his unit-side title, so any Boba Fett counts.
   const armored = GetUnitByPlayId(gs, targetPlayId);
@@ -3544,6 +3582,8 @@ function ImmunityGrants(unit: UnitInterface): string[] {
   if (unit.cardId === "JTL_103" || unit.upgrades?.some(u => u.cardId === "JTL_103")) grants.push("JTL_103");
   // LAW_149 Rey (Skywalker) — "This unit can't be defeated by enemy card abilities."
   if (unit.cardId === "LAW_149") grants.push("LAW_149");
+  // TWI_220 Shadowed Intentions — "can't be captured, defeated, or returned to hand by enemy card abilities."
+  if (unit.upgrades?.some(u => u.cardId === "TWI_220")) grants.push("TWI_220");
   return grants;
 }
 
@@ -3559,12 +3599,12 @@ export function UnitImmuneToEnemyDefeat(unit: UnitInterface): boolean {
 
 /** Units enemy card abilities can't CAPTURE. */
 export function UnitImmuneToEnemyCapture(unit: UnitInterface): boolean {
-  return ImmunityGrants(unit).includes("SHD_187");
+  return ImmunityGrants(unit).some(g => g === "SHD_187" || g === "TWI_220");
 }
 
 /** Units enemy card abilities can't RETURN TO HAND. */
 export function UnitImmuneToEnemyBounce(unit: UnitInterface): boolean {
-  return ImmunityGrants(unit).includes("JTL_103");
+  return ImmunityGrants(unit).some(g => g === "JTL_103" || g === "TWI_220");
 }
 
 /**
@@ -4207,12 +4247,12 @@ export function AfterNonCombatUnitDamage(
 export function QueueWhenBaseDamagedReaction(gs: GameState, targetPlayer: PlayerId, amount: number): void {
   if (amount <= 0) return;
   const reactive = GetUnitsForPlayer(targetPlayer).filter(
-    u => u.cardId === "ASH_204" && !Unit.FromInterface(u).LostAbilities(),
+    u => (u.cardId === "ASH_204" || u.cardId === "LOF_252") && !Unit.FromInterface(u).LostAbilities(),
   );
   for (const u of reactive) {
     gs.triggerBag.push({
       triggerType: "when-base-damaged",
-      cardId: "ASH_204",
+      cardId: u.cardId,
       fromPlayer: targetPlayer,
       playId: u.playId,
       context: { sourcePlayer: targetPlayer, damageTaken: amount },
@@ -4799,7 +4839,7 @@ export function searchDeck(
   cardId: string,
   player: PlayerId,
   topN: number,
-  action: "draw" | "play" | "scry" | "discard",
+  action: "draw" | "play" | "scry" | "discard" | "resource",
   opts?: SearchDeckOpts,
 ): DeckSearchPending | null {
   const game = GetGame();

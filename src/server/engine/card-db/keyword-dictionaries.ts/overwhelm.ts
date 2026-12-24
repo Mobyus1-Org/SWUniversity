@@ -37,6 +37,11 @@ export function HasOverwhelm(cardId: string,
     const supported = SupportGrantedCardId(playId, player);
     if (supported && HasOverwhelm(supported)) return true;
     if (FigureOfUnityGrants(playId, player) > 0) return true;
+    // LAW_205 Flash the Vents / SEC_157 One Way Out — Overwhelm for this attack.
+    if (GetCurrentEffectsForPlayer(player).some(e => (e.cardId === "LAW_205" || e.cardId === "SEC_157") && e.targetPlayId === playId)) return true;
+    // SEC_139 Miraj Scintel — "While a friendly unit is attacking a damaged unit, the attacker gains Overwhelm."
+    if (defenderPlayId && defenderPlayer && (GetUnitInPlay(defenderPlayId, defenderPlayer)?.damage ?? 0) > 0
+        && GetUnitsForPlayer(player).some(u => u.cardId === "SEC_139" && !Unit.FromInterface(u).LostAbilities())) return true;
     const units = GetUnitsForPlayer(player);
     //other units passive abilities that give overwhelm
     for(const u of units)

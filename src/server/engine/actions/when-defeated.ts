@@ -64,6 +64,10 @@ function withGrantedWhenDefeated(unit: Unit, player: PlayerId, rest: PendingReso
       if (friendly.length > 0) chain = mandatoryTarget("TS26_52", player, friendly.map(u => u.playId), chain);
     }
     if (up.cardId === "TS26_35") chain = AhsokasLightsabersOffer(player, chain) ?? chain;
+    if (up.cardId === "SEC_039") { // Creditor's Claim
+      const weak = AllUnits().filter(u => u.CurrentHP() <= 3);
+      if (weak.length > 0) chain = optionalTarget("SEC_039", player, weak.map(u => u.playId), "Defeat a unit with 3 or less remaining HP?", { yesLabel: "Defeat", continuation: chain });
+    }
   }
   return chain;
 }
@@ -945,6 +949,26 @@ function resolveOwnWhenDefeated(
     }
     case "SEC_207": // Lightmaker — "Choose an arena. Exhaust each enemy unit in that arena."
       return { type: "choose-one", cardId: "SEC_207", player, options: [{ id: "Ground", label: "Ground" }, { id: "Space", label: "Space" }], continuation: null };
+    case "SEC_035": { // Darth Sion — "If this unit had 7 or more power, return him to his owner's hand."
+      const gs = GetGame()!.currentGameState;
+      if (!gs.currentEffects.some(e => e.cardId === "SEC_035_mighty" && e.targetPlayId === unit.playId)) return null;
+      const owner = GetPlayer(gs, unit.owner as PlayerId);
+      const i = owner.discard.findIndex(c => c.playId === unit.playId);
+      if (i !== -1) {
+        const [card] = owner.discard.splice(i, 1);
+        owner.hand.push({ cardId: card.cardId });
+        GetGame()!.gameLog.push(`${CardTitle("SEC_035")}: returned to hand.`);
+      }
+      return null;
+    }
+    case "SEC_136": { // Arihnda Pryce
+      const others = GetUnitsForPlayer(player).filter(u => u.playId !== unit.playId);
+      return others.length === 0 ? null : optionalTarget("SEC_136", player, others.map(u => u.playId),
+        "Defeat another friendly unit to deal 4 damage to each enemy base?", { yesLabel: "Defeat" });
+    }
+    case "TWI_146": // Steela Gerrera
+      return { type: "ability-option", cardId: "TWI_146", player, helperText: "Deal 2 damage to your base to search for a Tactic card?",
+        yesLabel: "Search", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
     case "LOF_207": { // Loth-Cat — "When Played/When Defeated: You may exhaust a ground unit."
       const ground = AllGroundUnits().filter(u => u.playId !== unit.playId);
       return ground.length === 0 ? null : optionalTarget("LOF_207", player, ground.map(u => u.playId),

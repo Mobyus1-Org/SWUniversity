@@ -695,6 +695,8 @@ function starhawkHalves(game: GameState, player: PlayerId, cost: number): number
 function selfConditionDiscount(game: GameState, player: PlayerId, cardId: string): number {
   const p = player === 1 ? game.player1 : game.player2;
   if (cardId === "TS26_14") return p.resources.length >= 7 ? 2 : 0;
+  // TWI_151 Resolute — 1 less for every 5 damage on your base.
+  if (cardId === "TWI_151") return Math.floor(p.base.damage / 5);
   if (cardId === "TWI_197") return p.groundArena.length + p.spaceArena.length >= 3 ? 1 : 0;
   return 0;
 }
@@ -703,6 +705,12 @@ function selfConditionDiscount(game: GameState, player: PlayerId, cardId: string
 function officialNextUnitDiscount(game: GameState, player: PlayerId, cardId: string): number {
   if (CardType(cardId) !== "Unit" || !TraitContains(cardId, "Official", player)) return 0;
   return game.currentEffects.filter(e => e.cardId === "SEC_261" && e.affectedPlayer === player).length;
+}
+/** SEC_064 Congress of Malastare — "The first upgrade you play each phase costs 1 resource less." */
+function firstUpgradeDiscount(game: GameState, player: PlayerId, cardId: string): number {
+  if (CardType(cardId) !== "Upgrade" || game.roundState.cardsPlayedThisPhase.some(c => c.fromPlayer === player && CardType(c.cardId) === "Upgrade")) return 0;
+  const p = player === 1 ? game.player1 : game.player2;
+  return [...p.groundArena, ...p.spaceArena].some(u => u.cardId === "SEC_064" && !Unit.FromInterface(u).LostAbilities()) ? 1 : 0;
 }
 /** LOF_108 Malakili — "The first Creature unit you play each phase costs 1 resource less." */
 function malakiliDiscount(game: GameState, player: PlayerId, cardId: string): number {
@@ -727,6 +735,7 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - gnkPowerDroidDiscount(game, player, cardId)
     - malakiliDiscount(game, player, cardId)
     - selfConditionDiscount(game, player, cardId)
+    - firstUpgradeDiscount(game, player, cardId)
     - officialNextUnitDiscount(game, player, cardId)
     - wedgeNextPilotDiscount(game, player, cardId)
     - piettCapitalShipDiscount(game, player, cardId)

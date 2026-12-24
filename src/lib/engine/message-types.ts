@@ -91,7 +91,7 @@ export interface NeedsDeckSearch {
   helperText: string;
   choices: Array<{ tempId: string; cardId: string; cost: number }>;
   /** "scry" = player chooses which cards go to top (in click order, first = topmost); unchosen go to bottom. "draw"/"play" = player picks cards to take. */
-  action: "play" | "draw" | "scry" | "discard";
+  action: "play" | "draw" | "scry" | "discard" | "resource";
   maxChoices?: number; // maximum number of cards the player can choose, regardless of cost
   maxCombinedCost?: number; // maximum total cost of chosen cards, regardless of number
   costModifier?: "free" | number; // applied to each chosen card, usually to make them free or reduce cost by a certain amount

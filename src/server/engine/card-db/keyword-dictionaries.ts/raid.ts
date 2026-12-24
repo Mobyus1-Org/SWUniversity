@@ -299,6 +299,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     case "LAW_210": amount += 2; break; //Salacious Crumb
     case "LAW_220": amount += 2; break; //Wookiee Guerilla
     case "SEC_207": amount += 4; break; //Lightmaker
+    case "SEC_224": amount += 2; break; //Vel Sartha
     case "SEC_151": amount += 2; break; //Kazuda Xiono
     case "LAW_234": amount += 2; break; //Kage Elite
     case "ASH_154": amount += 1; break; //Honorable Nite Owl

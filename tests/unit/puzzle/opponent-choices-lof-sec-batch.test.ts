@@ -68,3 +68,15 @@ describe("TWI_238 Merciless Contest in a puzzle", () => {
     expect(after.context.game.currentGameState.player2.groundArena.map(u => u.cardId)).toEqual([CSF]);
   });
 });
+
+describe("SHD_227 Look the Other Way in a puzzle", () => {
+  it("P2 pays to keep the unit ready", () => {
+    const context = ctx([CSF], []);
+    context.game.currentGameState.player1.hand[0].cardId = "SHD_227";
+    const played = processPuzzleDispatch({ dispatchId: randomUUID(), dispatchType: "play-card", fromPlayer: 1,
+      dispatchData: { cardId: "SHD_227", fromZone: "Hand" } }, context);
+    const after = processPuzzleDispatch({ dispatchId: randomUUID(), dispatchType: "choose-target", fromPlayer: 1,
+      dispatchData: { targetPlayIds: [played.context.game.currentGameState.player2.groundArena[0].playId] } }, played.context);
+    expect(after.context.game.currentGameState.player2.groundArena[0].ready).toBe(true);
+  });
+});

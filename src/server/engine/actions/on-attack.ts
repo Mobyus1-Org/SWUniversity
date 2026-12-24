@@ -379,6 +379,12 @@ function resolveUpgradeOnAttack(
       return optionalTarget("LOF_051", attacker.controller, hurt.map(u => u.playId),
         "Heal 3 damage from another unit?", { yesLabel: "Heal 3", continuation });
     }
+    case "LAW_225": { // Han's Golden Dice
+      const gs = GetGame()!.currentGameState;
+      const [top] = DiscardFromTopOfDeck(gs, attacker.controller, 1, GetGame()!.gameLog, "LAW_225");
+      if (top && (CardCost(top) ?? 0) % 2 === 1) CreateCreditToken(gs, attacker.controller, GetGame()!.gameLog, "LAW_225");
+      break;
+    }
     case "SHD_074": { // Vambrace Grappleshot — attached unit gains "On Attack: Exhaust the defender."
       if (continuation.target.type !== "unit") break;
       const defender074 = GetUnitByPlayId(GetGame()!.currentGameState, continuation.target.playId);
@@ -801,6 +807,49 @@ function resolveInnateOnAttack(
         fromPlayIds: [...GetUnitsForPlayer(foe).map(u => u.playId), `player${foe}.base`],
         continuation: { type: "ability-option", cardId: "SHD_246_deal", player: attacker.controller, helperText: `${CardTitle("SHD_246")}: deal 2 damage to it?`,
           yesLabel: "Deal 2", noLabel: "Skip", onYes: null, continuation } } satisfies AbilityTargetPending;
+    }
+    case "LOF_065": // Watto — the opponent picks: you get an Experience token, or you draw.
+      return { type: "ability-option", cardId: "LOF_065", player: GetOtherPlayer(attacker.controller), sourcePlayId: attacker.playId,
+        helperText: "Watto: give your opponent an Experience token, or let them draw a card?", yesLabel: "Experience", noLabel: "Draw",
+        onYes: null, continuation } satisfies AbilityOptionPending;
+    case "LOF_184": // Second Sister
+      return { type: "ability-option", cardId: "LOF_184", player: attacker.controller, sourcePlayId: attacker.playId,
+        helperText: "Discard 2 cards from your deck?", yesLabel: "Discard", noLabel: "Skip", onYes: null, continuation } satisfies AbilityOptionPending;
+    case "SEC_190": { // Soulless One
+      const needs = ["Cunning", "Cunning", "Villainy"];
+      if (!CanDisclose(attacker.controller, needs)) return continuation;
+      return { type: "ability-option", cardId: "SEC_190", player: attacker.controller, helperText: "Disclose CunningCunningVillainy to ready 2 resources?",
+        yesLabel: "Disclose", noLabel: "Skip", onYes: { type: "play-from-hand", cardId: "SEC_190", player: attacker.controller, discloseNeeds: needs, continuation },
+        continuation } satisfies AbilityOptionPending;
+    }
+    case "SEC_219": { // Ebon Hawk — disclose Heroism and/or Villainy.
+      const me = attacker.controller;
+      const options = [
+        ...(CanDisclose(me, ["Heroism"]) ? [{ id: "heroism", label: "Heroism: +2/+0" }] : []),
+        ...(CanDisclose(me, ["Villainy"]) ? [{ id: "villainy", label: "Villainy: defender –4/–0" }] : []),
+        ...(CanDisclose(me, ["Heroism", "Villainy"]) ? [{ id: "both", label: "Both" }] : []),
+      ];
+      return options.length === 0 ? continuation : { type: "choose-one", cardId: "SEC_219", player: me,
+        options: [...options, { id: "none", label: "Disclose nothing" }], data: { sourcePlayId: attacker.playId }, continuation };
+    }
+    case "TWI_151": { // Resolute
+      const foes = GetUnitsForPlayer(GetOtherPlayer(attacker.controller));
+      return foes.length === 0 ? continuation : mandatoryTarget("TWI_151", attacker.controller, foes.map(u => u.playId), continuation);
+    }
+    case "TWI_179": { // Soulless One — exhaust a friendly Droid unit or General Grievous for +2/+0.
+      const helpers = GetUnitsForPlayer(attacker.controller, true).filter(u => u.playId !== attacker.playId
+        && (TraitContains(u.cardId, "Droid", attacker.controller, u.playId) || CardTitle(u.cardId) === "General Grievous"));
+      return helpers.length === 0 ? continuation : optionalTarget("TWI_179", attacker.controller, helpers.map(u => u.playId),
+        "Exhaust a Droid or Grievous for +2/+0?", { yesLabel: "Exhaust", sourcePlayId: attacker.playId, continuation });
+    }
+    case "TWI_195": // Sabine Wren — discard; no shared aspect with your base means 2 to a ground unit.
+      return { type: "ability-option", cardId: "TWI_195", player: attacker.controller, sourcePlayId: attacker.playId,
+        helperText: "Discard a card from your deck?", yesLabel: "Discard", noLabel: "Skip", onYes: null, continuation } satisfies AbilityOptionPending;
+    case "TWI_234": { // The Invisible Hand — 1 base damage per Separatist exhausted.
+      const crew = GetUnitsForPlayer(attacker.controller, true)
+        .filter(u => u.playId !== attacker.playId && TraitContains(u.cardId, "Separatist", attacker.controller, u.playId));
+      return crew.length === 0 ? continuation : { type: "budget-select", cardId: "TWI_234", player: attacker.controller,
+        eligiblePlayIds: crew.map(u => u.playId), continuation };
     }
     case "LOF_106": { // Acclamator Assault Ship — "You may give another unit +5/+5 for this phase."
       const others = AllUnits().filter(u => u.playId !== attacker.playId);

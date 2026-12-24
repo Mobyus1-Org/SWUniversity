@@ -780,6 +780,45 @@ function resolveAutoOption(
     return { dispatchType: "choose-option", dispatchData: { option } };
   }
 
+  // LOF_065 Watto on the solver's attacker: P2 always lets them draw, the weaker of the two in one turn.
+  if (pending.type === "ability-option" && pending.cardId === "LOF_065" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "No" } };
+  }
+  // SHD_227 Look the Other Way: P2 is only asked when they can pay, and always does.
+  // SEC_052 Diplomatic Immunity (on P2's unit) and LOF_252 The Daughter (P2's): always taken.
+  if (pending.type === "ability-option" && pending.player === 2 && ["SHD_227", "SEC_052", "LOF_252"].includes(pending.cardId)) {
+    return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+  }
+  // A multi-icon disclose by P2: the next unused card that shows one of the icons still needed.
+  if (pending.type === "play-from-hand" && pending.player === 2 && pending.discloseNeeds) {
+    const index = gameState.player2.hand.findIndex((c, i) => !pending.discloseUsed?.includes(i)
+      && pending.discloseNeeds!.some(aspect => CardsCanDisclose([c.cardId], [aspect])));
+    return index === -1 ? NOTHING_TO_DO
+      : { dispatchType: "choose-target", dispatchData: { targetZones: ["Hand"], targetPlayers: [2], targetIndices: [index] } };
+  }
+  // Steela Gerrera (P2's), When Defeated: declined — it only hurts their own base in a one-turn puzzle.
+  if (pending.type === "ability-option" && pending.cardId === "TWI_146" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "No" } };
+  }
+  // P2's When Defeated: Creditor's Claim (SEC_039) takes the solver's biggest eligible unit; Arihnda Pryce
+  // (SEC_136) sacrifices their cheapest unit to hit the solver's base.
+  if (pending.type === "ability-option" && pending.cardId === "SEC_039" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: solverHasAnyUnit(gameState) ? "Yes" : "No" } };
+  }
+  if (pending.type === "ability-option" && pending.cardId === "SEC_136" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+  }
+  if (pending.type === "ability-target" && pending.cardId === "SEC_039" && pending.player === 2) {
+    const target = [...gameState.player1.spaceArena, ...gameState.player1.groundArena]
+      .filter(u => pending.fromPlayIds.includes(u.playId))
+      .sort((a, b) => Unit.FromInterface(b).CurrentPower() - Unit.FromInterface(a).CurrentPower())[0];
+    return target ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target.playId] } } : NOTHING_TO_DO;
+  }
+  if (pending.type === "ability-target" && pending.cardId === "SEC_136" && pending.player === 2) {
+    const target = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "give-up");
+    return target ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } } : NOTHING_TO_DO;
+  }
+
   // HMW_197 Cid Scaleback played by the solver: "An opponent chooses a unit they control. Give a Weakness
   // token to it." P2 offers the sturdiest non-Sentinel unit, so the –1/–1 does the least ("soak").
   if (pending.type === "ability-target" && pending.cardId === "HMW_197" && pending.player === 2) {

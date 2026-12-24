@@ -62,6 +62,7 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
 
   switch(cardId) {
     case "TS26_19"://Coleman Trebor
+    case "TS26_13"://Darth Sidious
     //Legends of the Force
     case "LOF_190"://Anakin Skywalker Child
     case "LOF_246"://Grogu

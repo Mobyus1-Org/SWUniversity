@@ -492,6 +492,9 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
       case "LOF_178": // Adept of Anger — Action [Exhaust, use the Force]: exhaust a unit.
         if (HasTheForce(player)) abilities.push(cardId);
         break;
+      case "SEC_093": // C-3PO — Action [Exhaust, return this unit to hand]: +2/+2.
+        if (AllUnits().length > 1) abilities.push(cardId);
+        break;
       case "LOF_098": { // Leia Organa — gained only while she is in the space arena.
         const gs = GetGame()?.currentGameState;
         if (gs && HasTheForce(player) && UnitArenaOf(gs, playId) === "Space") abilities.push(cardId);

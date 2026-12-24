@@ -288,6 +288,8 @@ export interface ResolveAttackPending {
    * been offered for this attack; like Wicket, it is consulted at both hand-offs to combat.
    */
   whenAttackedOffered?: boolean;
+  /** SEC_052 Diplomatic Immunity's disclose has been offered for this attack. */
+  immunityOffered?: boolean;
   /**
    * Set once the defending unit's automatic "On Defense" ability has fired for this attack (LAW_121 Canto
    * Bight Security). It is automatic, so it cannot ride on whenAttackedOffered, which is only set when an
@@ -414,6 +416,9 @@ export interface PlayFromHandPending {
    * icons spread across *different* cards, so the same card can't be revealed twice.
    */
   excludeHandIndex?: number;
+  /** A multi-icon disclose: the aspect icons still to be shown, and the hand cards already used. */
+  discloseNeeds?: string[];
+  discloseUsed?: number[];
   /** The unit whose ability this is, when the play is made onto it (LOF_150 Cin Drallig). */
   sourcePlayId?: string;
   /** LOF_005 Morgan Elsbeth: the chosen attacked unit whose keyword the played card must share. */
@@ -782,7 +787,7 @@ export interface DeckSearchPending {
   /** When true, chosen cards are NOT revealed before being drawn/played. Default behaviour is to reveal. */
   dontReveal?: boolean;
   /** What happens to chosen cards: "play" = enter arena, "draw" = go to hand, "scry" = selected go to bottom of deck, unchosen stay on top, "discard" = go to the discard pile. */
-  action: "play" | "draw" | "scry" | "discard";
+  action: "play" | "draw" | "scry" | "discard" | "resource";
   /**
    * With action "discard": for this phase, the searching player may play each discarded card from
    * their discard pile for free (SHD_115 Cobb Vanth).

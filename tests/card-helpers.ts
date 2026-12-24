@@ -41,6 +41,7 @@ export const Cards = {
       lakeCountry: "JTL_031",
     },
     lof: {
+      tombOfEilram028: "LOF_028",
       vergenceTemple: "LOF_019",
       mysticMonastery: "LOF_022",
       templeOfDestruction: "LOF_025",
@@ -655,6 +656,11 @@ export const Cards = {
       sabinesMasterpiece: "JTL_250",       // 3/3 Space, cost 3 — OA: one effect per aspect you control
     },
     lof: {
+      jocastaNu: "LOF_248",
+      yoda: "LOF_101",
+      theDaughter: "LOF_252",
+      secondSister: "LOF_184",
+      watto: "LOF_065",
       peliMotto: "LOF_258",
       caretakerMatron: "LOF_243",
       stingerMantis: "LOF_198",
@@ -761,6 +767,14 @@ export const Cards = {
       dooku: "LOF_211",
     },
     twi: {
+      sabineWren: "TWI_195",
+      masAmedda: "TWI_101",
+      finn: "TWI_053",
+      theInvisibleHand: "TWI_234",
+      soullessOne: "TWI_179",
+      resolute: "TWI_151",
+      steelaGerrera: "TWI_146",
+      theZilloBeast: "TWI_067",
       barrissOffee: "TWI_042",
       freelanceAssassin: "TWI_212",
       republicAttackPod: "TWI_197",
@@ -855,6 +869,20 @@ export const Cards = {
       clone: "TWI_116",
     },
     sec: {
+      aatIncinerator: "SEC_169",
+      valiantCommando: "SEC_150",
+      chancellorValorum: "SEC_107",
+      umbaranMobileCannon: "SEC_067",
+      populistAdvisor: "SEC_041",
+      velSartha: "SEC_224",
+      ebonHawk: "SEC_219",
+      soullessOne: "SEC_190",
+      cintaKaz: "SEC_172",
+      mirajScintel: "SEC_139",
+      arihndaPryce: "SEC_136",
+      c3po: "SEC_093",
+      congressOfMalastare: "SEC_064",
+      darthSion: "SEC_035",
       inspiringSenator: "SEC_261",
       b2emo: "SEC_248",
       hunter: "SEC_208",
@@ -952,6 +980,8 @@ export const Cards = {
       synaraSan: "SEC_225",
     },
     law: {
+      sebulbasPodracer: "LAW_176",
+      anakinSkywalker: "LAW_088",
       canyonFrontrunner: "LAW_228",
       anakinsPodracer: "LAW_219",
       hiddenHandSupplier: "LAW_257",
@@ -1189,6 +1219,8 @@ export const Cards = {
       bothan5: "ASH_128",
     },
     ts26: {
+      jendirianValley_18: "TS26_18",
+      darthSidious_13: "TS26_13",
       deployedDroideka: "TS26_77",
       darthSidious: "TS26_13",       // 4/6 Ground, Hidden, Separatist lord
       yoda: "TS26_14",               // 4/4 Ground, cost 5 (2 less with 7+ resources)
@@ -1594,6 +1626,7 @@ export const Cards = {
       lukesJediLightsaber: "ASH_066",
     },
     twi: {
+      shadowedIntentions: "TWI_220",
       oldAccessCodes: "TWI_168",
       forTheRepublic: "TWI_051",          // +2/+2 — 2 less with 3 Republic units; grants Coordinate — Restore 2
       namelessValor: "TWI_119",           // +2/+2 — attach to a token unit; Overwhelm
@@ -1611,6 +1644,9 @@ export const Cards = {
       squadSupport: "TWI_122",
     },
     sec: {
+      diplomaticImmunity: "SEC_052",
+      suddenFerocity: "SEC_176",
+      creditorsClaim: "SEC_039",
       specialModifications: "SEC_227",
       figureOfUnity: "SEC_104",
       nimbleProwess: "SEC_069",
@@ -1622,6 +1658,7 @@ export const Cards = {
       nemiksManifesto: "SEC_156",
     },
     law: {
+      hansGoldenDice: "LAW_225",
       fulcrum: "LAW_150", // +2/+2 Rebel upgrade, cost 5 — attached unit gains Rebel + a Rebel aura
       shadowOfStygeonPrime: "LAW_077", // Condition — attached unit can't ready
       killSwitch: "LAW_127", // -1/-1 Condition — When Played: exhaust attached unit
@@ -1675,6 +1712,8 @@ export const Cards = {
   },
   events: {
     shd: {
+      relentlessPursuit: "SHD_232",
+      lookTheOtherWay: "SHD_227",
       covertStrength: "SHD_075",       // heal 2 from a unit + XP; Smuggle
       commission: "SHD_127",           // search 10 for a Bounty Hunter / Item / Transport, draw it; Smuggle
       smugglersAid: "SHD_252",         // heal 3 from your base; Smuggle
@@ -1767,6 +1806,7 @@ export const Cards = {
       cunning: "SOR_203",
     },
     twi: {
+      theCloneWars: "TWI_125",
       executeOrder66: "TWI_239",
       mercilessContest: "TWI_238",
       prisonerOfWar: "TWI_227",
@@ -1872,6 +1912,13 @@ export const Cards = {
       takeCharge: "TS26_60",
     },
     sec: {
+      oneWayOut: "SEC_157",
+      dismantleTheConspiracy: "SEC_106",
+      restoreFreedom: "SEC_257",
+      beguile: "SEC_233",
+      accelerateOurPlans: "SEC_228",
+      itsNotOverYet: "SEC_177",
+      chargedWithCorruption: "SEC_127",
       undercoverOperation: "SEC_236",
       catchUnawares: "SEC_229",
       ferrixUprising: "SEC_130",
@@ -1924,6 +1971,8 @@ export const Cards = {
       chooseYourPath: "ASH_257",
     },
     law: {
+      flashTheVents: "LAW_205",
+      fromACertainPointOfView: "LAW_264",
       windfall: "LAW_248",
       attackFromAllSides: "LAW_207",
       commonCause: "LAW_167",   // +1/+1 per aspect
@@ -1951,6 +2000,7 @@ export const Cards = {
       youHoldThis: "LAW_085", // opponent takes a friendly unit; 4 damage to another unit in that arena
     },
     lof: {
+      theBurdenOfMasters: "LOF_125",
       lastWords: "LOF_263",
       ataruOnslaught: "LOF_174",
       soresuStance: "LOF_076",

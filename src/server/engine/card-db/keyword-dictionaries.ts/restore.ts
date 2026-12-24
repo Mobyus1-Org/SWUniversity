@@ -121,6 +121,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     case "LAW_109": amount += 2; break;//Tantive IV
     case "SEC_027": amount += 1; break;//The Chancellor's Shuttle
     case "SEC_248": amount += 1; break;//B2EMO
+    case "TS26_18": amount += 1; break;//Jendirian Valley
     case "SOR_034": amount += 1; break;//Del Meeko
     case "IC27_063": amount += 1; break;//Kylo's TIE Silencer - Follow My Lead
     case "SOR_044": amount += 1; break;//Restored Arc 170

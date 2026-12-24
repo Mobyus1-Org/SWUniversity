@@ -10,6 +10,8 @@ export function HasPlot(cardId: string, playId?: string, player?: PlayerId)
   }
 
   switch(cardId) {
+    case "SEC_172"://Cinta Kaz
+    case "SEC_176"://Sudden Ferocity
     case "SEC_243"://FN Trooper Corps
     case "SEC_189"://Lurking Snub Fighter
     //Secrets of Power

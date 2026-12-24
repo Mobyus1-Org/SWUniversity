@@ -179,6 +179,7 @@ const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
   LAW_235: "Create a Credit", // Lady Proxima
   LOF_178: "Exhaust a unit", // Adept of Anger
   LOF_243: "Draw a card", // Caretaker Matron
+  SEC_093: "Buff +2/+2", // C-3PO
   ASH_123: "Deal Damage", // Lang — deals damage equal to his power to a ground unit
   "SHD_028": "Draw a card",
   "SHD_031": "Grant Bounty: heal 5", // The Client
@@ -255,6 +256,7 @@ const BASES_WITH_EPIC_ACTION = new Set([
  * Mirrors BASE_LIMITED_ACTION_USES in dispatch-listener.ts.
  */
 const BASES_WITH_LIMITED_ACTION = new Set([
+  "LOF_028", // Tomb of Eilram — exhaust a unit for the Force
   "LOF_022", // Mystic Monastery — "The Force is with you", 3 times each game
 ]);
 

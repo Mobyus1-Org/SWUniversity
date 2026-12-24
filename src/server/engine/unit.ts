@@ -110,6 +110,7 @@ export class Unit implements UnitInterface {
         case "JTL_244": //There Is No Escape
         case "LOF_202": //Mind Trick
         case "LAW_132": //The Tree Remembers
+        case "SEC_157_blank": //One Way Out
         case CONDEMN_BLANK: //Condemn — while attacking (granted abilities too: it can't gain any)
           return true;
         default: break;
@@ -794,6 +795,10 @@ function selfPowerOnlyBonus(unit: Unit): number {
   // TWI_042 Barriss Offee — "Each friendly unit that was healed this phase gets +1/+0."
   if (GetCurrentEffectsForPlayer(unit.controller).some(e => e.cardId === UNIT_HEALED && e.targetPlayId === unit.playId)) {
     bonus += GetUnitsForPlayer(unit.controller).filter(u => u.cardId === "TWI_042" && !Unit.FromInterface(u).LostAbilities()).length;
+  }
+  // TS26_13 Darth Sidious — "Each other friendly Separatist unit gets +1/+0."
+  if (TraitContains(unit.cardId, "Separatist", unit.controller, unit.playId)) {
+    bonus += GetUnitsForPlayer(unit.controller).filter(u => u.cardId === "TS26_13" && u.playId !== unit.playId && !Unit.FromInterface(u).LostAbilities()).length;
   }
   // LOF_237 The Son — "While the Force is with you, each friendly unit gets +2/+0."
   if (HasTheForce(unit.controller)) {
