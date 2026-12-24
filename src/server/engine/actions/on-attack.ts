@@ -740,6 +740,57 @@ function resolveInnateOnAttack(
       if (game081) GiveExperienceTokens(game081.currentGameState, attacker, 1, game081.gameLog, attacker.controller, "IC27_081");
       return continuation;
     }
+    case "SEC_045": { // Senator Chuchi — "On Attack: Give another friendly Official unit Restore 2 for this phase."
+      const officials = GetUnitsForPlayer(attacker.controller)
+        .filter(u => u.playId !== attacker.playId && TraitContains(u.cardId, "Official", attacker.controller, u.playId));
+      if (officials.length === 0) return continuation;
+      return mandatoryTarget("SEC_045", attacker.controller, officials.map(u => u.playId), continuation);
+    }
+    case "SEC_171": // Punishing One — "When Played/On Attack: You may deal 1 damage to a unit."
+      return optionalTarget("SEC_171", attacker.controller, AllUnits().map(u => u.playId),
+        "Deal 1 damage to a unit?", { yesLabel: "Deal 1", continuation });
+    case "LOF_106": { // Acclamator Assault Ship — "You may give another unit +5/+5 for this phase."
+      const others = AllUnits().filter(u => u.playId !== attacker.playId);
+      return others.length === 0 ? continuation : optionalTarget("LOF_106", attacker.controller, others.map(u => u.playId),
+        "Give another unit +5/+5?", { yesLabel: "Buff", continuation });
+    }
+    case "LOF_144": { // Jedi Starfighter — "You may deal 1 damage to a space unit."
+      const space = AllSpaceUnits();
+      return space.length === 0 ? continuation : optionalTarget("LOF_144", attacker.controller, space.map(u => u.playId),
+        "Deal 1 damage to a space unit?", { yesLabel: "Deal 1", continuation });
+    }
+    case "LOF_160": // Merrin — "You may discard a card from your hand. If you do, deal 2 damage to a unit."
+      if (GetHand(attacker.controller).length === 0) return continuation;
+      return { type: "ability-option", cardId: "LOF_160", player: attacker.controller, sourcePlayId: attacker.playId,
+        helperText: "Discard a card to deal 2 damage to a unit?", yesLabel: "Discard", noLabel: "Skip",
+        onYes: { type: "discard-from-hand", targetPlayer: attacker.controller, count: 1,
+          continuation: mandatoryTarget("LOF_160", attacker.controller, AllUnits().map(u => u.playId), continuation) },
+        continuation } satisfies AbilityOptionPending;
+    case "LOF_163": // Quinlan Vos — "If this unit has 6 or more power, you may deal 2 damage to an enemy base."
+      if (attacker.CurrentPower(true) < 6) return continuation;
+      return { type: "ability-option", cardId: "LOF_163", player: attacker.controller, sourcePlayId: attacker.playId,
+        helperText: "Deal 2 damage to the enemy base?", yesLabel: "Deal 2", noLabel: "Skip", onYes: null, continuation } satisfies AbilityOptionPending;
+    case "LOF_165": { // Asajj Ventress — another friendly Force unit gets +2/+0.
+      const force = GetUnitsForPlayer(attacker.controller)
+        .filter(u => u.playId !== attacker.playId && TraitContains(u.cardId, "Force", attacker.controller, u.playId));
+      return force.length === 0 ? continuation : mandatoryTarget("LOF_165", attacker.controller, force.map(u => u.playId), continuation);
+    }
+    case "LOF_170": // Bendu — resolved in applyAutoOnAttackEffects, which sweeps the units it kills.
+      return continuation;
+    case "SEC_137": // Dryden Vos — "You may double this unit's power for this attack…"
+      return { type: "ability-option", cardId: "SEC_137", player: attacker.controller, sourcePlayId: attacker.playId,
+        helperText: "Double this unit's power? It won't ready next regroup.", yesLabel: "Double", noLabel: "Skip",
+        onYes: null, continuation } satisfies AbilityOptionPending;
+    case "SEC_164": { // Warrior of Clan Ordo — "You may disclose Aggression. If you don't, deal 2 damage to your base."
+      const me = attacker.controller;
+      if (!CanDisclose(me, ["Aggression"])) {
+        DealDamageToBase(GetGame()!.currentGameState, me, 2, me, false, attacker.playId);
+        return continuation;
+      }
+      return { type: "ability-option", cardId: "SEC_164", player: me, sourcePlayId: attacker.playId,
+        helperText: "Disclose Aggression? Otherwise take 2 damage.", yesLabel: "Disclose", noLabel: "Take 2",
+        onYes: { type: "play-from-hand", cardId: "SEC_164", player: me, continuation }, continuation } satisfies AbilityOptionPending;
+    }
     case "IC27_106": { // Kylo Ren (Relentless) — "On Attack: If this is the first time this unit has
                        // attacked this phase, ready him." The attack ledger is written after On Attack
                        // resolves, so no entry for him yet means this is his first. The ready itself

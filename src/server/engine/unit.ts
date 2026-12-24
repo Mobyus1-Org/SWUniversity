@@ -1,6 +1,6 @@
 import { CardInPlay, CONDEMN_BLANK, HP_MOD, PHASE_STAT_MOD, POWER_MOD, PlayerId, Unit as UnitInterface } from "@/lib/engine/core-models";
-import { BD1GrantActive, PlayerControlsCardWithTitle, GetCurrentEffectsForPlayer, EffectiveRaid, GetHand, GetUnitsForPlayer, GetLeaderForPlayer, GetResources, GetBaseDamage, LeaderAbilitiesIgnored, TraitContains, CardIsLeader, IsCoordinateActive, InitiativePlayer, HasTheForce, DistinctCostsInDiscard, UnitArenaOf, GetGame, UnitHasNoAbilities, TokenUnitAttackedThisPhase } from "@/server/engine/core-functions";
-import { CardArena, CardAspects, CardCost, CardHp, CardPower, CardTitle } from "@/server/engine/card-db/generated";
+import { BD1GrantActive, PlayerControlsCardWithTitle, GetCurrentEffectsForPlayer, EffectiveRaid, GetHand, GetUnitsForPlayer, GetLeaderForPlayer, GetResources, GetBaseDamage, LeaderAbilitiesIgnored, TraitContains, CardIsLeader, IsCoordinateActive, InitiativePlayer, HasTheForce, DistinctCostsInDiscard, UnitArenaOf, GetGame, UnitHasNoAbilities, TokenUnitAttackedThisPhase, UpgradeEntriesYouControl } from "@/server/engine/core-functions";
+import { CardArena, CardAspects, CardCost, CardHp, CardPower, CardTitle, CardType } from "@/server/engine/card-db/generated";
 import { UpgradeHpOf, UpgradePowerOf } from "@/server/engine/card-db/upgrade-stats";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
 import { HasKeyword } from "@/server/engine/card-db/dictionaries";
@@ -563,6 +563,7 @@ export class Unit implements UnitInterface {
 
     hp += selfStatBonus(this) + supremacyBonus(this) + fulcrumBonus(this);
     hp += friendlyAuraBonus(this);
+    hp += sentinelHpAuraBonus(this);
     hp -= enemyAuraDebuff(this);
     hp -= friendlyAuraDebuff(this);
 
@@ -786,7 +787,33 @@ function selfPowerOnlyBonus(unit: Unit): number {
       u => u.cardId === "ASH_010" && u.playId !== unit.playId && !Unit.FromInterface(u).LostAbilities(),
     ).length;
   }
+  // LOF_237 The Son — "While the Force is with you, each friendly unit gets +2/+0."
+  if (HasTheForce(unit.controller)) {
+    bonus += 2 * GetUnitsForPlayer(unit.controller).filter(u => u.cardId === "LOF_237" && !Unit.FromInterface(u).LostAbilities()).length;
+  }
   switch (unit.cardId) {
+    case "LOF_083": { // Captain Enoch — +1/+0 for each Trooper unit in your discard pile.
+      const gs083 = GetGame()?.currentGameState;
+      if (!gs083) return bonus;
+      return bonus + (unit.controller === 1 ? gs083.player1 : gs083.player2).discard
+        .filter(c => CardType(c.cardId) === "Unit" && TraitContains(c.cardId, "Trooper", unit.controller)).length;
+    }
+    case "LOF_153": // Paz Vizsla — +2/+0 for each damage on him.
+      return bonus + 2 * unit.damage;
+    case "LOF_233": // Scimitar — while damaged, +3/+0.
+      return bonus + (unit.damage > 0 ? 3 : 0);
+    case "LOF_244": { // Jedi Vector — +1/+0 with another Jedi unit, +1/+0 with a Lightsaber upgrade.
+      const gs244 = GetGame()?.currentGameState;
+      const jedi = GetUnitsForPlayer(unit.controller)
+        .some(u => u.playId !== unit.playId && TraitContains(u.cardId, "Jedi", unit.controller, u.playId));
+      const saber = !!gs244 && UpgradeEntriesYouControl(gs244, unit.controller)
+        .some(u => TraitContains(u.cardId, "Lightsaber", unit.controller));
+      return bonus + (jedi ? 1 : 0) + (saber ? 1 : 0);
+    }
+    case "SEC_151": { // Kazuda Xiono — +2/+0 while you control fewer resources than an opponent.
+      const opponent151 = unit.controller === 1 ? 2 : 1;
+      return bonus + (GetResources(unit.controller).length < GetResources(opponent151).length ? 2 : 0);
+    }
     // JTL_256 Swarming Vulture Droid — "+1/+0 for each other friendly Swarming Vulture Droid."
     // Counted by name, so a promo printing of the same card counts too.
     case "JTL_256":
@@ -909,6 +936,23 @@ export function ProjectsEnemyStatAura(cardId: string): boolean {
 }
 
 /** Troopers controlled by this unit's controller — TWI_122 Squad Support counts every one. */
+// SEC_032 Kylo Ren's Command Shuttle — "Each friendly ground unit with Sentinel gets +0/+2." Guarded
+// like Tarkin's aura: a conditional Sentinel may read stats, which would read this aura back.
+let shuttleDepth = 0;
+function sentinelHpAuraBonus(unit: Unit): number {
+  if (shuttleDepth > 0) return 0;
+  const shuttles = GetUnitsForPlayer(unit.controller)
+    .filter(u => u.cardId === "SEC_032" && !Unit.FromInterface(u).LostAbilities()).length;
+  if (shuttles === 0) return 0;
+  const gs = GetGame()?.currentGameState;
+  if (!gs || UnitArenaOf(gs, unit.playId) !== "Ground") return 0;
+  shuttleDepth++;
+  try {
+    return HasSentinel(unit.cardId, unit.playId, unit.controller) ? 2 * shuttles : 0;
+  } finally {
+    shuttleDepth--;
+  }
+}
 function squadSupportCount(unit: Unit): number {
   return GetUnitsForPlayer(unit.controller)
     .filter(u => TraitContains(u.cardId, "Trooper", unit.controller, u.playId))

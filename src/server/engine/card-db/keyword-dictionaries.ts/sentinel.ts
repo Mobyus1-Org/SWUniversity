@@ -44,6 +44,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
         case "ASH_007_sentinel": hasSentinel = true; break;//Grand Admiral Sloane leader Action
         case "ASH_003_sentinel": hasSentinel = true; break;//Baylan Skoll (deployed) On Attack
         case "SEC_048": hasSentinel = true; break;//Captain Rex — this unit AND an enemy unit, for the phase
+        case "LOF_096": hasSentinel = true; break;//Obi-Wan Kenobi — played a Force unit this phase
         case "SOR_086": //Gladiator Star Destroyer
         case "HMW_246": hasSentinel = true; break;//Pyke Sarisa (same When Played)
         case "SOR_003": hasSentinel = true; break;//Chewbacca (Walking Carpet)
@@ -220,6 +221,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
 
   //Self Sentinel
   switch(cardId) {
+    case "SEC_090"://Director Krennic - I Lose Nothing But Time
     case "HMW_251"://Blockade Ship
     case "IC27_143"://Wat Tambor - Warped Warbling
     case "IC27_037"://Finn - Stand and Fight

@@ -56,6 +56,7 @@ function hydrateRoundState(raw: unknown): GameState["roundState"] {
     cardsLeftPlayThisPhase: stored.cardsLeftPlayThisPhase ?? [],
     unitsAttackedThisPhase: stored.unitsAttackedThisPhase ?? [],
     baseDamagedThisPhase: stored.baseDamagedThisPhase ?? [],
+    unitsDamagedBaseThisPhase: stored.unitsDamagedBaseThisPhase ?? [],
     unitsDamagedThisPhase: stored.unitsDamagedThisPhase ?? [],
     tokenUpgradesGivenThisPhase: stored.tokenUpgradesGivenThisPhase ?? [],
     cardsDrawnThisPhase: stored.cardsDrawnThisPhase ?? { 1: 0, 2: 0 },

@@ -122,8 +122,13 @@ export function UpgradeEligibleTargets(
 
     // "Attach to a friendly unit."
     case "SHD_124": // Legal Authority
+    case "SEC_069": // Nimble Prowess
     case "LOF_091": // Craving Power
       return friendly.map(u => u.playId);
+
+    // "Attach to a <uq> unit."
+    case "SEC_104": // Figure of Unity
+      return everyone.filter(u => CardIsUnique(u.cardId)).map(u => u.playId);
 
     // "Attach to a friendly unique unit."
     case "SEC_256": // Moral Authority

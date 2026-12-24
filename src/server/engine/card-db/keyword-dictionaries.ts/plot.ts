@@ -11,6 +11,7 @@ export function HasPlot(cardId: string, playId?: string, player?: PlayerId)
 
   switch(cardId) {
     //Secrets of Power
+    case "SEC_050"://Vigil
     case "SEC_033"://Sly Moore (SEC)
     case "SEC_088"://First Light (Threatening Elegance)
     case "SEC_034"://Cad Bane (SEC)

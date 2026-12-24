@@ -1,3 +1,4 @@
+import { AbilityDamageReplacement, ApplyDamagePrevention } from "@/server/engine/core-functions";
 import { PendingResolution } from "@/server/engine/pending-resolution";
 import { PlayerId } from "@/lib/engine/core-models";
 import { GetGame, GetPlayer, GetUnitsForPlayer, UnitImmuneToEnemyCapture, ResourceTopCardOfDeck, IsLeaderUnit, AfterNonCombatUnitDamage, AllUnits, DealDamageToUnit, HealUnit, DefeatableNonLeaderUnitsAtOrBelowHp, optionalTarget, buildMaulChoice } from "@/server/engine/core-functions";
@@ -168,7 +169,8 @@ export function resolveWhenDeployed(
       }
       for (const u of allUnits) {
         const unit = Unit.FromInterface(u);
-        const damage = Math.floor(unit.TotalHP() / 2);
+        const damage = ApplyDamagePrevention(gs, u.playId, AbilityDamageReplacement(gs, cardId, player, u.playId, Math.floor(unit.TotalHP() / 2), log), log);
+        if (damage <= 0) continue;
         const shieldIdx = u.upgrades.findIndex(upg => upg.cardId === "SOR_T02");
         if (shieldIdx !== -1) {
           u.upgrades.splice(shieldIdx, 1);

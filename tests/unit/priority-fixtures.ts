@@ -44,3 +44,25 @@ export const searchIdsFor = (g: GameTestAdapter, ...cardIds: string[]) =>
 /** The opponent-of-the-caster assigns indirect damage: [playId, damage] pairs, answered by `player`. */
 export const assignIndirect = (g: GameTestAdapter, player: 1 | 2, ...assignments: [string, number][]) =>
   g.dispatchAsync(player, "choose-target", { spreadDamageAssignments: assignments.map(([playId, damage]) => ({ playId, damage })) });
+
+/** Loads a built board into a fresh adapter. */
+export function load(b: GameStateBuilder): GameTestAdapter {
+  const g = new GameTestAdapter();
+  g.loadNewState(b.Build());
+  return g;
+}
+
+/** Declares an attack with `attackerPlayId` on a unit (by playId) or on `"base"` of the other player. */
+export async function attack(g: GameTestAdapter, player: 1 | 2, attackerPlayId: string, target: string): Promise<GameTestAdapter> {
+  await g.dispatchAsync(player, "initiate-attack", { playId: attackerPlayId });
+  if (target === "base") return g.chooseBaseAsync(player, player === 1 ? 2 : 1);
+  return pick(g, player, target);
+}
+
+export const yes = (g: GameTestAdapter, player: 1 | 2) => g.chooseOptionAsync(player, "Yes");
+export const no = (g: GameTestAdapter, player: 1 | 2) => g.chooseOptionAsync(player, "No");
+
+/** Gives (or removes) a player's Force token. */
+export const setForce = (g: GameTestAdapter, player: 1 | 2, on = true) => {
+  (player === 1 ? g.state.player1 : g.state.player2).supplemental.forceToken = on;
+};

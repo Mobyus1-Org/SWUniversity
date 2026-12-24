@@ -700,6 +700,30 @@ function resolveAutoOption(
       : NOTHING_TO_DO;
   }
 
+  // LOF_177 Time of Crisis played by the solver: P2 saves one unit from the 3 damage — the most expensive one
+  // it would otherwise defeat, or their most expensive unit when none would die.
+  if (pending.type === "ability-target" && pending.cardId === "LOF_177_second" && pending.player === 2) {
+    const theirs = [...gameState.player2.spaceArena, ...gameState.player2.groundArena]
+      .filter(u => pending.fromPlayIds.includes(u.playId));
+    const dying = theirs.filter(u => Unit.FromInterface(u).CurrentHP() <= 3);
+    const saved = [...(dying.length > 0 ? dying : theirs)].sort((a, b) => (CardCost(b.cardId) ?? 0) - (CardCost(a.cardId) ?? 0))[0];
+    return saved ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [saved.playId] } } : NOTHING_TO_DO;
+  }
+  // SEC_090 Director Krennic (P2's): the unit he discards when attacked is always taken back.
+  if (pending.type === "ability-option" && pending.cardId === "SEC_090" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+  }
+  // LOF_207 Loth-Cat (P2's), When Defeated: exhaust the solver's strongest ready ground unit, if any.
+  const readySolverGround = () => gameState.player1.groundArena.filter(u => u.ready)
+    .sort((a, b) => Unit.FromInterface(b).CurrentPower() - Unit.FromInterface(a).CurrentPower());
+  if (pending.type === "ability-option" && pending.cardId === "LOF_207" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: readySolverGround().length > 0 ? "Yes" : "No" } };
+  }
+  if (pending.type === "ability-target" && pending.cardId === "LOF_207" && pending.player === 2) {
+    const target = readySolverGround().find(u => pending.fromPlayIds.includes(u.playId));
+    return target ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target.playId] } } : NOTHING_TO_DO;
+  }
+
   // HMW_197 Cid Scaleback played by the solver: "An opponent chooses a unit they control. Give a Weakness
   // token to it." P2 offers the sturdiest non-Sentinel unit, so the –1/–1 does the least ("soak").
   if (pending.type === "ability-target" && pending.cardId === "HMW_197" && pending.player === 2) {

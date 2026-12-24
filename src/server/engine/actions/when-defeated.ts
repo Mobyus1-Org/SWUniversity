@@ -1,3 +1,4 @@
+import { AllGroundUnits } from "@/server/engine/core-functions";
 import { Unit } from "@/server/engine/unit";
 import { law185Offer, law195Offer } from "@/server/engine/actions/when-played";
 import { AbilityOptionPending, AbilityTargetPending, DeckSearchPending, MillPending, PendingResolution, SpreadDamagePending, SpreadTokensPending } from "@/server/engine/pending-resolution";
@@ -880,6 +881,11 @@ function resolveOwnWhenDefeated(
         fromZones: ["Base"],
         continuation: null,
       };
+    }
+    case "LOF_207": { // Loth-Cat — "When Played/When Defeated: You may exhaust a ground unit."
+      const ground = AllGroundUnits().filter(u => u.playId !== unit.playId);
+      return ground.length === 0 ? null : optionalTarget("LOF_207", player, ground.map(u => u.playId),
+        "Exhaust a ground unit?", { yesLabel: "Exhaust" });
     }
     case "SOR_108": { // Vanguard Infantry — "When Defeated: You may give an Experience token to a unit."
       const units108 = AllUnits();

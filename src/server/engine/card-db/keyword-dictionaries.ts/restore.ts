@@ -1,3 +1,4 @@
+import { FigureOfUnityGrants } from "@/server/engine/core-functions";
 import { GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, InitiativePlayer, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerHasUnitWithTraitInPlay, TraitContains, GetGame, GetPlayer } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import { CardAspects, CardTitle } from "@/server/engine/card-db/generated";
@@ -12,6 +13,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     //Support: the attacker has gained the supporting unit's keywords for this attack.
     const supported = SupportGrantedCardId(playId, player);
     if (supported) amount += RestoreAmount(supported);
+    amount += FigureOfUnityGrants(playId, player); // SEC_104: Restore 1 per ready host
     //restore from effects
     for (const currentEffect of GetCurrentEffectsForPlayer(player)) {
       if (currentEffect.cardId === "JTL_047_Restore_1" && TraitContains(cardId, "Vehicle", player)) {
@@ -22,6 +24,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
       }
 
       switch(currentEffect.cardId) {
+        case "SEC_045_restore"://Senator Chuchi On Attack
         case "ASH_004_restore"://Grand Admiral Thrawn leader Action
         case "IC27_004_restore"://Mace Windu (Here With Backup) leader Action
           amount += 2;
@@ -111,6 +114,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     case "SOR_001": amount += !LeaderAbilitiesIgnored() ? 2 : 0; break;//Director Krennic - Aspiring To Authority
     case "LAW_009": amount += !LeaderAbilitiesIgnored() ? 1 : 0; break;//Hera Syndulla - Not Fighting Alone (Leader Unit)
     case "TS26_01": amount += !LeaderAbilitiesIgnored() ? 2 : 0; break;//Count Dooku - Offering Aid (Leader Unit)
+    case "SEC_045": amount += 1; break;//Senator Chuchi
     case "SOR_034": amount += 1; break;//Del Meeko
     case "IC27_063": amount += 1; break;//Kylo's TIE Silencer - Follow My Lead
     case "SOR_044": amount += 1; break;//Restored Arc 170

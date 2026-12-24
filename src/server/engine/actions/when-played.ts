@@ -1,3 +1,6 @@
+import { UpgradeEligibleTargets } from "@/server/engine/card-db/upgrade-attach-restrictions";
+import { HasSentinel } from "@/server/engine/card-db/keyword-dictionaries.ts/sentinel";
+import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidden";
 import { PilotingCost } from "@/server/engine/card-db/keyword-dictionaries.ts/piloting";
 import { PlayerId } from "@/lib/engine/core-models";
 import { BaseTargetId } from "@/server/engine/card-db/keyword-dictionaries.ts/fortify";
@@ -576,6 +579,130 @@ export function resolveWhenPlayed(
     }
     case "HMW_052": // A'Koba (Restless Raider) — "Give a unit +2/+0 for this phase." Any unit, himself included.
       return mandatoryTarget("HMW_052", player, AllUnits().map(u => u.playId));
+    case "SEC_171": // Punishing One — "When Played/On Attack: You may deal 1 damage to a unit."
+      return optionalTarget("SEC_171", player, AllUnits().map(u => u.playId), "Deal 1 damage to a unit?", { yesLabel: "Deal 1" });
+    case "LOF_077": { // Crushing Blow — "Defeat a non-leader unit that costs 2 or less."
+      const cheap = AllUnits().filter(u => !IsLeaderUnit(u) && (CardCost(u.cardId) ?? 0) <= 2
+        && !(UnitImmuneToEnemyDefeat(u) && u.controller !== player));
+      return cheap.length === 0 ? null : mandatoryTarget(cardId, player, cheap.map(u => u.playId));
+    }
+    case "LOF_078": // Whirlwind of Power — "Give a unit –2/–2 (–3/–3 with a Force unit) for this phase."
+      return AllUnits().length === 0 ? null : mandatoryTarget(cardId, player, AllUnits().map(u => u.playId));
+    case "LOF_127": // Rampage — "Each friendly Creature unit gets +2/+2 for this phase."
+      for (const u of GetUnitsForPlayer(player)) {
+        if (TraitContains(u.cardId, "Creature", player, u.playId)) {
+          GiveStatModForPhase(cardId, Unit.FromInterface(u), 2, game.gameLog);
+        }
+      }
+      return null;
+    case "LOF_173": // Unleash Rage — "Use the Force. If you do, give a friendly unit +3/+0 for this phase."
+      if (!HasTheForce(player) || GetUnitsForPlayer(player).length === 0) return null;
+      return { type: "ability-option", cardId, player, helperText: "Use the Force to give a friendly unit +3/+0?",
+        yesLabel: "Use the Force", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    case "LOF_221": // Trust Your Instincts — "Use the Force. If you do, attack with a unit…"
+      if (!HasTheForce(player) || GetUnitsForPlayer(player, true).length === 0) return null;
+      return { type: "ability-option", cardId, player, helperText: "Use the Force to attack with +2/+0 and strike first?",
+        yesLabel: "Use the Force", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    case "LOF_217": { // Force Slow — "Give an exhausted unit –8/–0 for this phase."
+      const tired = AllUnits().filter(u => !u.ready);
+      return tired.length === 0 ? null : mandatoryTarget(cardId, player, tired.map(u => u.playId));
+    }
+    case "LOF_241": { // In the Shadows — "Give an Experience token to each of up to 3 friendly units with Hidden."
+      const hidden = GetUnitsForPlayer(player).filter(u => HasHidden(u.cardId, u.playId, player));
+      return hidden.length === 0 ? null : { type: "give-xp-multiple", cardId, player, maxCount: 3,
+        eligiblePlayIds: hidden.map(u => u.playId), continuation: null };
+    }
+    case "LOF_216": { // Disturbance in the Force — "If a friendly unit left play this phase, the Force is with
+                      // you and you may give a Shield token to a unit."
+      const left = game.currentGameState.roundState.cardsLeftPlayThisPhase
+        .some(e => e.fromPlayer === player && CardType(e.cardId) !== "Upgrade");
+      if (!left) return null;
+      CreateForceToken(player, game.gameLog, cardId);
+      return AllUnits().length === 0 ? null : optionalTarget(cardId, player, AllUnits().map(u => u.playId),
+        "Give a Shield token to a unit?", { yesLabel: "Give Shield" });
+    }
+    case "LOF_226": { // Tip the Scale — "Look at an opponent's hand and discard a non-unit card from it."
+      const foe = GetOtherPlayer(player);
+      const hand = GetPlayer(game.currentGameState, foe).hand;
+      if (hand.length === 0) return null;
+      return { type: "peek-hand", peekingPlayer: player, targetPlayer: foe,
+        mustDiscard: hand.some(c => CardType(c.cardId) !== "Unit"), discardFilter: "non-unit", continuation: null } satisfies PeekHandPending;
+    }
+    case "LOF_240": { // Flight of the Inquisitor — "You may return a Force unit and a Lightsaber upgrade from your
+                      // discard pile to your hand."
+      const eligible = GetPlayer(game.currentGameState, player).discard.filter(c =>
+        (CardType(c.cardId) === "Unit" && TraitContains(c.cardId, "Force", player))
+        || (CardType(c.cardId) === "Upgrade" && TraitContains(c.cardId, "Lightsaber", player)));
+      return eligible.length === 0 ? null : { type: "return-from-discard", cardId, player, maxCount: 2,
+        eligiblePlayIds: eligible.map(c => c.playId), optional: true, continuation: null };
+    }
+    case "LOF_104": { // Luminous Beings — "Put up to 3 Force units from your discard pile on the bottom of your deck…"
+      const force = GetPlayer(game.currentGameState, player).discard
+        .filter(c => CardType(c.cardId) === "Unit" && TraitContains(c.cardId, "Force", player));
+      return force.length === 0 ? null : { type: "return-from-discard", cardId, player, maxCount: 3,
+        eligiblePlayIds: force.map(c => c.playId), optional: true, continuation: null };
+    }
+    case "LOF_177": { // Time of Crisis — "Each player chooses a unit they control. Deal 3 damage to each unit not
+                      // chosen this way." The caster picks first; the damage waits for both picks.
+      const mine = GetUnitsForPlayer(player);
+      if (mine.length > 0) return mandatoryTarget(cardId, player, mine.map(u => u.playId));
+      const foe = GetOtherPlayer(player);
+      const theirs = GetUnitsForPlayer(foe);
+      return theirs.length === 0 ? null : mandatoryTarget("LOF_177_second", foe, theirs.map(u => u.playId));
+    }
+    case "SEC_076": { // Charged with Murder — "You may disclose VigilanceVigilance. If you do, defeat a damaged
+                      // non-leader unit."
+      if (!CanDisclose(player, ["Vigilance", "Vigilance"])) return null;
+      if (!AllUnits().some(u => u.damage > 0 && !IsLeaderUnit(u))) return null;
+      return { type: "ability-option", cardId, player, helperText: "Disclose VigilanceVigilance to defeat a damaged non-leader unit?",
+        yesLabel: "Disclose", noLabel: "Skip", onYes: { type: "play-from-hand", cardId, player }, continuation: null } satisfies AbilityOptionPending;
+    }
+    case "SEC_077": { // Retaliation — "Defeat a unit that dealt damage to a base this phase."
+      const guilty = game.currentGameState.roundState.unitsDamagedBaseThisPhase ?? [];
+      const targets = AllUnits().filter(u => guilty.includes(u.playId)
+        && !(UnitImmuneToEnemyDefeat(u) && u.controller !== player));
+      return targets.length === 0 ? null : mandatoryTarget(cardId, player, targets.map(u => u.playId));
+    }
+    case "LOF_092": // Point Rain Reclaimer — "If you control a Jedi unit, you may give an Experience token to this unit."
+      if (!PlayerHasUnitWithTraitInPlay(player, "Jedi", false, playId)) return null;
+      return { type: "ability-option", cardId, player, sourcePlayId: playId, helperText: "Give an Experience token to this unit?",
+        yesLabel: "Give XP", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    case "LOF_111": { // Maz Kanata — "You may attack with a Force unit. It gets +2/+0 for this attack."
+      const force = GetUnitsForPlayer(player, true)
+        .filter(u => TraitContains(u.cardId, "Force", player, u.playId) && CanUnitAttack(u));
+      return force.length === 0 ? null : optionalTarget(cardId, player, force.map(u => u.playId),
+        "Attack with a Force unit at +2/+0?", { yesLabel: "Attack" });
+    }
+    case "LOF_146": // Ki-Adi-Mundi — "You may use the Force. If you do, draw 2 cards."
+    case "LOF_156": // Infused Brawler — "You may use the Force. If you do, give 2 Experience tokens to this unit."
+    case "LOF_195": { // Vernestra Rwoh — "You may use the Force. If you do, ready this unit."
+      if (!HasTheForce(player)) return null;
+      const what = cardId === "LOF_146" ? "draw 2 cards" : cardId === "LOF_156" ? "give this unit 2 Experience" : "ready this unit";
+      return { type: "ability-option", cardId, player, sourcePlayId: playId, helperText: `Use the Force to ${what}?`,
+        yesLabel: "Use the Force", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    }
+    case "LOF_150": { // Cin Drallig — "You may play a Lightsaber upgrade from your hand for free on this unit.
+                      // If you do, ready him."
+      const onHim = GetPlayer(game.currentGameState, player).hand
+        .map((c, i) => ({ c, i }))
+        .filter(({ c }) => CardType(c.cardId) === "Upgrade" && TraitContains(c.cardId, "Lightsaber", player)
+          && !!playId && UpgradeEligibleTargets(c.cardId, game.currentGameState, player).includes(playId));
+      return onHim.length === 0 ? null : { type: "play-from-hand", cardId, player, sourcePlayId: playId,
+        optional: true, eligibleHandIndices: onHim.map(x => x.i), continuation: null };
+    }
+    case "LOF_207": // Loth-Cat — "When Played/When Defeated: You may exhaust a ground unit."
+      return AllGroundUnits().length === 0 ? null : optionalTarget(cardId, player, AllGroundUnits().map(u => u.playId),
+        "Exhaust a ground unit?", { yesLabel: "Exhaust" });
+    case "LOF_242": { // Refugee of The Path — "You may give a Shield token to a unit with Sentinel."
+      const guards = AllUnits().filter(u => HasSentinel(u.cardId, u.playId, u.controller));
+      return guards.length === 0 ? null : optionalTarget(cardId, player, guards.map(u => u.playId),
+        "Give a Shield token to a unit with Sentinel?", { yesLabel: "Give Shield" });
+    }
+    case "LOF_165": { // Asajj Ventress — "When Played/On Attack: Give another friendly Force unit +2/+0 for this phase."
+      const force = GetUnitsForPlayer(player)
+        .filter(u => u.playId !== playId && TraitContains(u.cardId, "Force", player, u.playId));
+      return force.length === 0 ? null : mandatoryTarget(cardId, player, force.map(u => u.playId));
+    }
     case "HMW_092": // Starlit Purrgil — "You may exhaust a unit."
       return optionalTarget("HMW_092", player, AllUnits().map(u => u.playId), "Exhaust a unit?", { yesLabel: "Exhaust", noLabel: "Skip" });
     case "IC27_155": // Han Solo (Gamblin' Man) — "Search the top 10 cards of your deck for a card and draw it,

@@ -1,3 +1,4 @@
+import { CreateForceToken, GetGame } from "@/server/engine/core-functions";
 import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidden";
 import { CardTitle, CardIsUnique, CardAspects, CardTraits } from "@/server/engine/card-db/generated";
 import type { TriggerEntry } from "@/lib/engine/trigger-types";
@@ -57,6 +58,7 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "SHD_158", // Wild Rancor — 2 damage to each other ground unit; resolved in dispatch-listener
   "SHD_161", // Stolen Landspeeder — an opponent takes control of it; resolved in dispatch-listener
   "SOR_184", // Fett's Firespray — ready itself if you control Boba Fett or Jango Fett
+  "LOF_193", // Youngling Padawan — create the Force token
   "HMW_103", // Disposable B1 — draw if another friendly unit entered play this phase
   "LAW_052", // The Mandalorian (Let's See the Puck) — draw a card
   "LAW_158", // Khetanna — the next Underworld unit this phase costs 1 less
@@ -344,6 +346,9 @@ export function resolveWhenPlayedTrigger(
     case "LOF_194": // J-Type Nubian Starship — same When Played
     case "TWI_208": // Favorable Delegate — same When Played
       DrawCardForPlayer(gs, log, trigger.fromPlayer);
+      break;
+    case "LOF_193": // Youngling Padawan — "When Played: The Force is with you."
+      CreateForceToken(trigger.fromPlayer, GetGame()?.gameLog ?? [], "LOF_193");
       break;
     case "HMW_121": { // Hijacked AT-ST — "This unit doesn't ready during the next regroup phase."
       if (!trigger.playId) break;

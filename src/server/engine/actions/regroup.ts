@@ -298,6 +298,7 @@ function executeRegroupReady(gs: GameState, log: string[]): void {
     cardsLeftPlayThisPhase: [],
     unitsAttackedThisPhase: [],
     baseDamagedThisPhase: [],
+    unitsDamagedBaseThisPhase: [],
     unitsDamagedThisPhase: [],
     tokenUpgradesGivenThisPhase: [],
     cardsDrawnThisPhase: { 1: 0, 2: 0 },

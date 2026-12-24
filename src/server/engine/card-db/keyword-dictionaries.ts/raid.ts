@@ -1,3 +1,4 @@
+import { FigureOfUnityGrants } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import type { GameState } from "@/lib/engine/game";
 import { GetCurrentEffectsForPlayer, GetHand, GetLeaderForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerControlsCardWithTitle, PlayerHasTokenUnitInPlay, PlayerHasUnitWithAspectInPlay, PlayerHasUnitWithTraitInPlay, TraitContains , LeaderUnitWasDefeatedThisPhase, GetGame, GetGameState, GetPlayer } from "@/server/engine/core-functions";
@@ -47,6 +48,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     //Support: the attacker has gained the supporting unit's keywords for this attack.
     const supported = SupportGrantedCardId(playId, player);
     if (supported) amount += RaidAmount(supported);
+    amount += FigureOfUnityGrants(playId, player); // SEC_104: Raid 1 per ready host
     // LAW_233 Galen Erso: enemy units (of Galen's controller) gain Raid 1.
     if (GetPlayIdForUniqueUnitInPlay("LAW_233", player === 1 ? 2 : 1) !== "0") amount += 1;
     const gs = GetGame()?.currentGameState;
@@ -141,6 +143,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     const otherPlayer = player === 1 ? 2 : 1;
     switch (unit.cardId) {
       //conditional raid
+      case "SEC_171": amount += GetUnitsForPlayer(otherPlayer).filter(u => u.damage > 0).length; break;//Punishing One
       case "ASH_093": amount += LeaderUnitWasDefeatedThisPhase() ? 3 : 0; break;//Captain Pellaeon (Plotting from the Shadows)
       case "SOR_159": amount += PlayerHasUnitWithAspectInPlay(player, "Aggression", true, playId) ? 2 : 0; break;//Partisan Insurgent
       case "SOR_131": amount += unit.TotalHP() - unit.CurrentHP(); break;//Fifth Brother
@@ -287,6 +290,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     case "LAW_199": amount += 3; break; //Ohnaka Gang Bandits
     case "LAW_210": amount += 2; break; //Salacious Crumb
     case "LAW_220": amount += 2; break; //Wookiee Guerilla
+    case "SEC_151": amount += 2; break; //Kazuda Xiono
     case "LAW_234": amount += 2; break; //Kage Elite
     case "ASH_154": amount += 1; break; //Honorable Nite Owl
     case "ASH_237": amount += 1; break; //Mouse Droid

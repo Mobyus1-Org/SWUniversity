@@ -1682,6 +1682,27 @@ export function QueueGreefKargaReaction(gs: GameState, unit: UnitInterface): voi
 /** JTL_074 Close the Shield Gate — the armed one-shot prevention on a base (affectedPlayer = the base's player). */
 export const BASE_NEXT_HIT_PREVENTED = "JTL_074_next_hit";
 
+// What is currently resolving, most specific first: playIds and/or cardIds. Set by the engine at each
+// dispatch and trigger, so the ~90 base-damage sites need not each name their unit.
+let damageSources: string[] = [];
+export function SetDamageSources(...sources: (string | undefined | null)[]): void {
+  // A pending id may carry a step suffix (LOF_148_base) — the card id is the part before it.
+  damageSources = sources.filter((s): s is string => !!s)
+    .map(s => /^[A-Z][A-Z0-9]*_T?\d+/.exec(s)?.[0] ?? s);
+}
+
+/** SEC_077 Retaliation — notes the unit(s) behind this instance of base damage. */
+function recordBaseDamagingUnit(gs: GameState, byPlayer: PlayerId | undefined, sourcePlayId: string | undefined): void {
+  const units = GetAllUnits(gs);
+  for (const source of sourcePlayId ? [sourcePlayId] : damageSources) {
+    const found = units.filter(u => u.playId === source
+      || (u.cardId === source && (byPlayer === undefined || u.controller === byPlayer)));
+    if (found.length === 0) continue;
+    const ledger = gs.roundState.unitsDamagedBaseThisPhase ??= [];
+    for (const u of found) if (!ledger.includes(u.playId)) ledger.push(u.playId);
+    return;
+  }
+}
 export function DealDamageToBase(
   gs: GameState,
   player: PlayerId,
@@ -1689,6 +1710,8 @@ export function DealDamageToBase(
   byPlayer?: PlayerId,
   /** Combat damage — an attack on the base, including Overwhelm excess (CR 7.5.7.d). */
   combat = false,
+  /** The unit dealing it (playId), when the call site knows better than the ambient source. */
+  sourcePlayId?: string,
 ): void {
   // HMW_185 Ty Yorrick — ability damage only (an attack's damage to a base is combat damage).
   if (!combat) amount += TyYorrickBonus(gs, byPlayer, player);
@@ -1706,6 +1729,7 @@ export function DealDamageToBase(
   if (preventBigBaseHit(gs, player, amount)) return;
   amount = CapBaseDamage(player, amount);
   GetPlayer(gs, player).base.damage += amount;
+  if (amount > 0) recordBaseDamagingUnit(gs, byPlayer, sourcePlayId);
   if (byPlayer !== undefined) {
     gs.roundState.baseDamagedThisPhase ??= [];
     gs.roundState.baseDamagedThisPhase.push({ byPlayer, target: player, amount });
@@ -2185,9 +2209,14 @@ export function CanUnitReady(
   // executeRegroupReady readies before it clears Round effects, so the restriction still applies
   // on the regroup it was played for and is gone by the next one.
   if (gs.currentEffects.some(
-    e => (e.cardId === "SOR_186_no_ready" || e.cardId === "HMW_121_no_ready")
+    e => (e.cardId === "SOR_186_no_ready" || e.cardId === "HMW_121_no_ready" || e.cardId === "SEC_137_no_ready")
       && e.targetPlayId === unit.playId,
   )) {
+    return false;
+  }
+  // LOF_098 Leia Organa — "While this unit is in the space arena, she can't ready."
+  const self = GetUnitByPlayId(gs, unit.playId);
+  if (self?.cardId === "LOF_098" && UnitArenaOf(gs, unit.playId) === "Space" && !Unit.FromInterface(self).LostAbilities()) {
     return false;
   }
   return !unit.upgrades.some(u => CANT_READY_UPGRADES.includes(u.cardId));
@@ -2716,6 +2745,16 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
 
   //cards with innate on-attack abilities
   switch (cardId) {
+    case "LOF_106": // Acclamator Assault Ship
+    case "LOF_144": // Jedi Starfighter
+    case "LOF_160": // Merrin
+    case "LOF_163": // Quinlan Vos
+    case "LOF_165": // Asajj Ventress
+    case "LOF_170": // Bendu
+    case "SEC_137": // Dryden Vos
+    case "SEC_164": // Warrior of Clan Ordo
+    case "SEC_045": // Senator Chuchi — another friendly Official unit gains Restore 2
+    case "SEC_171": // Punishing One — may deal 1 damage to a unit
     case "SOR_238": //C-3PO — On Attack: choose a number, look at the top card
     case "IC27_188": // reprint of SOR_238
     case "IC27_020": // reprint of IBH_060
@@ -3102,6 +3141,14 @@ export function GetAllUnits(game: GameState): Unit[] {
 }
 
 /** All units from both arenas of both players. Requires active game singleton. */
+/**
+ * SEC_104 Figure of Unity — the host gains "While this unit is ready, each other friendly unit gains
+ * Overwhelm, Raid 1, and Restore 1." How many such hosts are granting to `playId`.
+ */
+export function FigureOfUnityGrants(playId: string, player: PlayerId): number {
+  return GetUnitsForPlayer(player).filter(u => u.playId !== playId && u.ready
+    && u.upgrades.some(x => x.cardId === "SEC_104") && !Unit.FromInterface(u).LostAbilities()).length;
+}
 export function AllUnits(): Unit[] {
   return GetAllUnits(GetGameState());
 }
@@ -3361,8 +3408,52 @@ export function DefeatableNonLeaderUnitsAtOrBelowHp(player: PlayerId, maxHp: num
     && (u.controller === player || !UnitImmuneToEnemyDefeat(u)));
 }
 
+/**
+ * Replacements that depend on WHO is dealing card-ability damage (combat never comes through here):
+ * LOF_108 Malakili stops friendly Creatures hurting friendly units, and SEC_042 Cassian Andor prevents
+ * 2 from an enemy card. Returns what is left of the instance.
+ */
+export function AbilityDamageReplacement(
+  gs: GameState, sourceCardId: string, sourcePlayer: PlayerId | undefined, targetPlayId: string, amount: number, log?: string[],
+): number {
+  const target = GetUnitByPlayId(gs, targetPlayId);
+  if (!target) return amount;
+  // Who controls the source: as told, else the copies in play, else whoever's action this is.
+  const inPlay = GetAllUnits(gs).filter(u => u.cardId === sourceCardId).map(u => u.controller);
+  const source = sourcePlayer ?? (inPlay.includes(target.controller) ? target.controller : inPlay[0]) ?? gs.roundState.actingPlayer;
+  if (source === target.controller && CardType(sourceCardId) === "Unit" && TraitContains(sourceCardId, "Creature", source)
+      && GetUnitsForPlayer(target.controller).some(u => u.cardId === "LOF_108" && !Unit.FromInterface(u).LostAbilities())) {
+    log?.push(`${CardTitle("LOF_108")}: prevented ${amount} damage to ${CardTitle(target.cardId)}.`);
+    return 0;
+  }
+  if (target.cardId === "SEC_042" && source !== target.controller && !Unit.FromInterface(target).LostAbilities()) {
+    const prevented = Math.min(2, amount);
+    log?.push(`${CardTitle("SEC_042")}: prevented ${prevented} damage.`);
+    return amount - prevented;
+  }
+  return amount;
+}
+
+/**
+ * SEC_050 Vigil — "If damage would be dealt to another friendly unit, prevent 1 of that damage. If
+ * damage would be dealt to this unit by another card, deal that much damage plus 1 instead."
+ */
+function vigilAdjusted(gs: GameState, targetPlayId: string, amount: number, log?: string[]): number {
+  const target = GetUnitByPlayId(gs, targetPlayId);
+  if (!target) return amount;
+  const active = (u: UnitInterface) => u.cardId === "SEC_050" && !Unit.FromInterface(u).LostAbilities();
+  if (active(target)) amount += 1;
+  if (GetUnitsForPlayer(target.controller).some(u => u.playId !== targetPlayId && active(u))) {
+    amount -= 1;
+    log?.push(`${CardTitle("SEC_050")}: prevented 1 damage.`);
+  }
+  return amount;
+}
 export function ApplyDamagePrevention(gs: GameState, targetPlayId: string, amount: number, log?: string[]): number {
   if (amount <= 0) return amount;
+
+  amount = vigilAdjusted(gs, targetPlayId, amount, log);
+  if (amount <= 0) return 0;
 
   // SHD_224 Boba Fett's Armor — "If attached unit is Boba Fett and damage would be dealt to him,
   // prevent 2 of that damage." Read through his unit-side title, so any Boba Fett counts.
@@ -3804,6 +3895,7 @@ export function DealDamageToUnit(gs: GameState, cardId: string, targetPlayId: st
     return;
   }
   // Shien Flurry prevention applies before the Shield, so a fully-prevented hit spares the Shield.
+  if (!unpreventable) amount = AbilityDamageReplacement(gs, cardId, sourcePlayer, targetPlayId, amount, withLog);
   if (!unpreventable) amount = ApplyDamagePrevention(gs, targetPlayId, amount, withLog);
   if (amount <= 0) return;
   // Shield token absorbs the entire instance of damage: prevent it and defeat one Shield token.

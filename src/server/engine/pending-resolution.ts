@@ -410,6 +410,8 @@ export interface PlayFromHandPending {
    * icons spread across *different* cards, so the same card can't be revealed twice.
    */
   excludeHandIndex?: number;
+  /** The unit whose ability this is, when the play is made onto it (LOF_150 Cin Drallig). */
+  sourcePlayId?: string;
   /** LOF_005 Morgan Elsbeth: the chosen attacked unit whose keyword the played card must share. */
   sharesKeywordWithCardId?: string;
   sharesKeywordWithPlayId?: string;

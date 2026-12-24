@@ -691,6 +691,13 @@ function starhawkHalves(game: GameState, player: PlayerId, cost: number): number
   return starhawk ? Math.ceil(cost / 2) : cost;
 }
 
+/** LOF_108 Malakili — "The first Creature unit you play each phase costs 1 resource less." */
+function malakiliDiscount(game: GameState, player: PlayerId, cardId: string): number {
+  const creature = (id: string) => CardType(id) === "Unit" && TraitContains(id, "Creature", player);
+  if (!creature(cardId) || game.roundState.cardsPlayedThisPhase.some(c => c.fromPlayer === player && creature(c.cardId))) return 0;
+  const p = player === 1 ? game.player1 : game.player2;
+  return [...p.groundArena, ...p.spaceArena].some(u => u.cardId === "LOF_108" && !Unit.FromInterface(u).LostAbilities()) ? 1 : 0;
+}
 function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number {
   // A cost can't go below 0 — The Invisible Hand's 9 off outstrips most cards on its own.
   return Math.max(0, CardCost(cardId)
@@ -705,6 +712,7 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - jabbaTheTrickDiscount(game, player, cardId)
     - benduDiscount(game, player, cardId)
     - gnkPowerDroidDiscount(game, player, cardId)
+    - malakiliDiscount(game, player, cardId)
     - wedgeNextPilotDiscount(game, player, cardId)
     - piettCapitalShipDiscount(game, player, cardId)
     - morganNextUnitDiscount(game, player, cardId)

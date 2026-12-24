@@ -1,5 +1,5 @@
 import { PlayerId } from "@/lib/engine/core-models";
-import { AllGroundUnits, AllUnits, GetPlayer, AttackedThisPhasePlayIds, CanUnitAttack, CanDiscloseAnyOf, IsLeaderUnit, GetGame, GetHand, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerHasCardsToSmuggle, PlayerHasUnitsInHand, SEC_004_ASPECTS, TraitContains, UpgradesYouControl, FriendlyTokenCardIds } from "@/server/engine/core-functions";
+import { AllGroundUnits, AllUnits, GetPlayer, AttackedThisPhasePlayIds, CanUnitAttack, CanDiscloseAnyOf, IsLeaderUnit, GetGame, GetHand, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerHasCardsToSmuggle, PlayerHasUnitsInHand, SEC_004_ASPECTS, TraitContains, UpgradesYouControl, FriendlyTokenCardIds, UnitArenaOf } from "@/server/engine/core-functions";
 import { Unit } from "@/server/engine/unit";
 import { CardCost, CardType, CardAspects } from "@/server/engine/card-db/generated";
 import { HasFortify } from "@/server/engine/card-db/keyword-dictionaries.ts/fortify";
@@ -485,6 +485,11 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
     if(unit.LostAbilities()) return abilities;
 
     switch (cardId) {
+      case "LOF_098": { // Leia Organa — gained only while she is in the space arena.
+        const gs = GetGame()?.currentGameState;
+        if (gs && HasTheForce(player) && UnitArenaOf(gs, playId) === "Space") abilities.push(cardId);
+        break;
+      }
       case "ASH_002": //Fennec Shand (deployed) - Action [1 resource, exhaust a friendly unit]: play a unit; it enters ready
         if (GetUnitsForPlayer(player).some(u => u.ready)) abilities.push(cardId);
         break;
@@ -910,6 +915,7 @@ export function ActionAbilityExhausts(abilityId: string): boolean {
     case "HMW_017":   // Osha (deployed) — plain "Action:"; her leader side exhausts inline
     case "HMW_002":   // Maz Kanata (deployed) — plain "Action:"; leader side exhausts inline
     case "HMW_001":   // Asajj Ventress (deployed) — plain "Action:"; leader side exhausts inline
+    case "LOF_098":   // Leia Organa — "Action [use the Force]", no Exhaust
     case "LAW_084":   // Krrsantan (Hit and Run) — "Action [discard 2 cards from your hand]", no Exhaust in the cost
     case "HMW_009":   // Chewbacca (deployed) — plain "Action:", limited once each round
     case "SHD_017":   // Lando Calrissian (deployed) — plain "Action:", limited once each round

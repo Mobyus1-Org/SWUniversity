@@ -1,3 +1,4 @@
+import { FigureOfUnityGrants } from "@/server/engine/core-functions";
 import { GetGameState, GetPlayer, GetCurrentEffectsForPlayer, GetLeaderForPlayer, GetPlayIdForUniqueUnitInPlay, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerHasUnitWithTraitInPlay, TraitContains , ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import { CardCost } from "@/server/engine/card-db/generated";
@@ -35,6 +36,7 @@ export function HasOverwhelm(cardId: string,
     //Support: the attacker has gained the supporting unit's keywords for this attack.
     const supported = SupportGrantedCardId(playId, player);
     if (supported && HasOverwhelm(supported)) return true;
+    if (FigureOfUnityGrants(playId, player) > 0) return true;
     const units = GetUnitsForPlayer(player);
     //other units passive abilities that give overwhelm
     for(const u of units)
@@ -157,6 +159,7 @@ export function HasOverwhelm(cardId: string,
   switch(cardId)
   {
     //leader units
+    case "LOF_229"://Kylo Ren - I Know Your Story
     case "HMW_051"://Third Sister - Cycle of Vengeance
     case "LAW_010"://Leia Organa (LAW) Leader Unit - Someone Who Loves You
     case "SHD_007"://Moff Gideon Leader Unit

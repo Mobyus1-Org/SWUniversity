@@ -652,6 +652,31 @@ export const Cards = {
       sabinesMasterpiece: "JTL_250",       // 3/3 Space, cost 3 — OA: one effect per aspect you control
     },
     lof: {
+      jediVector: "LOF_244",
+      refugeeOfThePath: "LOF_242",
+      theSon: "LOF_237",
+      scimitar: "LOF_233",
+      kyloRen: "LOF_229",
+      lothCat: "LOF_207",
+      vernestraRwoh: "LOF_195",
+      younglingPadawan: "LOF_193",
+      bendu: "LOF_170",
+      asajjVentress: "LOF_165",
+      quinlanVos: "LOF_163",
+      merrin: "LOF_160",
+      infusedBrawler: "LOF_156",
+      pazVizsla: "LOF_153",
+      cinDrallig: "LOF_150",
+      kiAdiMundi: "LOF_146",
+      jediStarfighter: "LOF_144",
+      adiGallia: "LOF_142",
+      mazKanata: "LOF_111",
+      malakili: "LOF_108",
+      acclamatorAssaultShip: "LOF_106",
+      leiaOrgana: "LOF_098",
+      obiWanKenobi: "LOF_096",
+      pointRainReclaimer: "LOF_092",
+      captainEnoch: "LOF_083",
       aurraSingPatientAndDeadly: "LOF_179", // 1/4 Ground, Cunning/Villainy, Hidden + Raid
       armyOfTheDead: "LOF_236", // 7/6 Ground Villainy, no abilities
       drk1ProbeDroid: "LOF_155", // 2/3 Ground — WP: may defeat a non-unique upgrade
@@ -809,6 +834,15 @@ export const Cards = {
       clone: "TWI_116",
     },
     sec: {
+      punishingOne: "SEC_171",
+      warriorOfClanOrdo: "SEC_164",
+      kazudaXiono: "SEC_151",
+      drydenVos: "SEC_137",
+      directorKrennic: "SEC_090",
+      vigil: "SEC_050",
+      senatorChuchi: "SEC_045",
+      cassianAndor: "SEC_042",
+      kyloRensCommandShuttle: "SEC_032",
       imperialDarkTrooper: "SEC_080",   // 3/3 Ground Imperial/Droid/Trooper, cost 2, no text
       craitVeteran: "SEC_251", // 4/3 Ground Resistance/Trooper, cost 3, no text
       jarJarBinksMesaPropose: "SEC_111", // 2/1 Ground, cost 2 — WP: may give another friendly unit +2/+2; Plot
@@ -1508,6 +1542,8 @@ export const Cards = {
       squadSupport: "TWI_122",
     },
     sec: {
+      figureOfUnity: "SEC_104",
+      nimbleProwess: "SEC_069",
       condemn: "SEC_038", // while attacking: defender may disclose VigilanceVillainy for –6/–0; loses all other abilities
       clandestineConnections: "SEC_264",
       disciplesDevotion: "SEC_071",
@@ -1755,6 +1791,8 @@ export const Cards = {
       takeCharge: "TS26_60",
     },
     sec: {
+      chargedWithMurder: "SEC_076",
+      retaliation: "SEC_077",
       letsCallItWar: "SEC_180", // Deal 3, then if initiative may deal 2 in same arena
       aggressiveNegotiations: "SEC_179", // Attack with a unit, +1/+0 per card in hand
       hyperspaceDisaster: "SEC_078", // 7-cost: defeat all space units
@@ -1821,6 +1859,18 @@ export const Cards = {
       youHoldThis: "LAW_085", // opponent takes a friendly unit; 4 damage to another unit in that arena
     },
     lof: {
+      flightOfTheInquisitor: "LOF_240",
+      inTheShadows: "LOF_241",
+      tipTheScale: "LOF_226",
+      trustYourInstincts: "LOF_221",
+      forceSlow: "LOF_217",
+      disturbanceInTheForce: "LOF_216",
+      timeOfCrisis: "LOF_177",
+      unleashRage: "LOF_173",
+      rampage: "LOF_127",
+      luminousBeings: "LOF_104",
+      whirlwindOfPower: "LOF_078",
+      crushingBlow: "LOF_077",
       consumedByTheDarkSide: "LOF_239", // Give 2 Experience to a unit, then deal 2 damage to it
       cureWounds: "LOF_075",
       itsWorse: "LOF_264", // reprint of SOR_078 Vanquish

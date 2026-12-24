@@ -74,6 +74,8 @@ export interface GameState {
     baseDamagedThisPhase: { byPlayer: PlayerId; target: PlayerId; amount?: number }[];
     /** playIds of units that took damage this phase (e.g. ASH_188 Galvanized Leap). */
     unitsDamagedThisPhase: string[];
+    /** playIds of units that dealt damage to a base this phase (SEC_077 Retaliation). */
+    unitsDamagedBaseThisPhase?: string[];
     /**
      * Players who GAVE a token upgrade (Shield, Experience, Advantage, Weakness…) to a unit this
      * phase — HMW_005 Jar Jar Binks. Recorded by GiveTokenUpgrade (token-helpers) for the player
