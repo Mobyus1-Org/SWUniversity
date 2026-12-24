@@ -766,6 +766,8 @@ export const Cards = {
       tuskenTracker: "LOF_209",
       dooku: "LOF_211",
       jediKnight: "LOF_145",
+      dume: "LOF_055",
+      tauntaun: "LOF_064",
     },
     twi: {
       sabineWren: "TWI_195",
@@ -982,6 +984,9 @@ export const Cards = {
       tradeFederationDelegates: "SEC_191",
       taylanderShuttle: "SEC_115",
       emissariesFromRyloth: "SEC_206",
+      zitonMoj: "SEC_168",
+      remoteEscortTank: "SEC_255",
+      theGalleon: "SEC_141",
     },
     law: {
       sebulbasPodracer: "LAW_176",
@@ -1104,6 +1109,11 @@ export const Cards = {
       bankJobFugitives: "LAW_262",
       partisanUWing: "LAW_161",
       getawayFreighter: "LAW_155",
+      bodhiRook: "LAW_104",
+      undercityHuntingTeam: "LAW_138",
+      braccaShipbreaker: "LAW_192",
+      shiftySuspects: "LAW_197",
+      criminalContact: "LAW_258",
     },
     ash: {
       wookieeChieftain: "ASH_175",   // 4/6 Ground Wookiee, not unique — a Wookiee fixture that never trips the unique rule
@@ -1229,6 +1239,14 @@ export const Cards = {
       duchesssProtector: "ASH_058",
       covertBelievers: "ASH_080",
       reinforcingLightCruiser: "ASH_051",
+      stolenEtaShuttle: "ASH_125",
+      trexlerArmoredMarauder: "ASH_082",
+      amnestyOfficer: "ASH_214",
+      mayorsMajordomo: "ASH_217",
+      imperialDefector: "ASH_250",
+      alphabetSquadronUWing: "ASH_159",
+      knobbyWhiteIceSpider: "ASH_178",
+      batteredHaulcraft: "ASH_071",
     },
     ts26: {
       jendirianValley_18: "TS26_18",
@@ -1254,6 +1272,13 @@ export const Cards = {
       jediGeneral: "TS26_55",
       twilight: "TS26_41",
       reliefFrigate: "TS26_42",
+      obiWanKenobi: "TS26_40",
+      wartimeRefugee: "TS26_43",
+      wartimePirate: "TS26_66",
+      coruscantiSpy: "TS26_53",
+      rupingRider: "TS26_67",
+      wartimeMercenaries: "TS26_54",
+      wartimeProfiteer: "TS26_76",
     },
     ibh: {
       lukeSkywalker: "IBH_020", // Do You Read Me? — Restore 2; WP: may deal 3 to a ground unit
@@ -1422,6 +1447,7 @@ export const Cards = {
       sunFac: "HMW_243",
       packGuardian: "HMW_259",
       wrecker: "HMW_263",
+      batcher: "HMW_083",
     },
     ic27: {
       morganElsbethTalesBasedOnTruths: "IC27_179",   // On Attack reveal top; 6+ draw else discard
@@ -1645,6 +1671,7 @@ export const Cards = {
       theWayOfTheMandalor: "ASH_263",
       lukesJediLightsaber: "ASH_066",
       warriorsLegacy: "ASH_134",
+      heightenedAwareness: "ASH_227",
     },
     twi: {
       shadowedIntentions: "TWI_220",
@@ -1767,6 +1794,9 @@ export const Cards = {
       endlessLegions: "SHD_109",
       detentionBlockRescue: "SHD_180",
       bravado: "SHD_182",
+      remnantReserves: "SHD_093",
+      thisIsTheWay: "SHD_253",
+      crippleAuthority: "SHD_156",
     },
     sor: {
       searchYourFeelings: "SOR_042",
@@ -1943,6 +1973,10 @@ export const Cards = {
       vanquishTheLegion: "TS26_48",
       fervor: "TS26_72",
       takeAction: "TS26_71",
+      evadeArrest: "TS26_82",
+      mislead: "TS26_81",
+      takeCover: "TS26_47",
+      mechanize: "TS26_57",
     },
     sec: {
       oneWayOut: "SEC_157",
@@ -1975,6 +2009,11 @@ export const Cards = {
       withThunderousApplause: "SEC_129",
       toppleTheSummit: "SEC_183",
       reconnaissance: "SEC_125",
+      scourTheArchives: "SEC_072",
+      noOneEverKnew: "SEC_196",
+      theWrongRide: "SEC_235",
+      renewedFriendship: "SEC_105",
+      conveneTheSenate: "SEC_128",
     },
     ash: {
       displayOfStrength: "ASH_136",
@@ -2008,6 +2047,7 @@ export const Cards = {
       keepThemTalking: "ASH_233",
       perseverance: "ASH_089",
       buyTime: "ASH_091",
+      exploitAdvantage: "ASH_246",
     },
     law: {
       flashTheVents: "LAW_205",
@@ -2037,6 +2077,9 @@ export const Cards = {
       nothingLeftToFear: "LAW_041", // +2/+2 to a friendly unit, then may defeat a unit with power ≤ it
       shadowCloaking: "LAW_043", // ready a unit and give it a Shield token
       youHoldThis: "LAW_085", // opponent takes a friendly unit; 4 damage to another unit in that arena
+      puttingATeamTogether: "LAW_166",
+      everyDayMoreLies: "LAW_204",
+      combatExercise: "LAW_165",
     },
     lof: {
       theBurdenOfMasters: "LOF_125",
@@ -2070,6 +2113,7 @@ export const Cards = {
       drainEssence: "LOF_041",
       lightsaberThrow: "LOF_176",
       overpower: "LOF_126",
+      doOrDoNot: "LOF_175",
     },
     ibh: {
       recovery: "IBH_013",

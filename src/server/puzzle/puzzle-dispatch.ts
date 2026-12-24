@@ -524,6 +524,35 @@ function resolveAutoOption(
     return null; // unmapped — surfaces as the "Puzzle Auto Target not set" error
   }
 
+  // TS26_66 Wartime Pirate — the opponent's 1 damage goes on the solver's best unit.
+  if (pending.type === "ability-target" && pending.player === 2 && pending.cardId === "TS26_66") {
+    const target = pickOpponentTargetAmongMyUnits(pending.fromPlayIds, gameState) ?? pending.fromPlayIds[0];
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } };
+  }
+
+  // TS26_54 Wartime Mercenaries — the opponent gives the Experience token to their own strongest unit.
+  if ((pending.type === "ability-option" || pending.type === "ability-target") && pending.player === 2 && pending.cardId === "TS26_54") {
+    const theirs = [...gameState.player2.groundArena, ...gameState.player2.spaceArena];
+    if (pending.type === "ability-option") {
+      return { dispatchType: "choose-option", dispatchData: { option: theirs.length > 0 ? "Yes" : "No" } };
+    }
+    const strongest = [...theirs].sort((a, b) => Unit.FromInterface(b).CurrentPower() - Unit.FromInterface(a).CurrentPower())[0];
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [strongest?.playId ?? pending.fromPlayIds[0]] } };
+  }
+
+  // LOF_064 Tauntaun — the opponent shields their own strongest damaged non-Vehicle unit, or declines.
+  if ((pending.type === "ability-option" || pending.type === "ability-target") && pending.player === 2 && pending.cardId === "LOF_064") {
+    const offered = pending.type === "ability-target" ? pending
+      : pending.onYes?.type === "ability-target" ? pending.onYes : null;
+    const theirs = [...gameState.player2.groundArena, ...gameState.player2.spaceArena]
+      .filter(u => offered?.fromPlayIds.includes(u.playId))
+      .sort((a, b) => Unit.FromInterface(b).CurrentPower() - Unit.FromInterface(a).CurrentPower());
+    if (pending.type === "ability-option") {
+      return { dispatchType: "choose-option", dispatchData: { option: theirs.length > 0 ? "Yes" : "No" } };
+    }
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [theirs[0]?.playId ?? pending.fromPlayIds[0]] } };
+  }
+
   // A look-only prompt has one answer. P2 looking at cards (their Annihilator's search) just
   // acknowledges.
   if (pending.type === "view-cards" && pending.player === 2) {

@@ -175,6 +175,7 @@ const UPGRADE_GRANTED_UNIT_ACTIONS: Record<string, string> = {
 };
 
 const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
+  "ASH_217": "Exhaust",
   LOF_098: "Move to ground", // Leia Organa
   LAW_235: "Create a Credit", // Lady Proxima
   LOF_178: "Exhaust a unit", // Adept of Anger
@@ -242,6 +243,7 @@ function unitHasAnyAction(unit: { cardId: string; upgrades?: { cardId: string }[
 }
 
 const BASES_WITH_EPIC_ACTION = new Set([
+  "SOR_019", // Security Complex — Epic Action: Shield a non-leader unit
   "SOR_022", "SOR_025", "SOR_028",
   "LAW_029", // Citadel Research Center — Epic Action [1 resource]: cycle a friendly resource
   // LAW "splash" bases — play a card from hand ignoring 1 non-side aspect penalty.

@@ -2898,6 +2898,22 @@ function processSingleTrigger(trigger: TriggerEntry, game: GameState, log: strin
     return null;
   }
 
+  if (trigger.triggerType === "regroup-start" && trigger.cardId !== "HMW_004") {
+    const source = GetUnitByPlayId(game, trigger.playId ?? "");
+    if (!source) return null;
+    if (trigger.cardId === "ASH_227") {
+      GiveAdvantageTokens(game, source, 1, log, trigger.fromPlayer, "ASH_227");
+    } else if (trigger.cardId === "LOF_055") { // Dume — each other friendly non-Vehicle unit.
+      for (const ally of GetUnitsForPlayer(trigger.fromPlayer)) {
+        if (ally.playId === source.playId || TraitContains(ally.cardId, "Vehicle", trigger.fromPlayer, ally.playId)) continue;
+        GiveExperienceTokens(game, ally, 1, log, trigger.fromPlayer, "LOF_055");
+      }
+    } else if (trigger.cardId === "ASH_159") { // Alphabet Squadron U-Wing
+      return mandatoryUnitTarget("ASH_159", trigger.fromPlayer, GetAllUnits(game).map(u => u.playId));
+    }
+    return null;
+  }
+
   if (trigger.triggerType === "regroup-start" && trigger.cardId === "HMW_004") {
     // The Death Star — "When the regroup phase starts: You may defeat a base with 10 or less
     // remaining HP." Re-checked as it resolves: it must still be deployed with its abilities, and
@@ -8888,6 +8904,15 @@ function handleBaseEpicAction(game: GameState, log: string[], player: PlayerId):
   if (SPLASH_BASES.has(base.cardId)) return resolveSplashEpicAction(game, log, player);
 
   switch (base.cardId) {
+    case "SOR_019": { // Security Complex — a Shield token to a non-leader unit.
+      const eligible = GetAllUnits(game).filter(u => !IsLeaderUnit(u));
+      if (eligible.length === 0)
+        return { response: invalidResponse("Security Complex: no non-leader unit to target."), pending: null, stateChanged: false };
+      base.epicActionUsed = true;
+      log.push(`Player ${player} used ${CardTitle("SOR_019")}.`);
+      const shield = mandatoryTarget("SOR_019", player, eligible.map(u => u.playId));
+      return { response: resolutionResponse(pendingToResolution(shield, game)), pending: shield, stateChanged: true };
+    }
     case "SOR_022": return resolveEclEpicAction(game, log, player);
     case "SOR_025": return resolveTarkintownEpicAction(game, log, player);
     case "SOR_028": return resolveJedhaCityEpicAction(game, log, player);
@@ -10474,6 +10499,21 @@ function handleChooseTarget(
       return { response: stateResponse(game), pending: null, stateChanged: true };
     }
 
+    if (pending.cardId === "SEC_196" || pending.cardId === "TS26_82") {
+      const chosenUnits = [...new Set(data.targetPlayIds ?? [])];
+      // "For each Official unit, exhaust an enemy unit" is not optional; "any number" is.
+      const exact = pending.cardId === "SEC_196" && chosenUnits.length !== pending.maxTargets;
+      if (exact || chosenUnits.some(id => !pending.fromPlayIds.includes(id)))
+        return { response: invalidResponse(`Invalid targets for ${CardTitle(pending.cardId)}.`), pending, stateChanged: false };
+      for (const id of chosenUnits) {
+        const target = GetUnitByPlayId(game, id);
+        if (!target) continue;
+        ExhaustUnitByAbility(target, pending.player);
+        log.push(`${CardTitle(pending.cardId)}: exhausted ${CardTitle(target.cardId)}.`);
+      }
+      return resumeOrFinish(game, log, pending.continuation ?? null);
+    }
+
     if (pending.cardId === "ASH_233" || pending.cardId === "ASH_264") {
       const chosenTwo = [...new Set(data.targetPlayIds ?? [])];
       if (chosenTwo.length > 2 || chosenTwo.some(id => !pending.fromPlayIds.includes(id)))
@@ -11030,6 +11070,29 @@ function handleChooseTarget(
     // start of the (next) regroup phase, defeat it." — TWI_189 Unnatural Life and HMW_204
     // Nightbrother. The discount rides on the pending, so it is the same number the offer filtered
     // by. An empty selection declines.
+    // SEC_105 Renewed Friendship — the chosen unit returns to hand.
+    if (pending.cardId === "SEC_105") {
+      const pile = GetPlayer(game, pending.player).discard;
+      const i = pile.findIndex(d => d.playId === chosen[0]);
+      if (i === -1) return { response: invalidResponse("Choose a unit to return."), pending, stateChanged: false };
+      const [returned] = pile.splice(i, 1);
+      GetPlayer(game, pending.player).hand.push({ cardId: returned.cardId });
+      log.push(`${CardTitle("SEC_105")}: returned ${CardTitle(returned.cardId)} to hand.`);
+      return resumeOrFinish(game, log, pending.continuation ?? null);
+    }
+    // TS26_57 Mechanize — play the chosen unit from the discard pile, paying its cost.
+    if (pending.cardId === "TS26_57") {
+      const pile = GetPlayer(game, pending.player).discard;
+      const i = pile.findIndex(d => d.playId === chosen[0]);
+      if (i === -1) return { response: invalidResponse("Choose a unit to play."), pending, stateChanged: false };
+      const played = pile[i].cardId;
+      const cost = playCost(game, pending.player, played);
+      if (spendableFor(game, pending.player) < cost)
+        return { response: invalidResponse(`Not enough resources to play ${CardTitle(played)}.`), pending, stateChanged: false };
+      pile.splice(i, 1);
+      payResources(game, pending.player, cost, log, played);
+      return completePlayCard(game, log, played, pending.player, { playedFrom: "Discard", entryExperience: { sourceCardId: "TS26_57" } });
+    }
     if (pending.cardId === "TWI_189" || pending.cardId === "HMW_204") {
       const playId189 = chosen[0];
       if (!playId189) {
@@ -11817,7 +11880,7 @@ function handleChooseTarget(
         const more: PlayFromHandPending = { ...pending, discloseNeeds: needs, discloseUsed: [...(pending.discloseUsed ?? []), idx] };
         return { response: resolutionResponse(pendingToResolution(more, game)), pending: more, stateChanged: false };
       }
-      // The reveal for SEC_052, SEC_107, SEC_127, SEC_190 and SEC_219.
+      // The reveal for SEC_052, SEC_107, SEC_127, SEC_141, SEC_190 and SEC_219.
       RevealFromHand(game, pending.player, pending.cardId.slice(0, 7));
       return resumeOrFinish(game, log, afterDisclose(game, log, pending));
     }
@@ -13682,6 +13745,20 @@ function applyAbilityOptionEffect(
   }
 
   switch (pending.cardId) {
+    case "LAW_258": { // Criminal Contact — pay 2 for a Credit token.
+      payResources(game, pending.player!, 2, log, "LAW_258");
+      CreateCreditToken(game, pending.player!, log, "LAW_258");
+      return pending.continuation ?? null;
+    }
+    case "TS26_53_base1":
+    case "TS26_53_base2": { // Coruscanti Spy — heal the base that was asked about.
+      HealBaseForPlayer(game, pending.cardId.endsWith("1") ? 1 : 2, 2, log, "TS26_53");
+      return pending.continuation ?? null;
+    }
+    case "LOF_175": { // Do or Do Not — the Force was used.
+      if (UseTheForce(pending.player!, log, "LOF_175")) DrawCardsForPlayer(game, log, pending.player!, 2);
+      return pending.continuation ?? null;
+    }
     case "IC27_146": { // Boba Fett (Compensated If He Dies) — ready up to 2 exhausted resources.
       let readied146 = 0;
       for (const r of GetPlayer(game, pending.player!).resources) {
@@ -14879,6 +14956,9 @@ function applyAbilityOptionDeclineEffect(
   }
 
   switch (pending.cardId) {
+    case "LOF_175": // Do or Do Not — the Force was not used: draw 1.
+      DrawCardsForPlayer(game, log, pending.player!, 1);
+      return pending.continuation ?? null;
     case "SEC_164": // Warrior of Clan Ordo — didn't disclose: 2 damage to their own base.
       DealDamageToBase(game, pending.player!, 2, pending.player!, false, pending.sourcePlayId);
       return pending.continuation ?? null;
@@ -16041,6 +16121,10 @@ function whenAttackedOffer(game: GameState, next: ResolveAttackPending): Pending
   // marks the attack, since this is consulted at both hand-offs to combat.
   if (!next.onDefenseDone) {
     next.onDefenseDone = true;
+    // TS26_24 Sundari Gauntlet — "On Defense: Deal 1 damage to your base."
+    if (defender.cardId === "TS26_24" && !Unit.FromInterface(defender).LostAbilities()) {
+      DealDamageToBase(game, defender.controller as PlayerId, 1, defender.controller as PlayerId);
+    }
     if (defender.cardId === "LAW_121" && !Unit.FromInterface(defender).LostAbilities()) {
       CreateCreditToken(game, defender.controller as PlayerId, GetGame()?.gameLog ?? [], "LAW_121");
     }
@@ -16471,6 +16555,14 @@ function handleClaimInitiative(game: GameState, log: string[], dispatch: GameDis
   game.initiativePlayer = dispatch.fromPlayer;
   log.push(`Player ${dispatch.fromPlayer} claimed initiative.`);
 
+  // SEC_168 Ziton Moj — "When you take the initiative: Deal 2 damage to a base." One prompt per copy.
+  let zitons: PendingResolution | null = null;
+  for (const u of GetUnitsForPlayer(dispatch.fromPlayer)) {
+    if (u.cardId !== "SEC_168" || Unit.FromInterface(u).LostAbilities()) continue;
+    zitons = mandatoryTarget("SEC_168", dispatch.fromPlayer, ["player1.base", "player2.base"], zitons);
+  }
+  if (zitons) return { response: resolutionResponse(pendingToResolution(zitons, game)), pending: zitons, stateChanged: true };
+
   // ASH_014 The Mandalorian (leader side) — "When you take the initiative: You may pay 1 resource.
   // If you do, draw a card." A leader-side ability, so it stops once he deploys.
   const player = dispatch.fromPlayer;
@@ -16590,6 +16682,19 @@ function QueueRegroupStartTriggers(game: GameState): void {
     const deathStar = GetUnitByPlayId(game, leader.deployedPlayId ?? "");
     if (!deathStar || Unit.FromInterface(deathStar).LostAbilities()) continue;
     game.triggerBag.push({ triggerType: "regroup-start", cardId: "HMW_004", fromPlayer: player, playId: deathStar.playId });
+  }
+
+  for (const player of [game.initiativePlayer, GetOtherPlayer(game.initiativePlayer)] as PlayerId[]) {
+    for (const u of GetUnitsForPlayer(player)) {
+      const printed = !Unit.FromInterface(u).LostAbilities();
+      if (printed && (u.cardId === "ASH_159" || u.cardId === "LOF_055")) {
+        game.triggerBag.push({ triggerType: "regroup-start", cardId: u.cardId, fromPlayer: player, playId: u.playId });
+      }
+      // ASH_227 Heightened Awareness — "When the regroup phase starts: Give an Advantage token to this unit."
+      for (const up of u.upgrades.filter(x => x.cardId === "ASH_227")) {
+        game.triggerBag.push({ triggerType: "regroup-start", cardId: up.cardId, fromPlayer: player, playId: u.playId });
+      }
+    }
   }
 }
 
@@ -17058,6 +17163,10 @@ function resolveActionAbility(
   playId?: string,
 ): PendingResolution | null {
   switch (cardId) {
+    case "ASH_217": { // Mayor's Majordomo — discard a card (cost), then exhaust a unit.
+      const units217 = AllUnits().map(u => u.playId);
+      return { type: "discard-from-hand", targetPlayer: player, count: 1, continuation: mandatoryTarget("ASH_217", player, units217) };
+    }
     case "SEC_093": { // C-3PO — returning him is part of the cost.
       if (!playId || !bounceUnitToHand(game, log, playId, "SEC_093", null)) return null;
       const units = AllUnits();
@@ -19315,6 +19424,9 @@ function afterDisclose(game: GameState, log: string[], pending: PlayFromHandPend
       if (attacker) GivePowerMod("SEC_052", attacker, -2, "ForAttack", log);
       return next;
     }
+    case "SEC_141": // The Galleon — 3 Spy tokens.
+      for (let i = 0; i < 3; i++) CreateSpy(game, player, log, "SEC_141");
+      return next;
     case "SEC_107": // Chancellor Valorum
       ResourceTopCardOfDeck(game, player, log, "SEC_107");
       return next;
@@ -26390,6 +26502,87 @@ function applyAbilityEffect(
       DealDamageToUnit(game.currentGameState, pending.cardId, targetPlayId, friendly138, game.gameLog, pending.player);
       break;
     }
+    case "ASH_159": { // Alphabet Squadron U-Wing — an Advantage token.
+      const boosted = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (boosted) GiveAdvantageTokens(game.currentGameState, boosted, 1, game.gameLog, pending.player!, "ASH_159");
+      return pending.continuation ?? null;
+    }
+    case "SEC_168": { // Ziton Moj — 2 damage to the chosen base.
+      let basePlayer: PlayerId | null = null;
+      if (targetPlayId === "player1.base") basePlayer = 1;
+      else if (targetPlayId === "player2.base") basePlayer = 2;
+      else if (targetIsBase) basePlayer = targetBasePlayer ?? null;
+      if (basePlayer) DealDamageToBase(game.currentGameState, basePlayer, 2, pending.player);
+      return pending.continuation ?? null;
+    }
+    case "TS26_67": { // Ruping Rider — 2 damage to the chosen base.
+      let basePlayer: PlayerId | null = null;
+      if (targetPlayId === "player1.base") basePlayer = 1;
+      else if (targetPlayId === "player2.base") basePlayer = 2;
+      else if (targetIsBase) basePlayer = targetBasePlayer ?? null;
+      if (basePlayer) DealDamageToBase(game.currentGameState, basePlayer, 2, pending.player);
+      return pending.continuation ?? null;
+    }
+    case "SOR_019":   // Security Complex
+    case "ASH_082":   // Trexler Armored Marauder
+    case "LOF_064": { // Tauntaun — a Shield token.
+      const shielded = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (shielded) GiveTokenUpgrade(game.currentGameState, shielded, SHIELD_TOKEN, pending.player!);
+      return pending.continuation ?? null;
+    }
+    case "TS26_81_shield": { // Mislead — the Shield, then choose who gets –3/–0.
+      const shielded = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (shielded) GiveTokenUpgrade(game.currentGameState, shielded, SHIELD_TOKEN, pending.player!);
+      const any = GetAllUnits(game.currentGameState);
+      return any.length > 0 ? mandatoryUnitTarget("TS26_81", pending.player!, any.map(u => u.playId)) : null;
+    }
+    case "TS26_81": { // Mislead — –3/–0.
+      const weakened = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (weakened) GivePowerMod("TS26_81", weakened, -3, "Phase", game.gameLog);
+      break;
+    }
+    case "TS26_47": { // Take Cover
+      const covered = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (!covered) break;
+      HealUnit(game.currentGameState, covered, 3);
+      GiveTokenUpgrade(game.currentGameState, covered, SHIELD_TOKEN, pending.player!);
+      break;
+    }
+    case "TS26_54": { // Wartime Mercenaries
+      const rewarded = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (rewarded) GiveExperienceTokens(game.currentGameState, rewarded, 1, game.gameLog, pending.player!, "TS26_54");
+      return pending.continuation ?? null;
+    }
+    case "LAW_165": { // Combat Exercise — "If you do": only a ready unit can be exhausted.
+      const drilled = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (!drilled || !drilled.ready) break;
+      ExhaustUnitByAbility(drilled, pending.player);
+      GiveExperienceTokens(game.currentGameState, drilled, 2, game.gameLog, pending.player!, "LAW_165");
+      break;
+    }
+    case "TS26_66": { // Wartime Pirate — the opponent's 1 damage; it can kill the attacker.
+      if (targetPlayId) DealDamageToUnit(game.currentGameState, "TS26_66", targetPlayId, 1, game.gameLog, pending.player);
+      return sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
+    }
+    case "LAW_104":   // Bodhi Rook
+    case "SEC_255": { // Remote Escort Tank — Sentinel for this phase.
+      const guard = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
+      if (guard) GrantKeywordForPhase(pending.cardId, Unit.FromInterface(guard), game.gameLog, "Sentinel");
+      return pending.continuation ?? null;
+    }
+    case "ASH_071": { // Battered Haulcraft — 1 to itself and 1 to the enemy space unit.
+      if (pending.sourcePlayId) DealDamageToUnit(game.currentGameState, "ASH_071", pending.sourcePlayId, 1, game.gameLog, pending.player);
+      if (targetPlayId) DealDamageToUnit(game.currentGameState, "ASH_071", targetPlayId, 1, game.gameLog, pending.player);
+      break;
+    }
+    case "ASH_246": { // Exploit Advantage — defeat the upgrade, then draw 2.
+      if (!targetPlayId) break;
+      const after = defeatUpgradeAnywhere(game.currentGameState, game.gameLog, targetPlayId, CardTitle("ASH_246") ?? "ASH_246", pending.continuation ?? null, pending.player);
+      DrawCardsForPlayer(game.currentGameState, game.gameLog, pending.player!, 2);
+      return after;
+    }
+    case "ASH_217": // Mayor's Majordomo — exhaust the chosen unit.
+    case "ASH_214": // Amnesty Officer
     case "IBH_018":
     case "IBH_045":
     case "IBH_011":

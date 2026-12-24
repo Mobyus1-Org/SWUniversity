@@ -3,7 +3,7 @@ import { Unit } from "@/server/engine/unit";
 import { ChooseOnePending, ReturnFromDiscardPending, ChooseIndirectTargetPending, OnAttackOrderPending, OnAttackTriggerEntry, PendingResolution, ResolveAttackPending, SpreadDamagePending, GiveXpMultiplePending, SpreadHealPending, MillPending, AbilityTargetPending, AbilityOptionPending, DiscardFromHandPending } from "@/server/engine/pending-resolution";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
 import { CreateTieFighter, DefeatCreditTokens, CreateCreditToken } from "@/server/engine/token-helpers";
-import { UsableCreditTokens, ExhaustUnitByAbility, AhsokasLightsabersOffer, NuteGunrayOffer, DefeatableUpgradePlayIds, EnfysNest198Offer, CovetousRivalsOffer, XanaduBloodOffer, PreventBaseHealingThisPhase, BossNassOffer, BossLyonieOffer, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, GetUnitByPlayId, GetOtherPlayer, ReadyUnit, CardsDrawnThisPhase, buildIndirectDamage, AllGroundUnits, AllSpaceUnits, AllUnits, IsCoordinateActive, DealDamageToBase, GetBaseDamage, GetGame, GetHand, GetUnitsForPlayer, GetPlayer, GetLeaderForPlayer, InitiativePlayer, TraitContains, IsLeaderUnit, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, CardWasPlayedThisPhase, HasOnAttack, UpgradeGrantsOnAttack, GetCurrentEffectsForPlayer, CanDisclose, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, DealDamageToUnit, DrawCardForPlayer, PlayerControlsCardWithTitle, PlayerHasUnitWithAspectInPlay, CanDiscloseAnyOf, SEC_004_ASPECTS, LAWBRINGER_ASPECTS, GivePowerMod, QueueWhenDiscardedTrigger, ResourceTopCardOfDeck, optionalPayResource, CreateForceToken, GiveStatModForPhase, UnitRemainingHp, NumberOfUnitsInArena, UpgradesYouControl, FriendlyUnitsAloneInArena, buildPhasmaOnMyCommandOffer, UnitArenaOf, UnitTraits, buildJarJarDamageAndHeal, AfterNonCombatUnitDamage, FriendlyUnitsWithTrait, DiscardFromTopOfDeck, buildThrawnExperience, buildLeiaDrawAndReturn, buildHanTokenDefeat, buildMaulChoice, OtherFriendlyUnitsThatEnteredPlayThisPhase, LeaderAbilitiesIgnored, negotiatorResourceShuffle } from "@/server/engine/core-functions";
+import { WOLFFE_NO_BASE_HEAL, HealBaseForPlayer, UsableCreditTokens, ExhaustUnitByAbility, AhsokasLightsabersOffer, NuteGunrayOffer, DefeatableUpgradePlayIds, EnfysNest198Offer, CovetousRivalsOffer, XanaduBloodOffer, PreventBaseHealingThisPhase, BossNassOffer, BossLyonieOffer, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, GetUnitByPlayId, GetOtherPlayer, ReadyUnit, CardsDrawnThisPhase, buildIndirectDamage, AllGroundUnits, AllSpaceUnits, AllUnits, IsCoordinateActive, DealDamageToBase, GetBaseDamage, GetGame, GetHand, GetUnitsForPlayer, GetPlayer, GetLeaderForPlayer, InitiativePlayer, TraitContains, IsLeaderUnit, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, CardWasPlayedThisPhase, HasOnAttack, UpgradeGrantsOnAttack, GetCurrentEffectsForPlayer, CanDisclose, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, DealDamageToUnit, DrawCardForPlayer, PlayerControlsCardWithTitle, PlayerHasUnitWithAspectInPlay, CanDiscloseAnyOf, SEC_004_ASPECTS, LAWBRINGER_ASPECTS, GivePowerMod, QueueWhenDiscardedTrigger, ResourceTopCardOfDeck, optionalPayResource, CreateForceToken, GiveStatModForPhase, UnitRemainingHp, NumberOfUnitsInArena, UpgradesYouControl, FriendlyUnitsAloneInArena, buildPhasmaOnMyCommandOffer, UnitArenaOf, UnitTraits, buildJarJarDamageAndHeal, AfterNonCombatUnitDamage, FriendlyUnitsWithTrait, DiscardFromTopOfDeck, buildThrawnExperience, buildLeiaDrawAndReturn, buildHanTokenDefeat, buildMaulChoice, OtherFriendlyUnitsThatEnteredPlayThisPhase, LeaderAbilitiesIgnored, negotiatorResourceShuffle } from "@/server/engine/core-functions";
 import { HasSaboteur } from "@/server/engine/card-db/keyword-dictionaries.ts/saboteur";
 import { AttackAbilityCardIds } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
 import { CardCost, CardTitle, CardIsUnique, CardAspects, CardType, AllCardTitles, AllCardTraits } from "@/server/engine/card-db/generated";
@@ -1099,6 +1099,42 @@ function resolveInnateOnAttack(
         CreateCreditToken(game155.currentGameState, attacker.controller, game155.gameLog, "LAW_155");
       }
       return continuation;
+    }
+    case "TS26_43": { // Wartime Refugee — the opponent heals 1 damage from their base.
+      const game43 = GetGame();
+      if (game43) HealBaseForPlayer(game43.currentGameState, GetOtherPlayer(attacker.controller), 1, game43.gameLog, "TS26_43");
+      return continuation;
+    }
+    case "TS26_66": { // Wartime Pirate — an opponent deals 1 damage to a unit.
+      const units66 = AllUnits();
+      return units66.length > 0
+        ? mandatoryTarget("TS26_66", GetOtherPlayer(attacker.controller), units66.map(u => u.playId), continuation)
+        : continuation;
+    }
+    case "LAW_104": { // Bodhi Rook — "You may give a friendly Rebel unit Sentinel for this phase."
+      const rebels = GetUnitsForPlayer(attacker.controller)
+        .filter(u => TraitContains(u.cardId, "Rebel", attacker.controller, u.playId));
+      return rebels.length > 0
+        ? optionalTarget("LAW_104", attacker.controller, rebels.map(u => u.playId), "Give a friendly Rebel unit Sentinel?", { yesLabel: "Give Sentinel", continuation })
+        : continuation;
+    }
+    case "LAW_192": { // Bracca Shipbreaker — discard a card from your deck.
+      const game192 = GetGame();
+      if (game192) DiscardFromTopOfDeck(game192.currentGameState, attacker.controller, 1, game192.gameLog, "LAW_192");
+      return continuation;
+    }
+    case "LAW_197": { // Shifty Suspects — bases can't be healed for this phase.
+      const game197 = GetGame();
+      if (game197) game197.currentGameState.currentEffects.push({ cardId: WOLFFE_NO_BASE_HEAL, duration: "Phase", affectedPlayer: attacker.controller });
+      return continuation;
+    }
+    case "LAW_258": { // Criminal Contact — "You may pay 2 resources. If you do, create a Credit token."
+      const gs258 = GetGame()?.currentGameState;
+      if (!gs258 || spendableFor(gs258, attacker.controller) < 2) return continuation;
+      return {
+        type: "ability-option", cardId: "LAW_258", player: attacker.controller, helperText: "Pay 2 resources to create a Credit token?",
+        yesLabel: "Pay 2", noLabel: "Skip", onYes: null, continuation,
+      } satisfies AbilityOptionPending;
     }
     case "SEC_115": { // Taylander Shuttle — a Spy while you have the initiative.
       const game115 = GetGame();

@@ -673,6 +673,9 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
                        // Attack with a unit. The discard is a cost, so an empty hand can't pay it.
         if (GetHand(player).length > 0) abilities.push(cardId);
         break;
+      case "ASH_217": // Mayor's Majordomo — Action [Exhaust, discard a card]: Exhaust a unit.
+        if (GetHand(player).length > 0) abilities.push(cardId);
+        break;
       case "IC27_070": // C-3PO (Impulse Buy) — Action [Exhaust]: Give an Experience token to another
                        // unit, either side.
         if (AllUnits().some(u => u.playId !== playId)) abilities.push(cardId);

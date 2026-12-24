@@ -219,6 +219,8 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     case "SEC_017": //Sabé (Queen's Shadow) Leader Unit
     case "TS26_08": //Ahsoka Tano (I Have an Idea) Leader Unit
       amount += !LeaderAbilitiesIgnored() ? 1 : 0; break;
+    case "TS26_20": amount += 1; break; //501st Veteran
+    case "TS26_53": amount += 2; break; //Coruscanti Spy
     //non-Leader Units
     case "SOR_194": amount += 2; break; //Rogue Operative
     case "SOR_157": amount += 2; break; //Cantina Braggart

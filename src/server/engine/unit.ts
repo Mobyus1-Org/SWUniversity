@@ -1,5 +1,5 @@
 import { CardInPlay, CONDEMN_BLANK, HP_MOD, PHASE_STAT_MOD, POWER_MOD, PlayerId, Unit as UnitInterface } from "@/lib/engine/core-models";
-import { BD1GrantActive, PlayerControlsCardWithTitle, GetCurrentEffectsForPlayer, EffectiveRaid, GetHand, GetUnitsForPlayer, GetLeaderForPlayer, GetResources, GetBaseDamage, LeaderAbilitiesIgnored, TraitContains, CardIsLeader, IsCoordinateActive, InitiativePlayer, HasTheForce, DistinctCostsInDiscard, UnitArenaOf, GetGame, UnitHasNoAbilities, TokenUnitAttackedThisPhase, UpgradeEntriesYouControl, UNIT_HEALED } from "@/server/engine/core-functions";
+import { IsLeaderUnit, BD1GrantActive, PlayerControlsCardWithTitle, GetCurrentEffectsForPlayer, EffectiveRaid, GetHand, GetUnitsForPlayer, GetLeaderForPlayer, GetResources, GetBaseDamage, LeaderAbilitiesIgnored, TraitContains, CardIsLeader, IsCoordinateActive, InitiativePlayer, HasTheForce, DistinctCostsInDiscard, UnitArenaOf, GetGame, UnitHasNoAbilities, TokenUnitAttackedThisPhase, UpgradeEntriesYouControl, UNIT_HEALED } from "@/server/engine/core-functions";
 import { CardArena, CardAspects, CardCost, CardHp, CardPower, CardTitle, CardType } from "@/server/engine/card-db/generated";
 import { UpgradeHpOf, UpgradePowerOf } from "@/server/engine/card-db/upgrade-stats";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
@@ -496,6 +496,19 @@ export class Unit implements UnitInterface {
       power += EffectiveRaid(this.cardId, this.playId, this.controller);
     }
 
+    // HMW_083 Batcher — "This unit gets +1/+0 while defending."
+    if (isDefending && this.cardId === "HMW_083" && !this.LostAbilities()) {
+      power += 1;
+    }
+
+    // ASH_125 Stolen Eta Shuttle — "While you have the initiative, this unit gets +2/+0."
+    if (this.cardId === "ASH_125" && InitiativePlayer() === this.controller && !this.LostAbilities()) {
+      power += 2;
+    }
+
+    // TWI_028 Petranaki Arena — "Each leader unit you control gets +1/+0."
+    if (this.LeaderUnitOnBase("TWI_028")) power += 1;
+
     // Concord Dawn Interceptors — "This unit gets +2/+0 while defending."
     if (isDefending && (this.cardId === "SHD_042" || this.cardId === "IC27_036") && !this.LostAbilities()) {
       power += 2;
@@ -528,12 +541,23 @@ export class Unit implements UnitInterface {
     return units.some(u => u.cardId === "LAW_036" && !Unit.FromInterface(u).LostAbilities());
   }
 
+  /** A leader unit whose controller's base is `baseCardId` (Pau City, Petranaki Arena). */
+  private LeaderUnitOnBase(baseCardId: string): boolean {
+    const gs = GetGame()?.currentGameState;
+    if (!gs) return false;
+    const base = this.controller === 1 ? gs.player1.base : gs.player2.base;
+    return base.cardId === baseCardId && IsLeaderUnit(this);
+  }
+
   TotalHP(): number {
     let hp = CardHp(this.cardId) || 0;
     if (this.ProtectorOfFeluciaActive()) hp = 7; // LAW_036 Obi-Wan Kenobi
     if (this.HasUpgrade("LOF_056")) { //Size Matters Not
       hp = 5;
     }
+    // TWI_019 Pau City — "Each leader unit you control gets +0/+1."
+    if (this.LeaderUnitOnBase("TWI_019")) hp += 1;
+
     // LAW_126 Adventurer Sniper Rifle — "Its printed HP is considered to be 1 for this phase."
     if (GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "LAW_126" && e.targetPlayId === this.playId)) hp = 1;
 

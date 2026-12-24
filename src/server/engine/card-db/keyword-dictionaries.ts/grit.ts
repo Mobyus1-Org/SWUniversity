@@ -88,6 +88,9 @@ export function HasGrit(cardId: string, playId?: string, player?: PlayerId, isRe
 
   switch(cardId)
   {
+    case "TS26_20": // 501st Veteran
+    case "TS26_67": // Ruping Rider
+    case "ASH_082": // Trexler Armored Marauder
     case "SOR_148"://Guerilla Attack Pod
     case "SOR_032"://Scout Bike Pursuer
     case "SOR_165"://Occupier Siege Tank

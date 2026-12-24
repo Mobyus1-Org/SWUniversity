@@ -61,6 +61,8 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
   }
 
   switch(cardId) {
+    case "ASH_125": // Stolen Eta Shuttle
+    case "ASH_178": // Knobby White Ice Spider
     case "TS26_19"://Coleman Trebor
     case "TS26_13"://Darth Sidious
     //Legends of the Force

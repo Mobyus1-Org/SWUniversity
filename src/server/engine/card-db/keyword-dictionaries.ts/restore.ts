@@ -54,6 +54,9 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
         case "IC27_013": //Nute Gunray (Ring Ring, Space Calling) — "Each other friendly SEPARATIST unit"
           if (u.playId !== playId && TraitContains(cardId, "Separatist", player, playId) && !Unit.FromInterface(u).LostAbilities()) amount += 1;
           break;
+        case "TS26_40": // Obi-Wan Kenobi — other friendly Republic units
+          if (u.playId !== playId && TraitContains(cardId, "Republic", player, playId) && !Unit.FromInterface(u).LostAbilities()) amount += 1;
+          break;
         case "SOR_102": //Home One
         case "HMW_039": //Mother Talzin (Pledged to the Sisterhood)
         case "SEC_047": //Coronet - Stately Vessel
@@ -119,6 +122,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     case "LAW_009": amount += !LeaderAbilitiesIgnored() ? 1 : 0; break;//Hera Syndulla - Not Fighting Alone (Leader Unit)
     case "TS26_01": amount += !LeaderAbilitiesIgnored() ? 2 : 0; break;//Count Dooku - Offering Aid (Leader Unit)
     case "ASH_051": amount += 1; break;//Reinforcing Light Cruiser
+    case "HMW_083": amount += 1; break;//Batcher
     case "SEC_045": amount += 1; break;//Senator Chuchi
     case "LAW_109": amount += 2; break;//Tantive IV
     case "SEC_027": amount += 1; break;//The Chancellor's Shuttle

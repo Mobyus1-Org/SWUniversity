@@ -2766,6 +2766,12 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
 
   //cards with innate on-attack abilities
   switch (cardId) {
+    case "TS26_43": // Wartime Refugee
+    case "TS26_66": // Wartime Pirate
+    case "LAW_104": // Bodhi Rook
+    case "LAW_192": // Bracca Shipbreaker
+    case "LAW_197": // Shifty Suspects
+    case "LAW_258": // Criminal Contact
     case "IBH_011": // R2-D2
     case "IBH_049": // R2-D2
     case "LAW_155": // Getaway Freighter

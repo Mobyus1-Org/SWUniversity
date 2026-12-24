@@ -51,6 +51,8 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
         case "SEC_120": hasSentinel = true; break;//Naboo Security Force — chosen unit
         case "SOR_086": //Gladiator Star Destroyer
         case "HMW_246": hasSentinel = true; break;//Pyke Sarisa (same When Played)
+        case "SEC_255": hasSentinel = true; break;//Remote Escort Tank — given for the phase
+        case "LAW_104": hasSentinel = true; break;//Bodhi Rook — given for the phase
         case "ASH_091": hasSentinel = true; break;//Buy Time — the Mandalorian it creates
         case "SOR_003": hasSentinel = true; break;//Chewbacca (Walking Carpet)
         case "SHD_103": hasSentinel = true; break;//General Rieekan
@@ -122,6 +124,8 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
       //Spark of Rebellion
       case "LAW_105"://Sentinel while this unit is upgraded (a token counts)
         return unit.upgrades.length > 0;
+      case "TS26_20": // 501st Veteran — while undamaged
+        return unit.damage === 0;
       case "SOR_211"://Gamorrean Guards
         return PlayerHasUnitWithAspectInPlay(player, "Cunning", true, playId);
       case "HMW_259"://Pack Guardian — while ready
@@ -226,6 +230,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
 
   //Self Sentinel
   switch(cardId) {
+    case "TS26_24": // Sundari Gauntlet
     case "SEC_090"://Director Krennic - I Lose Nothing But Time
     case "HMW_251"://Blockade Ship
     case "IC27_143"://Wat Tambor - Warped Warbling

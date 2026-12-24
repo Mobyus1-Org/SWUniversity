@@ -22,6 +22,7 @@ import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/b
  * asked to order a trigger that does nothing.
  */
 const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
+  "ASH_178", "ASH_071",
   "IBH_019", "IBH_041", "SEC_191", "LAW_262", "LAW_161", "TS26_41",
   "HMW_111", // Invasion Lander — each other friendly unit +2/+2 this phase
   "SHD_066", // Cargo Juggernaut — conditional base heal
@@ -335,6 +336,17 @@ export function resolveWhenPlayedTrigger(
     case "IBH_041": // C-3PO — draw while you control a Cunning unit.
       if ([...player.groundArena, ...player.spaceArena].some(u => CardAspects(u.cardId)?.includes("Cunning"))) {
         DrawCardsForPlayer(gs, log, trigger.fromPlayer, 1);
+      }
+      break;
+    case "ASH_178": { // Knobby White Ice Spider — an Advantage token per enemy unit.
+      const foes = otherPlayer.groundArena.length + otherPlayer.spaceArena.length;
+      const spider = GetUnitByPlayId(gs, trigger.playId ?? "");
+      if (spider && foes > 0) GiveAdvantageTokens(gs, spider, foes, log, trigger.fromPlayer, "ASH_178");
+      break;
+    }
+    case "ASH_071": // Battered Haulcraft with no enemy space unit: only the damage to itself.
+      if (otherPlayer.spaceArena.length === 0 && trigger.playId) {
+        DealDamageToUnit(gs, "ASH_071", trigger.playId, 1, log, trigger.fromPlayer);
       }
       break;
     case "SEC_191": // Trade Federation Delegates — 2 Spy tokens.

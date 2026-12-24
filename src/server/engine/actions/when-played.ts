@@ -1,3 +1,4 @@
+import { CardKeywords } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
 import { ResourceTopCardOfDeck, GrantKeywordForPhase, UpgradesYouControl } from "@/server/engine/core-functions";
 import { UpgradeEligibleTargets } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { HasSentinel } from "@/server/engine/card-db/keyword-dictionaries.ts/sentinel";
@@ -594,6 +595,137 @@ export function resolveWhenPlayed(
         continuation: discardStep242,
       } satisfies AbilityOptionPending;
     }
+    case "ASH_082": { // Trexler Armored Marauder — "You may give a Shield token to a unit that costs 3 or less."
+      const cheap = AllUnits().filter(u => (CardCost(u.cardId) ?? 0) <= 3);
+      return cheap.length > 0
+        ? optionalTarget(cardId, player, cheap.map(u => u.playId), "Give a Shield token to a unit that costs 3 or less?", { yesLabel: "Give Shield" })
+        : null;
+    }
+    case "ASH_214": { // Amnesty Officer — "You may exhaust a unit with one or more keywords."
+      const keyworded = AllUnits().filter(u => CardKeywords(u.cardId, u.controller, u.playId).size > 0);
+      return keyworded.length > 0
+        ? optionalTarget(cardId, player, keyworded.map(u => u.playId), "Exhaust a unit with a keyword?", { yesLabel: "Exhaust" })
+        : null;
+    }
+    case "ASH_246": { // Exploit Advantage — "Defeat a friendly upgrade. If you do, draw 2 cards."
+      const mine = UpgradesYouControl(game.currentGameState, player);
+      return mine.length > 0 ? mandatoryTarget(cardId, player, mine) : null;
+    }
+    case "ASH_250": { // Imperial Defector — "Look at an opponent's hand."
+      const theirs = GetPlayer(game.currentGameState, GetOtherPlayer(player)).hand;
+      return theirs.length > 0
+        ? { type: "view-cards", cardId, player, helperText: "Your opponent's hand.", cards: theirs.map(c => c.cardId), viewedPlayer: GetOtherPlayer(player), continuation: null }
+        : null;
+    }
+    case "ASH_071": { // Battered Haulcraft — 1 damage to itself and 1 to an enemy space unit.
+      const foes = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => UnitArenaOf(game.currentGameState, u.playId) === "Space");
+      // With no enemy space unit the self-damage is automatic: resolveWhenPlayedTrigger.
+      return foes.length > 0 ? { ...mandatoryUnitTarget(cardId, player, foes.map(u => u.playId)), sourcePlayId: playId } : null;
+    }
+    case "SEC_072": // Scour the Archives — an upgrade from the top 8.
+      return searchDeck(cardId, player, 8, "draw", { filter: { type: "Upgrade" }, maxChoices: 1 });
+    case "LAW_138": // Undercity Hunting Team — a Bounty Hunter unit from the top 5.
+      return searchDeck(cardId, player, 5, "draw", { filter: { type: "Unit", trait: "Bounty Hunter" }, maxChoices: 1 });
+    case "LAW_166": // Putting a Team Together — a Vigilance, Aggression or Cunning unit from the top 8.
+      return searchDeck(cardId, player, 8, "draw", { filter: { type: "Unit", anyAspect: ["Vigilance", "Aggression", "Cunning"] }, maxChoices: 1 });
+    case "SHD_093": // Remnant Reserves — up to 3 units from the top 5.
+      return searchDeck(cardId, player, 5, "draw", { filter: { type: "Unit" }, maxChoices: 3 });
+    case "SHD_253": { // This Is The Way — up to 2 Mandalorian and/or upgrade cards from the top 8.
+      const search = searchDeck(cardId, player, 8, "draw", { maxChoices: 2 });
+      if (!search) return null;
+      const eligible = search.eligibleChoices.filter(c => CardType(c.cardId) === "Upgrade" || TraitContains(c.cardId, "Mandalorian", player));
+      return eligible.length > 0 ? { ...search, eligibleChoices: eligible } : null;
+    }
+    case "SEC_128": // Convene the Senate — up to 2 Official units from the top 8, and a Spy token.
+      CreateSpy(game.currentGameState, player, game.gameLog, cardId);
+      return searchDeck(cardId, player, 8, "draw", { filter: { type: "Unit", trait: "Official" }, maxChoices: 2 });
+    case "SEC_105": { // Renewed Friendship — return a unit from your discard pile; 2 Spy tokens.
+      CreateSpy(game.currentGameState, player, game.gameLog, cardId);
+      CreateSpy(game.currentGameState, player, game.gameLog, cardId);
+      const returnable = GetPlayer(game.currentGameState, player).discard.filter(c => CardType(c.cardId) === "Unit");
+      return returnable.length > 0
+        ? { type: "return-from-discard", cardId, player, maxCount: 1, eligiblePlayIds: returnable.map(c => c.playId), continuation: null }
+        : null;
+    }
+    case "TS26_57": { // Mechanize — play a non-Vehicle unit from your discard pile with an Experience token.
+      const affordable = GetPlayer(game.currentGameState, player).discard.filter(c => CardType(c.cardId) === "Unit"
+        && !TraitContains(c.cardId, "Vehicle", player)
+        && spendableFor(game.currentGameState, player) >= playCost(game.currentGameState, player, c.cardId));
+      return affordable.length > 0
+        ? { type: "return-from-discard", cardId, player, maxCount: 1, eligiblePlayIds: affordable.map(c => c.playId), continuation: null }
+        : null;
+    }
+    case "SEC_141": { // The Galleon — disclose AggressionAggressionVillainy for 3 Spy tokens.
+      const needs = ["Aggression", "Aggression", "Villainy"];
+      if (!CanDisclose(player, needs)) return null;
+      return { type: "ability-option", cardId, player, helperText: "Disclose to create 3 Spy tokens?", yesLabel: "Disclose", noLabel: "Skip",
+        onYes: { type: "play-from-hand", cardId, player, discloseNeeds: needs }, continuation: null } satisfies AbilityOptionPending;
+    }
+    case "SEC_255": { // Remote Escort Tank — "Give a unit Sentinel for this phase."
+      const units = AllUnits();
+      return units.length > 0 ? mandatoryUnitTarget(cardId, player, units.map(u => u.playId)) : null;
+    }
+    case "TS26_67": // Ruping Rider — with 15 or more damage on your base, deal 2 damage to a base.
+      return GetPlayer(game.currentGameState, player).base.damage >= 15
+        ? mandatoryTarget(cardId, player, ["player1.base", "player2.base"])
+        : null;
+    case "TS26_53": { // Coruscanti Spy — "Heal 2 damage from each of any number of bases." One yes/no per base.
+      const ask = (base: PlayerId, continuation: PendingResolution | null): AbilityOptionPending => ({
+        type: "ability-option", cardId: `TS26_53_base${base}`, player,
+        helperText: `Heal 2 damage from ${base === player ? "your" : "the opponent's"} base?`,
+        yesLabel: "Heal 2", noLabel: "Skip", onYes: null, continuation,
+      });
+      return ask(player, ask(GetOtherPlayer(player), null));
+    }
+    case "SEC_196": { // No One Ever Knew — for each friendly Official unit, exhaust an enemy unit.
+      const officials = GetUnitsForPlayer(player).filter(u => TraitContains(u.cardId, "Official", player, u.playId)).length;
+      const foes = GetUnitsForPlayer(GetOtherPlayer(player));
+      const count = Math.min(officials, foes.length);
+      if (count === 0) return null;
+      return { type: "ability-target", cardId, player, fromPlayIds: foes.map(u => u.playId), needsMultiple: true, maxTargets: count, continuation: null };
+    }
+    case "TS26_82": { // Evade Arrest — exhaust any number of non-unique units.
+      const common = AllUnits().filter(u => !CardIsUnique(u.cardId));
+      if (common.length === 0) return null;
+      return { type: "ability-target", cardId, player, fromPlayIds: common.map(u => u.playId), needsMultiple: true, maxTargets: common.length, continuation: null };
+    }
+    case "SEC_235": // The Wrong Ride — exhaust 2 enemy resources.
+      for (const r of GetPlayer(game.currentGameState, GetOtherPlayer(player)).resources.filter(r => r.ready).slice(0, 2)) r.ready = false;
+      return null;
+    case "TS26_81": { // Mislead — a Shield token, then –3/–0.
+      const units = AllUnits();
+      return units.length > 0 ? mandatoryUnitTarget("TS26_81_shield", player, units.map(u => u.playId)) : null;
+    }
+    case "TS26_47": { // Take Cover — heal up to 3 and give a Shield token.
+      const units = AllUnits();
+      return units.length > 0 ? mandatoryUnitTarget(cardId, player, units.map(u => u.playId)) : null;
+    }
+    case "LAW_165": { // Combat Exercise — exhaust a friendly unit; if you do, 2 Experience tokens.
+      const mine = GetUnitsForPlayer(player);
+      return mine.length > 0 ? mandatoryUnitTarget(cardId, player, mine.map(u => u.playId)) : null;
+    }
+    case "LAW_204": { // Every Day, More Lies — each player discards a card.
+      const theirs: PendingResolution | null = GetPlayer(game.currentGameState, GetOtherPlayer(player)).hand.length > 0
+        ? { type: "discard-from-hand", targetPlayer: GetOtherPlayer(player), count: 1, continuation: null }
+        : null;
+      return GetPlayer(game.currentGameState, player).hand.length > 0
+        ? { type: "discard-from-hand", targetPlayer: player, count: 1, continuation: theirs }
+        : theirs;
+    }
+    case "SHD_156": { // Cripple Authority — draw; an opponent with more resources discards a card.
+      DrawCardsForPlayer(game.currentGameState, game.gameLog, player, 1);
+      const foe = GetPlayer(game.currentGameState, GetOtherPlayer(player));
+      return foe.resources.length > GetPlayer(game.currentGameState, player).resources.length && foe.hand.length > 0
+        ? { type: "discard-from-hand", targetPlayer: GetOtherPlayer(player), count: 1, continuation: null }
+        : null;
+    }
+    case "LOF_175": // Do or Do Not — use the Force to draw 2, otherwise draw 1.
+      if (!HasTheForce(player)) {
+        DrawCardsForPlayer(game.currentGameState, game.gameLog, player, 1);
+        return null;
+      }
+      return { type: "ability-option", cardId, player, helperText: "Use the Force to draw 2 cards instead of 1?",
+        yesLabel: "Use the Force", noLabel: "Draw 1", onYes: null, continuation: null } satisfies AbilityOptionPending;
     case "IBH_018":
     case "IBH_045": { // Go for the Legs — "Exhaust an enemy ground unit."
       const ground = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => UnitArenaOf(game.currentGameState, u.playId) === "Ground");

@@ -163,6 +163,7 @@ export function HasOverwhelm(cardId: string,
 
   switch(cardId)
   {
+    case "ASH_159": // Alphabet Squadron U-Wing
     case "SEC_089"://PreMor Personnel Carrier
     case "SEC_102"://Renowned Dignitaries
     //leader units

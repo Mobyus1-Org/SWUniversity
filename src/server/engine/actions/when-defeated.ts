@@ -309,6 +309,29 @@ function resolveOwnWhenDefeated(
       if (!game194 || GetPlayer(game194.currentGameState, player).hand.length === 0) return null;
       return { type: "discard-from-hand", targetPlayer: player, count: 1, continuation: null };
     }
+    case "LOF_064": { // Tauntaun — "You may give a Shield token to a damaged non-Vehicle unit."
+      const hurt64 = AllUnits().filter(u => u.damage > 0 && !TraitContains(u.cardId, "Vehicle", u.controller, u.playId));
+      return hurt64.length > 0
+        ? optionalTarget("LOF_064", player, hurt64.map(u => u.playId), "Give a Shield token to a damaged non-Vehicle unit?", { yesLabel: "Give Shield" })
+        : null;
+    }
+    case "TS26_54": { // Wartime Mercenaries — "An opponent may give an Experience token to a unit."
+      const units54 = AllUnits();
+      return units54.length > 0
+        ? optionalTarget("TS26_54", player === 1 ? 2 : 1, units54.map(u => u.playId), "Give an Experience token to a unit?", { yesLabel: "Give Experience" })
+        : null;
+    }
+    case "TS26_76": { // Wartime Profiteer — "Each opponent may ready a resource." Always taken: it only helps them.
+      const game76 = GetGame();
+      if (game76) {
+        const spent = GetPlayer(game76.currentGameState, player === 1 ? 2 : 1).resources.find(r => !r.ready);
+        if (spent) {
+          spent.ready = true;
+          game76.gameLog.push(`${CardTitle("TS26_76")}: the opponent readied a resource.`);
+        }
+      }
+      return null;
+    }
     case "ASH_058":   // Duchess's Protector
     case "ASH_080": { // Covert Believers — "When Defeated: Create a Mandalorian token."
       const gameMando = GetGame();
