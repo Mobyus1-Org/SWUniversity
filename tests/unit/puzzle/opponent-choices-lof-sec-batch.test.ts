@@ -56,3 +56,15 @@ describe("P2's When Defeated offers in a puzzle", () => {
     expect(after.context.game.currentGameState.player2.groundArena.map(u => u.upgrades.length)).toEqual([1]);
   });
 });
+
+describe("TWI_238 Merciless Contest in a puzzle", () => {
+  it("P2 gives up their cheapest unit", () => {
+    const context = ctx([CSF, MARINE], [CSF]);
+    context.game.currentGameState.player1.hand[0].cardId = "TWI_238";
+    const played = processPuzzleDispatch({ dispatchId: randomUUID(), dispatchType: "play-card", fromPlayer: 1,
+      dispatchData: { cardId: "TWI_238", fromZone: "Hand" } }, context);
+    const after = processPuzzleDispatch({ dispatchId: randomUUID(), dispatchType: "choose-target", fromPlayer: 1,
+      dispatchData: { targetPlayIds: [played.context.game.currentGameState.player1.groundArena[0].playId] } }, played.context);
+    expect(after.context.game.currentGameState.player2.groundArena.map(u => u.cardId)).toEqual([CSF]);
+  });
+});

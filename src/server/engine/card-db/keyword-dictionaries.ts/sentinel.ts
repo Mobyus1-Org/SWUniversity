@@ -45,6 +45,8 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
         case "ASH_003_sentinel": hasSentinel = true; break;//Baylan Skoll (deployed) On Attack
         case "SEC_048": hasSentinel = true; break;//Captain Rex — this unit AND an enemy unit, for the phase
         case "LOF_096": hasSentinel = true; break;//Obi-Wan Kenobi — played a Force unit this phase
+        case "SEC_248": hasSentinel = true; break;//B2EMO — chosen unit
+        case "TS26_14": hasSentinel = true; break;//Yoda — the Clone Trooper he creates
         case "SEC_120": hasSentinel = true; break;//Naboo Security Force — chosen unit
         case "SOR_086": //Gladiator Star Destroyer
         case "HMW_246": hasSentinel = true; break;//Pyke Sarisa (same When Played)

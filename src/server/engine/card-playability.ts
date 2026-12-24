@@ -691,6 +691,19 @@ function starhawkHalves(game: GameState, player: PlayerId, cost: number): number
   return starhawk ? Math.ceil(cost / 2) : cost;
 }
 
+/** "If you control …, this unit costs N less to play": TS26_14 Yoda and TWI_197 Republic Attack Pod. */
+function selfConditionDiscount(game: GameState, player: PlayerId, cardId: string): number {
+  const p = player === 1 ? game.player1 : game.player2;
+  if (cardId === "TS26_14") return p.resources.length >= 7 ? 2 : 0;
+  if (cardId === "TWI_197") return p.groundArena.length + p.spaceArena.length >= 3 ? 1 : 0;
+  return 0;
+}
+
+// SEC_261 Inspiring Senator: the next Official unit you play this phase costs 1 resource less.
+function officialNextUnitDiscount(game: GameState, player: PlayerId, cardId: string): number {
+  if (CardType(cardId) !== "Unit" || !TraitContains(cardId, "Official", player)) return 0;
+  return game.currentEffects.filter(e => e.cardId === "SEC_261" && e.affectedPlayer === player).length;
+}
 /** LOF_108 Malakili — "The first Creature unit you play each phase costs 1 resource less." */
 function malakiliDiscount(game: GameState, player: PlayerId, cardId: string): number {
   const creature = (id: string) => CardType(id) === "Unit" && TraitContains(id, "Creature", player);
@@ -713,6 +726,8 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - benduDiscount(game, player, cardId)
     - gnkPowerDroidDiscount(game, player, cardId)
     - malakiliDiscount(game, player, cardId)
+    - selfConditionDiscount(game, player, cardId)
+    - officialNextUnitDiscount(game, player, cardId)
     - wedgeNextPilotDiscount(game, player, cardId)
     - piettCapitalShipDiscount(game, player, cardId)
     - morganNextUnitDiscount(game, player, cardId)

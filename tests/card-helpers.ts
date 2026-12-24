@@ -423,6 +423,9 @@ export const Cards = {
       seventhSister: "SOR_133",
     },
     shd: {
+      bountyGuildInitiate: "SHD_254",
+      greySquadronYWing: "SHD_246",
+      boKatanKryze: "SHD_157",
       roseTico: "SHD_045",             // 2/6 Ground — Shielded; OA: may defeat a friendly Shield → 2 XP to that unit
       gentleGiant: "SHD_048",          // 2/8 Ground — Grit; OA: may heal another unit by this unit's damage
       val: "SHD_058",                  // 2/4 Ground — Bounty: 3 damage to a unit; WD: 2 XP to a friendly unit
@@ -758,6 +761,15 @@ export const Cards = {
       dooku: "LOF_211",
     },
     twi: {
+      barrissOffee: "TWI_042",
+      freelanceAssassin: "TWI_212",
+      republicAttackPod: "TWI_197",
+      wolfPackEscort: "TWI_191",
+      eliteP38Starfighter: "TWI_181",
+      generalsGuardian: "TWI_083",
+      tradeFederationShuttle: "TWI_060",
+      royalGuardAttache: "TWI_059",
+      knightOfTheRepublic: "TWI_049",
       b1AttackPlatform: "TWI_133",      // 5/2 Ground Separatist/Droid/Trooper, cost 3, no text
       ahsokaTanoUnit: "TWI_194",           // Jedi unit — Ahsoka Tano by title
       calculatingMagnaGuard: "TWI_033",   // 3/4 Ground — WP / friendly unit defeated: Sentinel this phase
@@ -843,6 +855,20 @@ export const Cards = {
       clone: "TWI_116",
     },
     sec: {
+      inspiringSenator: "SEC_261",
+      b2emo: "SEC_248",
+      hunter: "SEC_208",
+      lightmaker: "SEC_207",
+      corellianHounds: "SEC_170",
+      crosshair: "SEC_162",
+      assassinProbe: "SEC_263",
+      heroicArc170: "SEC_254",
+      covertOperative: "SEC_253",
+      maarvaAndor: "SEC_252",
+      highCommandCouncilor: "SEC_249",
+      fnTrooperCorps: "SEC_243",
+      politicalBully: "SEC_241",
+      huttCartelStarfighter: "SEC_240",
       emissarysSheathipede: "SEC_215",
       rebelPropagandist: "SEC_202",
       juniorSenator: "SEC_200",
@@ -926,6 +952,8 @@ export const Cards = {
       synaraSan: "SEC_225",
     },
     law: {
+      canyonFrontrunner: "LAW_228",
+      anakinsPodracer: "LAW_219",
       hiddenHandSupplier: "LAW_257",
       fettsFirespray: "LAW_252",
       blackSunCabalist: "LAW_249",
@@ -1566,6 +1594,7 @@ export const Cards = {
       lukesJediLightsaber: "ASH_066",
     },
     twi: {
+      oldAccessCodes: "TWI_168",
       forTheRepublic: "TWI_051",          // +2/+2 — 2 less with 3 Republic units; grants Coordinate — Restore 2
       namelessValor: "TWI_119",           // +2/+2 — attach to a token unit; Overwhelm
       generalsBlade: "TWI_121",           // +3/+3 — Jedi host gains OA: next unit costs 2 less
@@ -1738,6 +1767,17 @@ export const Cards = {
       cunning: "SOR_203",
     },
     twi: {
+      executeOrder66: "TWI_239",
+      mercilessContest: "TWI_238",
+      prisonerOfWar: "TWI_227",
+      politicalPressure: "TWI_222",
+      unmaskingTheConspiracy: "TWI_223",
+      inPursuit: "TWI_221",
+      creativeThinking: "TWI_200",
+      clearTheField: "TWI_199",
+      manufacturedSoldiers: "TWI_102",
+      reprocess: "TWI_088",
+      equalize: "TWI_055",
       guardingTheWay: "TWI_074",          // Sentinel this phase; +2/+2 with the initiative
       inDefenseOfKamino: "TWI_129",       // friendly Republic units: Restore 2 + WD Clone Trooper this phase
       heroesOnBothSides: "TWI_249",       // up to 1 Republic + 1 Separatist: +2/+2 and Saboteur
@@ -1832,6 +1872,11 @@ export const Cards = {
       takeCharge: "TS26_60",
     },
     sec: {
+      undercoverOperation: "SEC_236",
+      catchUnawares: "SEC_229",
+      ferrixUprising: "SEC_130",
+      evilIsEverywhere: "SEC_247",
+      contemptForCulture: "SEC_246",
       tempestAssault: "SEC_144",
       budgetScheming: "SEC_124",
       corporateWarmongering: "SEC_091",

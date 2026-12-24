@@ -778,6 +778,30 @@ function resolveInnateOnAttack(
     case "SEC_142": // Fulminatrix
       return AllGroundUnits().length === 0 ? continuation : optionalTarget("SEC_142", attacker.controller, AllGroundUnits().map(u => u.playId),
         "Deal 4 damage to a ground unit?", { yesLabel: "Deal 4", continuation });
+    case "LAW_228": { // Canyon Frontrunner — "If no other units have attacked this phase, you may give a unit –2/–0."
+      const others = GetGame()!.currentGameState.roundState.unitsAttackedThisPhase.some(e => e.playId !== attacker.playId);
+      return others ? continuation : optionalTarget("LAW_228", attacker.controller, AllUnits().map(u => u.playId),
+        "Give a unit –2/–0 for this phase?", { yesLabel: "Weaken", continuation });
+    }
+    case "SEC_162": { // Crosshair — 1 to another friendly unit; if you do, 2 to the defending player's base.
+      const allies = GetUnitsForPlayer(attacker.controller).filter(u => u.playId !== attacker.playId);
+      return allies.length === 0 ? continuation : optionalTarget("SEC_162", attacker.controller, allies.map(u => u.playId),
+        "Deal 1 damage to another friendly unit to deal 2 to the defending base?", { yesLabel: "Fire", continuation });
+    }
+    case "SEC_208": // Hunter — resolved in applyAutoOnAttackEffects.
+      return continuation;
+    case "SEC_248": // B2EMO — "You may disclose HeroismHeroism. If you do, give a unit Sentinel for this phase."
+      if (!CanDisclose(attacker.controller, ["Heroism", "Heroism"])) return continuation;
+      return { type: "ability-option", cardId: "SEC_248", player: attacker.controller, sourcePlayId: attacker.playId,
+        helperText: "Disclose HeroismHeroism to give a unit Sentinel?", yesLabel: "Disclose", noLabel: "Skip",
+        onYes: { type: "play-from-hand", cardId: "SEC_248", player: attacker.controller, continuation }, continuation } satisfies AbilityOptionPending;
+    case "SHD_246": { // Grey Squadron Y-Wing — the opponent names their unit or base; you may deal 2 to it.
+      const foe = GetOtherPlayer(attacker.controller);
+      return { type: "ability-target", cardId: "SHD_246_pick", player: foe, helperText: `${CardTitle("SHD_246")}: choose a unit or base you control.`,
+        fromPlayIds: [...GetUnitsForPlayer(foe).map(u => u.playId), `player${foe}.base`],
+        continuation: { type: "ability-option", cardId: "SHD_246_deal", player: attacker.controller, helperText: `${CardTitle("SHD_246")}: deal 2 damage to it?`,
+          yesLabel: "Deal 2", noLabel: "Skip", onYes: null, continuation } } satisfies AbilityTargetPending;
+    }
     case "LOF_106": { // Acclamator Assault Ship — "You may give another unit +5/+5 for this phase."
       const others = AllUnits().filter(u => u.playId !== attacker.playId);
       return others.length === 0 ? continuation : optionalTarget("LOF_106", attacker.controller, others.map(u => u.playId),

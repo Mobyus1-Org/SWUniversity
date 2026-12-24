@@ -24,6 +24,9 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
       }
 
       switch(currentEffect.cardId) {
+        case "TS26_16_restore"://King Katuunko — all units, this phase
+          amount += 1;
+          break;
         case "SEC_045_restore"://Senator Chuchi On Attack
         case "ASH_004_restore"://Grand Admiral Thrawn leader Action
         case "IC27_004_restore"://Mace Windu (Here With Backup) leader Action
@@ -117,6 +120,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     case "SEC_045": amount += 1; break;//Senator Chuchi
     case "LAW_109": amount += 2; break;//Tantive IV
     case "SEC_027": amount += 1; break;//The Chancellor's Shuttle
+    case "SEC_248": amount += 1; break;//B2EMO
     case "SOR_034": amount += 1; break;//Del Meeko
     case "IC27_063": amount += 1; break;//Kylo's TIE Silencer - Follow My Lead
     case "SOR_044": amount += 1; break;//Restored Arc 170

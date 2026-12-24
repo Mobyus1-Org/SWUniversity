@@ -60,6 +60,7 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "SHD_161", // Stolen Landspeeder — an opponent takes control of it; resolved in dispatch-listener
   "SOR_184", // Fett's Firespray — ready itself if you control Boba Fett or Jango Fett
   "LOF_193", // Youngling Padawan — create the Force token
+  "SEC_240", "TWI_059", "TWI_060", "TS26_14", "TS26_16", "TS26_19",
   "LAW_109", "LAW_231", "LAW_232", "SEC_055", "SEC_089", "SEC_097", "SEC_102",
   "HMW_103", // Disposable B1 — draw if another friendly unit entered play this phase
   "LAW_052", // The Mandalorian (Let's See the Puck) — draw a card
@@ -379,6 +380,25 @@ export function resolveWhenPlayedTrigger(
       HealBaseForPlayer(gs, trigger.fromPlayer, 2 * officials, GetGame()?.gameLog ?? [], "SEC_102");
       break;
     }
+    case "SEC_240":   // Hutt Cartel Starfighter
+    case "TWI_059": // Royal Guard Attaché — "When Played: Deal 2 damage to this unit."
+      DealDamageToUnit(gs, trigger.cardId, trigger.playId, 2, GetGame()?.gameLog ?? [], trigger.fromPlayer);
+      break;
+    case "TWI_060": // Trade Federation Shuttle
+      if (GetUnitsForPlayer(trigger.fromPlayer).some(u => u.damage > 0)) CreateBattleDroid(gs, trigger.fromPlayer, GetGame()?.gameLog ?? [], "TWI_060");
+      break;
+    case "TS26_14": { // Yoda — a Clone Trooper with Sentinel for this phase.
+      const clone = CreateCloneTrooper(gs, trigger.fromPlayer, GetGame()?.gameLog ?? [], "TS26_14");
+      gs.currentEffects.push({ cardId: "TS26_14", duration: "Phase", affectedPlayer: trigger.fromPlayer, targetPlayId: clone.playId });
+      break;
+    }
+    case "TS26_16": // King Katuunko — "All units gain Restore 1 for this phase."
+      for (const p of [1, 2] as const) gs.currentEffects.push({ cardId: "TS26_16_restore", duration: "Phase", affectedPlayer: p });
+      break;
+    case "TS26_19": // Coleman Trebor — 1 to each enemy base, heal 1 per damage dealt.
+      DealDamageToBase(gs, trigger.fromPlayer === 1 ? 2 : 1, 1, trigger.fromPlayer);
+      HealBaseForPlayer(gs, trigger.fromPlayer, 1, GetGame()?.gameLog ?? [], "TS26_19");
+      break;
     case "LOF_193": // Youngling Padawan — "When Played: The Force is with you."
       CreateForceToken(trigger.fromPlayer, GetGame()?.gameLog ?? [], "LOF_193");
       break;

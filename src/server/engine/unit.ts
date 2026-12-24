@@ -1,5 +1,5 @@
 import { CardInPlay, CONDEMN_BLANK, HP_MOD, PHASE_STAT_MOD, POWER_MOD, PlayerId, Unit as UnitInterface } from "@/lib/engine/core-models";
-import { BD1GrantActive, PlayerControlsCardWithTitle, GetCurrentEffectsForPlayer, EffectiveRaid, GetHand, GetUnitsForPlayer, GetLeaderForPlayer, GetResources, GetBaseDamage, LeaderAbilitiesIgnored, TraitContains, CardIsLeader, IsCoordinateActive, InitiativePlayer, HasTheForce, DistinctCostsInDiscard, UnitArenaOf, GetGame, UnitHasNoAbilities, TokenUnitAttackedThisPhase, UpgradeEntriesYouControl } from "@/server/engine/core-functions";
+import { BD1GrantActive, PlayerControlsCardWithTitle, GetCurrentEffectsForPlayer, EffectiveRaid, GetHand, GetUnitsForPlayer, GetLeaderForPlayer, GetResources, GetBaseDamage, LeaderAbilitiesIgnored, TraitContains, CardIsLeader, IsCoordinateActive, InitiativePlayer, HasTheForce, DistinctCostsInDiscard, UnitArenaOf, GetGame, UnitHasNoAbilities, TokenUnitAttackedThisPhase, UpgradeEntriesYouControl, UNIT_HEALED } from "@/server/engine/core-functions";
 import { CardArena, CardAspects, CardCost, CardHp, CardPower, CardTitle, CardType } from "@/server/engine/card-db/generated";
 import { UpgradeHpOf, UpgradePowerOf } from "@/server/engine/card-db/upgrade-stats";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
@@ -790,6 +790,10 @@ function selfPowerOnlyBonus(unit: Unit): number {
     bonus += GetUnitsForPlayer(unit.controller).filter(
       u => u.cardId === "ASH_010" && u.playId !== unit.playId && !Unit.FromInterface(u).LostAbilities(),
     ).length;
+  }
+  // TWI_042 Barriss Offee — "Each friendly unit that was healed this phase gets +1/+0."
+  if (GetCurrentEffectsForPlayer(unit.controller).some(e => e.cardId === UNIT_HEALED && e.targetPlayId === unit.playId)) {
+    bonus += GetUnitsForPlayer(unit.controller).filter(u => u.cardId === "TWI_042" && !Unit.FromInterface(u).LostAbilities()).length;
   }
   // LOF_237 The Son — "While the Force is with you, each friendly unit gets +2/+0."
   if (HasTheForce(unit.controller)) {

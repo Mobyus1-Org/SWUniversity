@@ -148,6 +148,9 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     const otherPlayer = player === 1 ? 2 : 1;
     switch (unit.cardId) {
       //conditional raid
+      case "SEC_249"://High Command Councilor — while you control another Official unit
+        amount += units.some(u => u.playId !== playId && TraitContains(u.cardId, "Official", player, u.playId)) ? 2 : 0;
+        break;
       case "SEC_171": amount += GetUnitsForPlayer(otherPlayer).filter(u => u.damage > 0).length; break;//Punishing One
       case "ASH_093": amount += LeaderUnitWasDefeatedThisPhase() ? 3 : 0; break;//Captain Pellaeon (Plotting from the Shadows)
       case "SOR_159": amount += PlayerHasUnitWithAspectInPlay(player, "Aggression", true, playId) ? 2 : 0; break;//Partisan Insurgent
@@ -295,6 +298,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     case "LAW_199": amount += 3; break; //Ohnaka Gang Bandits
     case "LAW_210": amount += 2; break; //Salacious Crumb
     case "LAW_220": amount += 2; break; //Wookiee Guerilla
+    case "SEC_207": amount += 4; break; //Lightmaker
     case "SEC_151": amount += 2; break; //Kazuda Xiono
     case "LAW_234": amount += 2; break; //Kage Elite
     case "ASH_154": amount += 1; break; //Honorable Nite Owl

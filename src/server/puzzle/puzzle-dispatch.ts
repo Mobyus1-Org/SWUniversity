@@ -747,6 +747,39 @@ function resolveAutoOption(
       : { dispatchType: "choose-target", dispatchData: { targetZones: ["Hand"], targetPlayers: [2], targetIndices: [index] } };
   }
 
+  // TWI_222 Political Pressure: P2 always discards, so the solver gets no Battle Droids.
+  if (pending.type === "ability-option" && pending.cardId === "TWI_222" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+  }
+  // TWI_238 Merciless Contest: P2 gives up their cheapest unit.
+  if (pending.type === "ability-target" && pending.cardId === "TWI_238_second" && pending.player === 2) {
+    const cheapest = [...gameState.player2.spaceArena, ...gameState.player2.groundArena]
+      .filter(u => pending.fromPlayIds.includes(u.playId))
+      .sort((a, b) => (CardCost(a.cardId) ?? 0) - (CardCost(b.cardId) ?? 0))[0];
+    return cheapest ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [cheapest.playId] } } : NOTHING_TO_DO;
+  }
+  // SHD_246 Grey Squadron Y-Wing: P2 names whatever soaks the 2 damage best; their base only with no unit.
+  if (pending.type === "ability-target" && pending.cardId === "SHD_246_pick" && pending.player === 2) {
+    const unit = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "soak");
+    return { dispatchType: "choose-target", dispatchData: unit ? { targetPlayIds: [unit] } : { targetZones: ["Base"], targetPlayers: [2] } };
+  }
+  // TWI_181 Elite P-38 Starfighter (P2), When Defeated: 1 damage to the solver's most damaged unit.
+  if (pending.type === "ability-option" && pending.cardId === "TWI_181" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: solverHasAnyUnit(gameState) ? "Yes" : "No" } };
+  }
+  if (pending.type === "ability-target" && pending.cardId === "TWI_181" && pending.player === 2) {
+    const target = [...gameState.player1.spaceArena, ...gameState.player1.groundArena]
+      .filter(u => pending.fromPlayIds.includes(u.playId))
+      .sort((a, b) => Unit.FromInterface(a).CurrentHP() - Unit.FromInterface(b).CurrentHP())[0];
+    return target ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target.playId] } } : NOTHING_TO_DO;
+  }
+  // SEC_207 Lightmaker (P2), When Defeated: the arena where the solver has more ready units.
+  if (pending.type === "choose-one" && pending.cardId === "SEC_207" && pending.player === 2) {
+    const ready = (arena: { ready: boolean }[]) => arena.filter(u => u.ready).length;
+    const option = ready(gameState.player1.spaceArena) > ready(gameState.player1.groundArena) ? "Space" : "Ground";
+    return { dispatchType: "choose-option", dispatchData: { option } };
+  }
+
   // HMW_197 Cid Scaleback played by the solver: "An opponent chooses a unit they control. Give a Weakness
   // token to it." P2 offers the sturdiest non-Sentinel unit, so the –1/–1 does the least ("soak").
   if (pending.type === "ability-target" && pending.cardId === "HMW_197" && pending.player === 2) {

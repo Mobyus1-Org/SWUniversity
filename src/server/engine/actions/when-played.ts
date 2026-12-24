@@ -531,6 +531,13 @@ function optionalReturnFromDiscard(
   };
 }
 
+/** TWI_227 Prisoner of War — what `captor` may take: an enemy non-leader, non-Vehicle unit in its arena. */
+export function prisonerVictims(captor: Unit): Unit[] {
+  const gs = GetGame()!.currentGameState;
+  const arena = UnitArenaOf(gs, captor.playId);
+  return GetUnitsForPlayer(GetOtherPlayer(captor.controller)).filter(u => !IsLeaderUnit(u) && !UnitImmuneToEnemyCapture(u)
+    && UnitArenaOf(gs, u.playId) === arena && !TraitContains(u.cardId, "Vehicle", u.controller, u.playId));
+}
 export function resolveWhenPlayed(
   cardId: string,
   player: PlayerId,
@@ -804,6 +811,120 @@ export function resolveWhenPlayed(
     case "SEC_202": { // Rebel Propagandist — "Give another friendly unit +1/+0 and Saboteur for this phase."
       const others = GetUnitsForPlayer(player).filter(u => u.playId !== playId);
       return others.length === 0 ? null : mandatoryTarget(cardId, player, others.map(u => u.playId));
+    }
+    case "SEC_241": // Political Bully — "If you control another Official unit, you may deal 2 damage to a ground unit."
+    case "SHD_254": { // Bounty Guild Initiate — the same with another Bounty Hunter.
+      const trait = cardId === "SEC_241" ? "Official" : "Bounty Hunter";
+      if (!GetUnitsForPlayer(player).some(u => u.playId !== playId && TraitContains(u.cardId, trait, player, u.playId))) return null;
+      return AllGroundUnits().length === 0 ? null : optionalTarget(cardId, player, AllGroundUnits().map(u => u.playId), "Deal 2 damage to a ground unit?", { yesLabel: "Deal 2" });
+    }
+    case "SEC_243": { // FN Trooper Corps — "Give an Experience token to another friendly unit."
+      const others = GetUnitsForPlayer(player).filter(u => u.playId !== playId);
+      return others.length === 0 ? null : mandatoryTarget(cardId, player, others.map(u => u.playId));
+    }
+    case "SEC_246": { // Contempt for Culture — "Deal 2 damage to a non-Vehicle unit. Create a Spy token."
+      const picks = AllUnits().filter(u => !TraitContains(u.cardId, "Vehicle", u.controller, u.playId));
+      if (picks.length > 0) return mandatoryTarget(cardId, player, picks.map(u => u.playId));
+      CreateSpy(game.currentGameState, player, game.gameLog, cardId);
+      return null;
+    }
+    case "SEC_247": { // Evil is Everywhere — cost ≤ the Villainy icons among friendly units.
+      const icons = GetUnitsForPlayer(player).flatMap(u => CardAspects(u.cardId)).filter(a => a === "Villainy").length;
+      const picks = AllUnits().filter(u => (CardCost(u.cardId) ?? 0) <= icons && !(UnitImmuneToEnemyDefeat(u) && u.controller !== player));
+      return picks.length === 0 ? null : mandatoryTarget(cardId, player, picks.map(u => u.playId));
+    }
+    case "SEC_253": { // Covert Operative — "This unit captures an enemy non-leader unit that costs 2 or less."
+      const gs = game.currentGameState;
+      const picks = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => !IsLeaderUnit(u) && (CardCost(u.cardId) ?? 0) <= 2
+        && !UnitImmuneToEnemyCapture(u) && UnitArenaOf(gs, u.playId) === "Ground");
+      return picks.length === 0 ? null : { ...mandatoryTarget(cardId, player, picks.map(u => u.playId)), sourcePlayId: playId };
+    }
+    case "SEC_254": { // Heroic ARC-170 — "If you control a damaged unit, you may deal 2 damage to an enemy unit."
+      if (!GetUnitsForPlayer(player).some(u => u.damage > 0)) return null;
+      const foes = GetUnitsForPlayer(GetOtherPlayer(player));
+      return foes.length === 0 ? null : optionalTarget(cardId, player, foes.map(u => u.playId), "Deal 2 damage to an enemy unit?", { yesLabel: "Deal 2" });
+    }
+    case "TWI_055": // Equalize
+    case "SEC_130": // Ferrix Uprising
+      return AllUnits().length === 0 ? null : mandatoryTarget(cardId, player, AllUnits().map(u => u.playId));
+    case "TWI_088": { // Reprocess — up to 4 units from your discard pile.
+      const units = GetPlayer(game.currentGameState, player).discard.filter(c => CardType(c.cardId) === "Unit");
+      return units.length === 0 ? null : { type: "return-from-discard", cardId, player, maxCount: 4,
+        eligiblePlayIds: units.map(c => c.playId), optional: true, continuation: null };
+    }
+    case "TWI_102": // Manufactured Soldiers
+      return { type: "choose-one", cardId, player, options: [
+        { id: "clones", label: "Create 2 Clone Troopers" }, { id: "droids", label: "Create 3 Battle Droids" }], continuation: null };
+    case "TWI_181": // Elite P-38 Starfighter — "You may deal 1 damage to a unit."
+      return optionalTarget(cardId, player, AllUnits().map(u => u.playId), "Deal 1 damage to a unit?", { yesLabel: "Deal 1" });
+    case "TWI_191": { // Wolf Pack Escort
+      const back = GetUnitsForPlayer(player).filter(u => u.playId !== playId && !IsLeaderUnit(u)
+        && !TraitContains(u.cardId, "Vehicle", player, u.playId));
+      return back.length === 0 ? null : optionalTarget(cardId, player, back.map(u => u.playId), "Return a friendly unit to hand?", { yesLabel: "Return" });
+    }
+    case "TWI_199": { // Clear the Field
+      const picks = AllUnits().filter(u => !IsLeaderUnit(u) && (CardCost(u.cardId) ?? 0) <= 3);
+      return picks.length === 0 ? null : mandatoryTarget(cardId, player, picks.map(u => u.playId));
+    }
+    case "TWI_200": { // Creative Thinking — "Exhaust a non-unique unit. Create a Clone Trooper token."
+      const picks = AllUnits().filter(u => !CardIsUnique(u.cardId));
+      if (picks.length > 0) return mandatoryTarget(cardId, player, picks.map(u => u.playId));
+      CreateCloneTrooper(game.currentGameState, player, game.gameLog, cardId);
+      return null;
+    }
+    case "TWI_212": // Freelance Assassin — "You may pay 2 resources. If you do, deal 2 damage to a unit."
+      if (spendableFor(game.currentGameState, player) < 2) return null;
+      return { type: "ability-option", cardId, player, helperText: "Pay 2 to deal 2 damage to a unit?", yesLabel: "Pay 2",
+        noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    case "TWI_221": { // In Pursuit — "Exhaust a friendly unit. If you do, exhaust an enemy unit."
+      const ready = GetUnitsForPlayer(player, true);
+      return ready.length === 0 ? null : mandatoryTarget(cardId, player, ready.map(u => u.playId));
+    }
+    case "TWI_222": { // Political Pressure — the opponent may discard at random; if not, 2 Battle Droids.
+      const foe = GetOtherPlayer(player);
+      if (GetPlayer(game.currentGameState, foe).hand.length === 0) {
+        for (let i = 0; i < 2; i++) CreateBattleDroid(game.currentGameState, player, game.gameLog, cardId);
+        return null;
+      }
+      return { type: "ability-option", cardId, player: foe, helperText: "Discard a random card? If not, your opponent creates 2 Battle Droids.",
+        yesLabel: "Discard", noLabel: "Keep", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    }
+    case "TWI_223": { // Unmasking the Conspiracy — discard a card, then look at their hand and discard one.
+      if (GetHand(player).length === 0) return null;
+      const foe = GetOtherPlayer(player);
+      const peek: PeekHandPending | null = GetPlayer(game.currentGameState, foe).hand.length === 0 ? null
+        : { type: "peek-hand", peekingPlayer: player, targetPlayer: foe, mustDiscard: true, continuation: null };
+      return { type: "discard-from-hand", targetPlayer: player, count: 1, continuation: peek };
+    }
+    case "TWI_227": { // Prisoner of War — a friendly unit captures an enemy non-leader, non-Vehicle unit.
+      const captors = GetUnitsForPlayer(player).filter(u => prisonerVictims(u).length > 0);
+      return captors.length === 0 ? null : mandatoryTarget(cardId, player, captors.map(u => u.playId));
+    }
+    case "TWI_238": { // Merciless Contest — each player chooses a non-leader unit they control.
+      const mine = GetUnitsForPlayer(player).filter(u => !IsLeaderUnit(u));
+      if (mine.length > 0) return mandatoryTarget(cardId, player, mine.map(u => u.playId));
+      const foe = GetOtherPlayer(player);
+      const theirs = GetUnitsForPlayer(foe).filter(u => !IsLeaderUnit(u));
+      return theirs.length === 0 ? null : mandatoryTarget("TWI_238_second", foe, theirs.map(u => u.playId));
+    }
+    case "TWI_239": { // Execute Order 66 — 6 to each Jedi; a Clone Trooper for each one that falls.
+      const gs = game.currentGameState;
+      const jedi = AllUnits().filter(u => TraitContains(u.cardId, "Jedi", u.controller, u.playId));
+      for (const u of jedi) DealDamageToUnit(gs, cardId, u.playId, 6, game.gameLog, player);
+      for (const u of jedi) {
+        const after = GetUnitByPlayId(gs, u.playId);
+        if (after && Unit.FromInterface(after).CurrentHP() <= 0) CreateCloneTrooper(gs, after.controller, game.gameLog, cardId);
+      }
+      return null;
+    }
+    case "SEC_229": { // Catch Unawares — "Attack with a unit."
+      const ready = GetUnitsForPlayer(player, true).filter(u => CanUnitAttack(u));
+      return ready.length === 0 ? null : mandatoryTarget(cardId, player, ready.map(u => u.playId));
+    }
+    case "SEC_236": { // Undercover Operation — "Ready a unit that was played this phase."
+      const played = new Set(game.currentGameState.roundState.cardsPlayedThisPhase.map(c => c.playId));
+      const picks = AllUnits().filter(u => played.has(u.playId));
+      return picks.length === 0 ? null : mandatoryTarget(cardId, player, picks.map(u => u.playId));
     }
     case "HMW_092": // Starlit Purrgil — "You may exhaust a unit."
       return optionalTarget("HMW_092", player, AllUnits().map(u => u.playId), "Exhaust a unit?", { yesLabel: "Exhaust", noLabel: "Skip" });

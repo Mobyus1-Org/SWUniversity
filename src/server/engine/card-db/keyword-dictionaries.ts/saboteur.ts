@@ -101,6 +101,7 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
 
   switch(cardId)
   {
+    case "SEC_208"://Hunter
     case "LAW_231"://Weequay Pirate
     //Spark of Rebellion
     case "HMW_222"://Sandcrawler Sales Team

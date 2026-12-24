@@ -2750,6 +2750,11 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "LOF_258": // Peli Motto
     case "SEC_142": // Fulminatrix
     case "SEC_198": // Bail Organa
+    case "LAW_228": // Canyon Frontrunner
+    case "SEC_162": // Crosshair
+    case "SEC_208": // Hunter
+    case "SEC_248": // B2EMO
+    case "SHD_246": // Grey Squadron Y-Wing
     case "LOF_106": // Acclamator Assault Ship
     case "LOF_144": // Jedi Starfighter
     case "LOF_160": // Merrin
@@ -3959,10 +3964,13 @@ export function DealDamageToUnit(gs: GameState, cardId: string, targetPlayId: st
  * through here. Returns how much was actually healed (never past 0). When that is 1 or more it
  * queues the "when damage is healed from this unit" reactions (JTL_062 Silver Angel).
  */
+export const UNIT_HEALED = "unit-healed";
 export function HealUnit(gs: GameState, unit: UnitInterface, amount: number): number {
   const healed = Math.min(Math.max(0, amount), unit.damage);
   if (healed <= 0) return 0;
   unit.damage -= healed;
+  // TWI_042 Barriss Offee reads which units were healed this phase.
+  gs.currentEffects.push({ cardId: UNIT_HEALED, duration: "Phase", affectedPlayer: unit.controller, targetPlayId: unit.playId });
   // LAW_047 Baze Malbus — "When 1 or more damage is healed from this unit: You may deal that much damage
   // to a unit." The amount rides on the trigger, since the heal has already happened by the time it resolves.
   if (unit.cardId === "LAW_047" && !Unit.FromInterface(unit).LostAbilities()) {

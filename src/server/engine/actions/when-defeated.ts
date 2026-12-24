@@ -5,7 +5,7 @@ import { Unit } from "@/server/engine/unit";
 import { law185Offer, law195Offer } from "@/server/engine/actions/when-played";
 import { AbilityOptionPending, AbilityTargetPending, DeckSearchPending, MillPending, PendingResolution, SpreadDamagePending, SpreadTokensPending } from "@/server/engine/pending-resolution";
 import { PlayerId } from "@/lib/engine/core-models";
-import { UnitImmuneToEnemyBounce, AhsokasLightsabersOffer, BogaDiscardPick, WhenDefeatedAbilitiesSuppressed, buildAnnihilatorOffer, UnitTraits, AllUnits, HealBaseForPlayer, CanDisclose, DealDamageToBase, CaptureVictimsExistFor, IsLeaderUnit, DefeatableUpgradePlayIds, DrawCardForPlayer, DrawCardsForPlayer, GetGame, GetGameState, GetPlayer, GetUnitsForPlayer, HasTheForce, InitiativePlayer, UnitsWithAspect, mandatoryTarget, mandatoryUnitTarget, optionalTarget, buildTakeControlOfUpgrade, CreateForceToken, GrantPlayFromDiscardThisPhase, searchDeck, buildPurrgilUltraOffer, TraitContains, buildThrawnExperience, negotiatorResourceShuffle, ProfundityChoice, SavageOpressChoice } from "@/server/engine/core-functions";
+import { UnitImmuneToEnemyBounce, AhsokasLightsabersOffer, BogaDiscardPick, WhenDefeatedAbilitiesSuppressed, buildAnnihilatorOffer, UnitTraits, AllUnits, HealBaseForPlayer, DealDamageToUnit, CanDisclose, DealDamageToBase, CaptureVictimsExistFor, IsLeaderUnit, DefeatableUpgradePlayIds, DrawCardForPlayer, DrawCardsForPlayer, GetGame, GetGameState, GetPlayer, GetUnitsForPlayer, HasTheForce, InitiativePlayer, UnitsWithAspect, mandatoryTarget, mandatoryUnitTarget, optionalTarget, buildTakeControlOfUpgrade, CreateForceToken, GrantPlayFromDiscardThisPhase, searchDeck, buildPurrgilUltraOffer, TraitContains, buildThrawnExperience, negotiatorResourceShuffle, ProfundityChoice, SavageOpressChoice } from "@/server/engine/core-functions";
 import { ArmInvisibleHandDiscount } from "@/server/engine/card-playability";
 import { IsTokenUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { CardCost, CardIsUnique, CardPower, CardTitle, CardType } from "@/server/engine/card-db/generated";
@@ -910,6 +910,41 @@ function resolveOwnWhenDefeated(
       if (spent) spent.ready = true;
       return null;
     }
+    case "SEC_252": // Maarva Andor — an Experience token to each friendly Rebel unit.
+      for (const u of GetUnitsForPlayer(player)) {
+        if (u.playId !== unit.playId && TraitContains(u.cardId, "Rebel", player, u.playId)) {
+          GiveExperienceTokens(GetGame()!.currentGameState, u, 1, GetGame()!.gameLog, player, "SEC_252");
+        }
+      }
+      return null;
+    case "SEC_263": { // Assassin Probe — 1 damage to each exhausted enemy ground unit.
+      const gs = GetGame()!.currentGameState;
+      for (const u of [...GetPlayer(gs, GetOtherPlayer(player)).groundArena].filter(u => !u.ready)) {
+        DealDamageToUnit(gs, "SEC_263", u.playId, 1, GetGame()!.gameLog, player);
+      }
+      return null;
+    }
+    case "SHD_157": { // Bo-Katan Kryze — draw for each base with 15 or more damage.
+      const gs = GetGame()!.currentGameState;
+      const count = [gs.player1, gs.player2].filter(p => p.base.damage >= 15).length;
+      if (count > 0) DrawCardsForPlayer(gs, GetGame()!.gameLog, player, count);
+      return null;
+    }
+    case "SEC_261": // Inspiring Senator
+      GetGame()!.currentGameState.currentEffects.push({ cardId: "SEC_261", duration: "Phase", affectedPlayer: player });
+      return null;
+    case "TS26_14": { // Yoda — a Clone Trooper with Sentinel for this phase.
+      const gs = GetGame()!.currentGameState;
+      const clone = CreateCloneTrooper(gs, player, GetGame()!.gameLog, "TS26_14");
+      gs.currentEffects.push({ cardId: "TS26_14", duration: "Phase", affectedPlayer: player, targetPlayId: clone.playId });
+      return null;
+    }
+    case "TWI_181": { // Elite P-38 Starfighter
+      const units = AllUnits().filter(u => u.playId !== unit.playId);
+      return units.length === 0 ? null : optionalTarget("TWI_181", player, units.map(u => u.playId), "Deal 1 damage to a unit?", { yesLabel: "Deal 1" });
+    }
+    case "SEC_207": // Lightmaker — "Choose an arena. Exhaust each enemy unit in that arena."
+      return { type: "choose-one", cardId: "SEC_207", player, options: [{ id: "Ground", label: "Ground" }, { id: "Space", label: "Space" }], continuation: null };
     case "LOF_207": { // Loth-Cat — "When Played/When Defeated: You may exhaust a ground unit."
       const ground = AllGroundUnits().filter(u => u.playId !== unit.playId);
       return ground.length === 0 ? null : optionalTarget("LOF_207", player, ground.map(u => u.playId),
