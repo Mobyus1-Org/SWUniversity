@@ -283,3 +283,20 @@ memory system (see `MEMORY.md`), not just here.
   research phase was long and quiet enough that the user had to ask for status several times. On a
   big batch, send a one-line progress note every few tool calls during research too, not only once
   implementation starts.
+
+## 2026-12-24
+
+- **Violated [[reference-sibling-swu-engines]] for ~200 cards.** The memory and `implement-swu-card` both
+  say to read both sibling engines per card for test scenarios; no batch this session did. The related
+  Definition of Done rule slipped too: many "may" clauses got an accept test and no decline test. In a
+  50-card batch this has to be its own step before writing tests (one grep by title over both repos),
+  or it gets dropped. A follow-up audit of this session's cards is owed.
+- **Shipped a bug the tests couldn't see** (SEC_144 Tempest Assault left dead units in play): the test
+  asserted damage numbers, never a death. Area damage needs one lethal case. See
+  [[engine-event-untargeted-damage-sweep]].
+- **Repeated two logged lessons:** unquoted globs in zsh (7th time; quote it: `--include='*.ts'`), and
+  inserting a `case` inside a fall-through label run (broke Karis/Talzin; `npm test` caught it).
+- **What worked:** generate all tests, run red, then implement from one edit script with exact-anchor
+  asserts, then full suite. Weak spot: a script that fails halfway leaves a partial edit and isn't
+  re-runnable, and newline-chained commands carry on after a failure. Use `set -e`. A scripted audit of
+  printed keywords against `HasKeyword` found two missed registrations; run it for every batch.
