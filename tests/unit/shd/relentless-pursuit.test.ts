@@ -16,4 +16,12 @@ describe("SHD_232 Relentless Pursuit", () => {
     expect(g.state.player1.groundArena[0].captives).toHaveLength(1);
     expect(upgradeIds(g.state.player1.groundArena[0])).toEqual([SHIELD]);
   });
+  it("shields a Bounty Hunter that has nothing to capture", async () => {
+    const g = load(board().WithGroundUnitForPlayer(1, "SHD_254").WithGroundUnitForPlayer(2, Cards.units.sor.consularSecurityForce)
+      .WithCardInHandForPlayer(1, Cards.events.shd.relentlessPursuit));
+    await g.playCardFromHandAsync(1, 0);
+    await pick(g, 1, g.state.player1.groundArena[0].playId);
+    expect(upgradeIds(g.state.player1.groundArena[0])).toEqual([Cards.upgrades.token.shield]);
+    expect(g.state.player2.groundArena).toHaveLength(1);
+  });
 });

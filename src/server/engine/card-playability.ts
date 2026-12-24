@@ -707,8 +707,10 @@ function officialNextUnitDiscount(game: GameState, player: PlayerId, cardId: str
   return game.currentEffects.filter(e => e.cardId === "SEC_261" && e.affectedPlayer === player).length;
 }
 /** SEC_064 Congress of Malastare — "The first upgrade you play each phase costs 1 resource less." */
-function firstUpgradeDiscount(game: GameState, player: PlayerId, cardId: string): number {
-  if (CardType(cardId) !== "Upgrade" || game.roundState.cardsPlayedThisPhase.some(c => c.fromPlayer === player && CardType(c.cardId) === "Upgrade")) return 0;
+function firstUpgradeDiscount(game: GameState, player: PlayerId, cardId: string, asPilot = false): number {
+  if (!asPilot && CardType(cardId) !== "Upgrade") return 0;
+  // The round ledger says HOW each card was played, which tells a Pilot upgrade from the same card as a unit.
+  if (game.roundState.cardsPlayedThisRound.some(c => c.fromPlayer === player && (c.playedAs === "Upgrade" || c.playedAs === "Pilot"))) return 0;
   const p = player === 1 ? game.player1 : game.player2;
   return [...p.groundArena, ...p.spaceArena].some(u => u.cardId === "SEC_064" && !Unit.FromInterface(u).LostAbilities()) ? 1 : 0;
 }
@@ -893,6 +895,7 @@ export function pilotPlayCost(game: GameState, player: PlayerId, cardId: string)
   return Math.max(0, PilotingCost(cardId) + aspectPenalty(game, player, cardId, { asPilot: true })
     + raddusTax(game, player, cardId) // a cost increase on the CARD, however it is played
     - wedgeNextPilotDiscount(game, player, cardId) // "This includes Piloting costs."
+    - firstUpgradeDiscount(game, player, cardId, true)
     - nextCardDiscount(game, player, cardId)); // "the next CARD you play"
 }
 

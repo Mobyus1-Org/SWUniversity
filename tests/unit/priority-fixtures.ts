@@ -1,3 +1,4 @@
+import { expect } from "vitest";
 import { GameTestAdapter } from "./game-test-adapter";
 import { GameStateBuilder } from "@/server/engine/game-state-builder";
 import { Cards } from "../card-helpers";
@@ -66,3 +67,17 @@ export const no = (g: GameTestAdapter, player: 1 | 2) => g.chooseOptionAsync(pla
 export const setForce = (g: GameTestAdapter, player: 1 | 2, on = true) => {
   (player === 1 ? g.state.player1 : g.state.player2).supplemental.forceToken = on;
 };
+
+/** Declines a yes/no offer, first asserting it was really made (a decline with nothing pending is a silent no-op). */
+export async function decline(g: GameTestAdapter, player: 1 | 2 = 1): Promise<void> {
+  expect(prompt(g)?.type).toBe("Option");
+  await no(g, player);
+  expect(g.lastDispatchResponse?.invalidAction).toBeFalsy();
+}
+
+/** Chooses nothing from an "up to N" selection, first asserting it was offered. */
+export async function chooseNothing(g: GameTestAdapter, player: 1 | 2 = 1): Promise<void> {
+  expect(prompt(g)?.type).toBe("Target");
+  await pick(g, player);
+  expect(g.lastDispatchResponse?.invalidAction).toBeFalsy();
+}

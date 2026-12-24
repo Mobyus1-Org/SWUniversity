@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Cards } from "../../card-helpers";
-import { board, load, pick, ids } from "../priority-fixtures";
+import { board, load, pick, ids, chooseNothing } from "../priority-fixtures";
 
 describe("LOF_240 Flight of the Inquisitor", () => {
   const FORCE = Cards.units.lof.kiAdiMundi, SABER = "SOR_054";
@@ -18,6 +18,12 @@ describe("LOF_240 Flight of the Inquisitor", () => {
     const g = build();
     await g.playCardFromHandAsync(1, 0);
     await pick(g, 1);
+    expect(g.state.player1.hand).toHaveLength(0);
+  });
+  it("may choose nothing when offered", async () => {
+    const g = load(board().WithCardInHandForPlayer(1, "LOF_240").WithCardInDiscardForPlayer(1, "LOF_146"));
+    await g.playCardFromHandAsync(1, 0);
+    await chooseNothing(g);
     expect(g.state.player1.hand).toHaveLength(0);
   });
 });

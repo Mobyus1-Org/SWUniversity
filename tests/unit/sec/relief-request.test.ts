@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Cards } from "../../card-helpers";
-import { board, load, pick, yes, prompt } from "../priority-fixtures";
+import { board, load, pick, yes, prompt, decline } from "../priority-fixtures";
 
 const BIG = Cards.units.sor.consularSecurityForce; // 3/7 cost 4, Vigilance Heroism
 
@@ -21,5 +21,12 @@ describe("SEC_074 Relief Request", () => {
     await pick(g, 1, g.state.player1.groundArena[0].playId);
     expect(prompt(g)).toBeFalsy();
     expect(g.state.player1.groundArena[0].damage).toBe(1);
+  });
+  it("may decline the disclose, healing only once", async () => {
+    const g = load(board().WithGroundUnitForPlayer(1, "SOR_046", true, 4).WithGroundUnitForPlayer(1, "SOR_046", true, 4).WithCardInHandForPlayer(1, "SEC_074").WithCardInHandForPlayer(1, "SOR_046"));
+    await g.playCardFromHandAsync(1, 0);
+    await pick(g, 1, g.state.player1.groundArena[0].playId);
+    await decline(g);
+    expect(g.state.player1.groundArena.map(u => u.damage)).toEqual([1, 4]);
   });
 });

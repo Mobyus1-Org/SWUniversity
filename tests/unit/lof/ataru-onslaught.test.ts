@@ -12,4 +12,9 @@ describe("LOF_174 Ataru Onslaught", () => {
     await pick(g, 1, g.state.player1.groundArena[0].playId);
     expect(g.state.player1.groundArena[0].ready).toBe(true);
   });
+  it("offers nothing when no Force unit is exhausted", async () => {
+    const g = load(board().WithGroundUnitForPlayer(1, Cards.units.lof.ezraBridger).WithCardInHandForPlayer(1, Cards.events.lof.ataruOnslaught));
+    await g.playCardFromHandAsync(1, 0);
+    expect(prompt(g)).toBeFalsy();
+  });
 });

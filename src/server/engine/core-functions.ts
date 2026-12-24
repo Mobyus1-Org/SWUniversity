@@ -1701,6 +1701,10 @@ function recordBaseDamagingUnit(gs: GameState, byPlayer: PlayerId | undefined, s
     if (found.length === 0) continue;
     const ledger = gs.roundState.unitsDamagedBaseThisPhase ??= [];
     for (const u of found) if (!ledger.includes(u.playId)) ledger.push(u.playId);
+    // LAW_205 Flash the Vents asks whether THIS unit damaged a base during its attack.
+    for (const e of gs.currentEffects) {
+      if (e.cardId === "LAW_205_after" && found.some(u => u.playId === e.targetPlayId)) e.value = 1;
+    }
     return;
   }
 }
@@ -3475,21 +3479,32 @@ export function AbilityDamageReplacement(
  * SEC_050 Vigil — "If damage would be dealt to another friendly unit, prevent 1 of that damage. If
  * damage would be dealt to this unit by another card, deal that much damage plus 1 instead."
  */
-function vigilAdjusted(gs: GameState, targetPlayId: string, amount: number, log?: string[]): number {
+function vigilPrevention(gs: GameState, targetPlayId: string, amount: number, log?: string[]): number {
   const target = GetUnitByPlayId(gs, targetPlayId);
   if (!target) return amount;
-  const active = (u: UnitInterface) => u.cardId === "SEC_050" && !Unit.FromInterface(u).LostAbilities();
-  if (active(target)) amount += 1;
-  if (GetUnitsForPlayer(target.controller).some(u => u.playId !== targetPlayId && active(u))) {
+  if (GetUnitsForPlayer(target.controller).some(u => u.playId !== targetPlayId && isActiveVigil(u))) {
     amount -= 1;
     log?.push(`${CardTitle("SEC_050")}: prevented 1 damage.`);
   }
   return amount;
 }
+
+const isActiveVigil = (u: UnitInterface) => u.cardId === "SEC_050" && !Unit.FromInterface(u).LostAbilities();
+
+/** The "+1" half of Vigil. Damage already prevented to nothing stays nothing. */
+export function VigilIncrease(gs: GameState, targetPlayId: string, amount: number): number {
+  const target = GetUnitByPlayId(gs, targetPlayId);
+  return amount > 0 && target && isActiveVigil(target) ? amount + 1 : amount;
+}
+
 export function ApplyDamagePrevention(gs: GameState, targetPlayId: string, amount: number, log?: string[]): number {
+  return VigilIncrease(gs, targetPlayId, preventDamage(gs, targetPlayId, amount, log));
+}
+
+function preventDamage(gs: GameState, targetPlayId: string, amount: number, log?: string[]): number {
   if (amount <= 0) return amount;
 
-  amount = vigilAdjusted(gs, targetPlayId, amount, log);
+  amount = vigilPrevention(gs, targetPlayId, amount, log);
   if (amount <= 0) return 0;
 
   // SEC_067 Umbaran Mobile Cannon — "The first time this unit would take damage each phase, prevent that damage."

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Cards } from "../../card-helpers";
-import { board, load, attack, pick, yes, prompt, power } from "../priority-fixtures";
+import { board, load, attack, pick, yes, prompt, power, decline } from "../priority-fixtures";
 
 const BIG = Cards.units.sor.consularSecurityForce; // 3/7 cost 4, Vigilance Heroism
 
@@ -19,5 +19,12 @@ describe("LAW_228 Canyon Frontrunner", () => {
     await attack(g, 1, g.state.player1.groundArena[0].playId, "base");
     expect(prompt(g)).toBeFalsy();
     expect(g.state.player2.base.damage).toBe(6);
+  });
+  it("may decline, and nothing happens", async () => {
+    const g = load(board().WithGroundUnitForPlayer(1, "LAW_228").WithGroundUnitForPlayer(2, "SOR_046"));
+    await attack(g, 1, g.state.player1.groundArena[0].playId, "base");
+    await decline(g);
+    expect(power(g.state.player2.groundArena[0])).toBe(3);
+    expect(g.state.player2.base.damage).toBe(3);
   });
 });

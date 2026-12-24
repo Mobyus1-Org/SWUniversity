@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Cards } from "../../card-helpers";
-import { board, load, attack, pick, yes, prompt } from "../priority-fixtures";
+import { board, load, attack, pick, yes, prompt, decline } from "../priority-fixtures";
 
 const MARINE = Cards.units.sor.battlefieldMarine; // 3/3 Rebel Trooper, cost 2
 const BIG = Cards.units.sor.consularSecurityForce; // 3/7, cost 4
@@ -20,5 +20,11 @@ describe("LOF_207 Loth-Cat", () => {
     await yes(g, 1);
     await pick(g, 1, g.state.player2.groundArena[1].playId);
     expect(g.state.player2.groundArena[1].ready).toBe(false);
+  });
+  it("may decline to exhaust when played", async () => {
+    const g = load(board().WithGroundUnitForPlayer(2, "SOR_046").WithCardInHandForPlayer(1, "LOF_207"));
+    await g.playCardFromHandAsync(1, 0);
+    await decline(g);
+    expect(g.state.player2.groundArena.every(u => u.ready)).toBe(true);
   });
 });

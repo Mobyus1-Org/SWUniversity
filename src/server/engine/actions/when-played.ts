@@ -777,7 +777,7 @@ export function resolveWhenPlayed(
       return picks.length === 0 ? null : { type: "give-xp-multiple", cardId, player, maxCount: 3, eligiblePlayIds: picks.map(u => u.playId), continuation: null };
     }
     case "LOF_174": { // Ataru Onslaught — "Ready a Force unit with 4 or less power."
-      const force = AllUnits().filter(u => TraitContains(u.cardId, "Force", u.controller, u.playId) && Unit.FromInterface(u).CurrentPower() <= 4);
+      const force = AllUnits().filter(u => !u.ready && TraitContains(u.cardId, "Force", u.controller, u.playId) && Unit.FromInterface(u).CurrentPower() <= 4);
       return force.length === 0 ? null : mandatoryTarget(cardId, player, force.map(u => u.playId));
     }
     case "LOF_198": { // Stinger Mantis — "You may deal 2 damage to an exhausted unit."
@@ -995,7 +995,8 @@ export function resolveWhenPlayed(
     case "SHD_227": // Look the Other Way
       return AllUnits().length === 0 ? null : mandatoryTarget(cardId, player, AllUnits().map(u => u.playId));
     case "SHD_232": { // Relentless Pursuit
-      const captors = GetUnitsForPlayer(player).filter(u => pursuitVictims(u).length > 0);
+      const captors = GetUnitsForPlayer(player).filter(u => pursuitVictims(u).length > 0
+        || TraitContains(u.cardId, "Bounty Hunter", player, u.playId));
       return captors.length === 0 ? null : mandatoryTarget(cardId, player, captors.map(u => u.playId));
     }
     case "SEC_106": { // Dismantle the Conspiracy

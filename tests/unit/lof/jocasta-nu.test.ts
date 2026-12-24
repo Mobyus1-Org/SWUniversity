@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { Cards } from "../../card-helpers";
-import { board, load, pick, yes } from "../priority-fixtures";
+import { board, load, pick, yes, decline } from "../priority-fixtures";
 import { GameStateBuilder } from "@/server/engine/game-state-builder";
 
 const MARINE = Cards.units.sor.battlefieldMarine; // 3/3 cost 2, Command Heroism
@@ -23,5 +23,11 @@ describe("LOF_248 Jocasta Nu", () => {
     await pick(g, 1, g.state.player1.groundArena[0].upgrades[0].playId);
     await pick(g, 1, g.state.player2.groundArena[0].playId);
     expect(g.state.player2.groundArena[0].upgrades.map(u => u.cardId)).toEqual(["SOR_054"]);
+  });
+  it("may decline, and nothing happens", async () => {
+    const g = load(board().WithGroundUnitForPlayer(1, "SOR_095").WithGroundUnitForPlayer(1, "SOR_046").WithUpgradesOnGroundUnitForPlayer(1, 0, [GameStateBuilder.Upgrade("SOR_054", 1)]).WithCardInHandForPlayer(1, "LOF_248"));
+    await g.playCardFromHandAsync(1, 0);
+    await decline(g);
+    expect([g.state.player1.groundArena[0].upgrades.length, g.state.player1.groundArena[1].upgrades.length]).toEqual([1, 0]);
   });
 });

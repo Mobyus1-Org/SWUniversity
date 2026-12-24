@@ -396,10 +396,14 @@ export function resolveWhenPlayedTrigger(
     case "TS26_16": // King Katuunko — "All units gain Restore 1 for this phase."
       for (const p of [1, 2] as const) gs.currentEffects.push({ cardId: "TS26_16_restore", duration: "Phase", affectedPlayer: p });
       break;
-    case "TS26_19": // Coleman Trebor — 1 to each enemy base, heal 1 per damage dealt.
+    case "TS26_19": { // Coleman Trebor — 1 to each enemy base, heal 1 per damage actually dealt.
+      const foeBase = (trigger.fromPlayer === 1 ? gs.player2 : gs.player1).base;
+      const before = foeBase.damage;
       DealDamageToBase(gs, trigger.fromPlayer === 1 ? 2 : 1, 1, trigger.fromPlayer);
-      HealBaseForPlayer(gs, trigger.fromPlayer, 1, GetGame()?.gameLog ?? [], "TS26_19");
+      const dealt = foeBase.damage - before;
+      if (dealt > 0) HealBaseForPlayer(gs, trigger.fromPlayer, dealt, GetGame()?.gameLog ?? [], "TS26_19");
       break;
+    }
     case "SEC_035": { // Darth Sion — an Experience token per enemy unit defeated this phase.
       const fallen = gs.roundState.cardsLeftPlayThisPhase.filter(e => e.fromPlayer !== trigger.fromPlayer
         && (e.reason === "defeated" || e.reason === "token-defeated")).length;

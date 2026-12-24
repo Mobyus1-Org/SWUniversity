@@ -32,7 +32,7 @@ import { HasOverwhelm } from "@/server/engine/card-db/keyword-dictionaries.ts/ov
 import { HasSentinel } from "@/server/engine/card-db/keyword-dictionaries.ts/sentinel";
 import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidden";
 import { CardKeywords, SharesKeyword } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
-import { AbilityDamageReplacement, SetDamageSources, VehicleUpgradeDestinations, UsableCreditTokens, mandatoryUnitTarget, ExhaustUnitByAbility, CheapUpgradeBounceOffer, EliteSquadOffer, QueueEliteSquadReaction, BaylanTargets, LOF_211_UNATTACKABLE, RecordIndirectDealt, RAZOR_CREST_DEFEAT_BATCH, RazorCrestActive, WhenDefeatedAbilitiesSuppressed, buildActOfAggressionBuff, optionalPayResource, GetAllUnits, ApplyDamagePrevention, CardIsLeader, DuplicateUniqueCopies, InPlayCopiesControlled, FindUpgradeByPlayId, IsLeaderUnit, CardsCanDisclose, CanDisclose, DealDamageToUnit, DrawCardForPlayer, GetGame, GetUnitsForPlayer, HasOnAttack, GetOtherPlayer, GetPlayer, SetGame, TraitContains, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, UnitsDefeatedThisPhaseCount, CardWasPlayedThisPhase, GetUnitByPlayId, AllGroundUnits, AllSpaceUnits, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, CreateForceToken, UseTheForce, HasTheForce, GetLeaderForPlayer, HealBaseForPlayer, DiscardRandomCardFromHand, ResourceTopCardOfDeck, GiveStatModForPhase, GivePowerMod, GrantKeywordForPhase, buildCaptainRexSentinel, DistinctAspectCount, DistinctAspectsAmongUnits, CanDiscloseAnyOf, SEC_004_ASPECTS, UnitsNotSharingAspectWith, QueueJangoDamageReaction, AttackedThisPhasePlayIds, AllCaptives, QueueFriendlyDamagedSurvivesReactions, JABBA_USED_THIS_ROUND, QueueSelfDamagedSurvivesReaction, QueueLograyReaction, QueueHeavyDamageReaction, MarkUnitDamaged, GetHand, GiveHpMod, ReadyUnit, ReadyUnitByPlayId, MoveUpgradeDestinations, DefeatableUpgradePlayIds, RemoveResourcePreservingReady, DealDamageToBase, DamageIsUnpreventable, UnitsEnterPlayReady, EffectiveRestore, SWAP_TO_RAID, SWAP_TO_RESTORE, DrawCardsForPlayer, PlayerHasLost, buildMultiAttack, parseMultiAttack, MarkPlayerLost, QueueMigsMayfeldReaction, UnitRemainingHp, DefeatableNonLeaderUnitsAtOrBelowHp, DiscardFromTopOfDeck, DiscardCardFromDeck, FriendlyTokenCardIds, buildHanDamage, buildHanCreditCount, MaulCanEmpower, buildMaulChoice, RevealFromHand, PlayedFromResources, FriendlyUnitsEnteredPlayThisPhase, OtherFriendlyUnitsThatEnteredPlayThisPhase, NumberOfUnitsInArena, EnemyNonLeadersThatAttackedBase, GrantPlayFromDiscardThisPhase, UpgradesYouControl, FriendlyUnitsAloneInArena, HealUnit, buildInvisibleHandOffer, buildBadFeelingShield, buildLeiaDrawAndReturn, UnitArenaOf, MoveUnitToArena, SuppressTraitForPlayer, AmbushMayAttackBases, UpgradeLeavesPlay, BaseUpgradeHolder, BaseUpgradeDefeatReplacer, RemoveUpgradeFromBase, CanUnitReady, BASE_NEXT_HIT_PREVENTED } from "@/server/engine/core-functions";
+import { VigilIncrease, AbilityDamageReplacement, SetDamageSources, VehicleUpgradeDestinations, UsableCreditTokens, mandatoryUnitTarget, ExhaustUnitByAbility, CheapUpgradeBounceOffer, EliteSquadOffer, QueueEliteSquadReaction, BaylanTargets, LOF_211_UNATTACKABLE, RecordIndirectDealt, RAZOR_CREST_DEFEAT_BATCH, RazorCrestActive, WhenDefeatedAbilitiesSuppressed, buildActOfAggressionBuff, optionalPayResource, GetAllUnits, ApplyDamagePrevention, CardIsLeader, DuplicateUniqueCopies, InPlayCopiesControlled, FindUpgradeByPlayId, IsLeaderUnit, CardsCanDisclose, CanDisclose, DealDamageToUnit, DrawCardForPlayer, GetGame, GetUnitsForPlayer, HasOnAttack, GetOtherPlayer, GetPlayer, SetGame, TraitContains, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, UnitsDefeatedThisPhaseCount, CardWasPlayedThisPhase, GetUnitByPlayId, AllGroundUnits, AllSpaceUnits, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, CreateForceToken, UseTheForce, HasTheForce, GetLeaderForPlayer, HealBaseForPlayer, DiscardRandomCardFromHand, ResourceTopCardOfDeck, GiveStatModForPhase, GivePowerMod, GrantKeywordForPhase, buildCaptainRexSentinel, DistinctAspectCount, DistinctAspectsAmongUnits, CanDiscloseAnyOf, SEC_004_ASPECTS, UnitsNotSharingAspectWith, QueueJangoDamageReaction, AttackedThisPhasePlayIds, AllCaptives, QueueFriendlyDamagedSurvivesReactions, JABBA_USED_THIS_ROUND, QueueSelfDamagedSurvivesReaction, QueueLograyReaction, QueueHeavyDamageReaction, MarkUnitDamaged, GetHand, GiveHpMod, ReadyUnit, ReadyUnitByPlayId, MoveUpgradeDestinations, DefeatableUpgradePlayIds, RemoveResourcePreservingReady, DealDamageToBase, DamageIsUnpreventable, UnitsEnterPlayReady, EffectiveRestore, SWAP_TO_RAID, SWAP_TO_RESTORE, DrawCardsForPlayer, PlayerHasLost, buildMultiAttack, parseMultiAttack, MarkPlayerLost, QueueMigsMayfeldReaction, UnitRemainingHp, DefeatableNonLeaderUnitsAtOrBelowHp, DiscardFromTopOfDeck, DiscardCardFromDeck, FriendlyTokenCardIds, buildHanDamage, buildHanCreditCount, MaulCanEmpower, buildMaulChoice, RevealFromHand, PlayedFromResources, FriendlyUnitsEnteredPlayThisPhase, OtherFriendlyUnitsThatEnteredPlayThisPhase, NumberOfUnitsInArena, EnemyNonLeadersThatAttackedBase, GrantPlayFromDiscardThisPhase, UpgradesYouControl, FriendlyUnitsAloneInArena, HealUnit, buildInvisibleHandOffer, buildBadFeelingShield, buildLeiaDrawAndReturn, UnitArenaOf, MoveUnitToArena, SuppressTraitForPlayer, AmbushMayAttackBases, UpgradeLeavesPlay, BaseUpgradeHolder, BaseUpgradeDefeatReplacer, RemoveUpgradeFromBase, CanUnitReady, BASE_NEXT_HIT_PREVENTED } from "@/server/engine/core-functions";
 import { Unit, ProjectsEnemyStatAura } from "@/server/engine/unit";
 
 import type {
@@ -891,6 +891,8 @@ function captureInto(
   }
 
   removeFromArena(game, target.playId);
+  // "If a unit left play this phase" counts a capture, tokens included (CR 33.1).
+  game.roundState.cardsLeftPlayThisPhase.push({ fromPlayer: target.controller, cardId: target.cardId, playId: target.playId, reason: "captured" });
 
   if (target.IsTokenUnit()) {
     log.push(`${CardTitle(target.cardId)} was captured and set aside (token).`);
@@ -5779,8 +5781,8 @@ function attackerOwnWhenAttackEnds(
   }
   // LAW_205 Flash the Vents — "After completing this attack, if that unit damaged a base, defeat that unit."
   const flashMark = game.currentEffects.findIndex(e => e.cardId === "LAW_205_after" && e.targetPlayId === attacker.playId);
-  if (flashMark !== -1) game.currentEffects.splice(flashMark, 1);
-  if (flashMark !== -1 && combatBaseDamage > 0) {
+  const flashDamagedBase = flashMark !== -1 && game.currentEffects.splice(flashMark, 1)[0].value === 1;
+  if (flashDamagedBase) {
     const flashed = GetUnitByPlayId(game, attacker.playId);
     if (flashed) {
       const pend = defeatUnit(game, GetGame()?.gameLog ?? [], flashed);
@@ -6774,7 +6776,9 @@ function applyAutoOnAttackEffects(
   log: string[],
   attacker: Unit,
   target: ResolveAttackPending["target"],
-): void {
+): PendingResolution | null {
+  // Prompts raised by units these effects defeat (their When Defeated); answered before the attack goes on.
+  let defeatPrompts: PendingResolution | null = null;
   // ASH_083 Summa-verminoth — "On Attack: Defeat all other space units." Target-agnostic (applies
   // to both sides, regardless of whether the declared target is a unit or a base), so it is
   // checked before the unit-target gate below. If the declared defender is a space unit, it is
@@ -6802,7 +6806,7 @@ function applyAutoOnAttackEffects(
       DealDamageToUnit(game, "TWI_150", foe.playId, 1, log, attacker.controller);
     }
     log.push(`${CardTitle("TWI_150")}: dealt 1 damage to each enemy ground unit.`);
-    sweepDeadUnits(game, log, null);
+    defeatPrompts = sweepDeadUnits(game, log, defeatPrompts);
     updateDefeatedPlayers(game);
   }
 
@@ -6816,10 +6820,10 @@ function applyAutoOnAttackEffects(
     for (const other of [...GetAllUnits(game)].filter(u => u.playId !== attacker.playId)) {
       DealDamageToUnit(game, "LOF_170", other.playId, 3, log, attacker.controller);
     }
-    sweepDeadUnits(game, log, null);
+    defeatPrompts = sweepDeadUnits(game, log, defeatPrompts);
     updateDefeatedPlayers(game);
   }
-  if (target.type !== "unit") return;
+  if (target.type !== "unit") return defeatPrompts;
   const defenderPlayId = target.playId;
   let applied = false;
   // JTL_187 Bossk also grants his On Attack to the Vehicle he pilots; fold that into the sources.
@@ -6867,9 +6871,10 @@ function applyAutoOnAttackEffects(
   // Only sweep when one of the effects above ran: a defender killed before combat must leave play,
   // so the attack finds no target rather than trading damage with a dead unit. Sweeping
   // unconditionally would also defeat unrelated units that are already at 0 HP.
-  if (!applied) return;
-  sweepDeadUnits(game, log, null);
+  if (!applied) return defeatPrompts;
+  defeatPrompts = sweepDeadUnits(game, log, defeatPrompts);
   updateDefeatedPlayers(game);
+  return defeatPrompts;
 }
 
 /**
@@ -10126,14 +10131,19 @@ function handleChooseTarget(
     };
 
     const onAttackTriggerIndex = game.triggerBag.findIndex(t => t.triggerType === "on-attack");
+    let autoDefeatPrompts: PendingResolution | null = null;
     if (attacker && onAttackTriggerIndex !== -1) {
       // On Attack abilities that act on the defender before combat and need engine-level defeat
       // handling (upgrade defeat, lethal damage). They take no player input, so they resolve here.
-      applyAutoOnAttackEffects(game, log, attacker, target);
+      autoDefeatPrompts = applyAutoOnAttackEffects(game, log, attacker, target);
     }
     const onAttackTriggerPending = attacker && onAttackTriggerIndex !== -1
       ? (game.triggerBag.splice(onAttackTriggerIndex, 1), resolveOnAttackTrigger(attacker, resolveAttackPending))
       : null;
+    if (autoDefeatPrompts) {
+      const chain = injectContinuation(autoDefeatPrompts, onAttackTriggerPending ?? resolveAttackPending);
+      return { response: resolutionResponse(pendingToResolution(chain, game)), pending: chain, stateChanged: true };
+    }
     if (onAttackTriggerPending) {
       if (onAttackTriggerPending.type === "resolve-attack") {
         return handleResolveAttack(game, log, onAttackTriggerPending);
@@ -12845,9 +12855,10 @@ function handleChooseTarget(
     for (const a of unitAssignments) {
       const unit = GetUnitByPlayId(game, a.playId);
       if (unit) {
-        unit.damage += a.damage;
-        if (a.damage > 0) {
-          AfterNonCombatUnitDamage(game, unit, a.damage, pending.sourcePlayer);
+        const dealt = VigilIncrease(game, unit.playId, a.damage);
+        unit.damage += dealt;
+        if (dealt > 0) {
+          AfterNonCombatUnitDamage(game, unit, dealt, pending.sourcePlayer);
           indirectlyDamaged.push(unit.playId);
         }
       }
@@ -23590,8 +23601,14 @@ function applyAbilityEffect(
           eligiblePlayIds: captureVictims(self).map(u => u.playId), maxTotalRemainingHp: 7, continuation: pending.continuation };
       }
       const victims = pending.cardId === "SHD_232" ? pursuitVictims(self) : captureVictims(self);
-      return victims.length === 0 ? pending.continuation
-        : { ...mandatoryTarget(`${pending.cardId}_victim`, pending.player!, victims.map(u => u.playId), pending.continuation), sourcePlayId: captor.playId };
+      if (victims.length === 0) {
+        // Only a Bounty Hunter is offered with nothing to take: the Shield is its own clause.
+        if (pending.cardId === "SHD_232" && TraitContains(captor.cardId, "Bounty Hunter", captor.controller, captor.playId)) {
+          GiveTokenUpgrade(game.currentGameState, captor, "SOR_T02", pending.player!);
+        }
+        return pending.continuation;
+      }
+      return { ...mandatoryTarget(`${pending.cardId}_victim`, pending.player!, victims.map(u => u.playId), pending.continuation), sourcePlayId: captor.playId };
     }
     case "SEC_127_victim":
     case "SHD_232_victim": {
