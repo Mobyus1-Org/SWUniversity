@@ -50,6 +50,7 @@ export function HasOverwhelm(cardId: string,
     //other units passive abilities that give overwhelm
     for(const u of units)
     {
+      if (Unit.FromInterface(u).LostAbilities()) continue;
       switch(u.cardId)
       {
         case "SHD_007"://Moff Gideon - Formidable Commander "Each friendly unit that costs 3 or less gets +1/+0 and gains Overwhelm while attacking an enemy unit."

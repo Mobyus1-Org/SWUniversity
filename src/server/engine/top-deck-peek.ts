@@ -1,3 +1,4 @@
+import { Unit } from "@/server/engine/unit";
 import type { Card } from "@/lib/engine/core-models";
 import type { PlayerState } from "@/lib/engine/game";
 
@@ -18,7 +19,7 @@ const TOP_CARD_PEEK_BASE_UPGRADES = ["HMW_205"];
 export function PeekableTopCard(player: Pick<PlayerState, "base" | "deck"> & Partial<Pick<PlayerState, "groundArena">>): Card | null {
   // LAW_094 Hondo Ohnaka grants the same from the ground arena.
   const granted = (player.base.upgrades ?? []).some(u => TOP_CARD_PEEK_BASE_UPGRADES.includes(u.cardId))
-    || (player.groundArena ?? []).some(u => u.cardId === "LAW_094");
+    || (player.groundArena ?? []).some(u => u.cardId === "LAW_094" && !Unit.FromInterface(u).LostAbilities());
   if (!granted || player.deck.length === 0) return null;
   return player.deck[player.deck.length - 1];
 }

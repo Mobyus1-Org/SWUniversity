@@ -50,6 +50,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     const units = GetUnitsForPlayer(player);
     for(const u of units)
     {
+      if (Unit.FromInterface(u).LostAbilities()) continue;
       switch(u.cardId) {
         // "Each other friendly unit gains Restore 1." — an aura, so it stops while the source has
         // lost its abilities.

@@ -109,7 +109,7 @@ export function RecordEnteredPlay(game: GameState, entry: EnteredPlayEntry, game
 const JERJERROD_MADE = "ASH_094_made";
 function recordForJerjerrod(game: GameState, player: PlayerId, made: string): void {
   const units = player === 1 ? [...game.player1.groundArena, ...game.player1.spaceArena] : [...game.player2.groundArena, ...game.player2.spaceArena];
-  if (!units.some(u => u.cardId === "ASH_094")) return;
+  if (!units.some(u => u.cardId === "ASH_094" && !Unit.FromInterface(u).LostAbilities())) return;
   if (!game.currentEffects.some(e => e.cardId.startsWith(JERJERROD_MADE) && e.affectedPlayer === player)) {
     game.triggerBag.push({ triggerType: "card-played-reaction", cardId: "ASH_094", fromPlayer: player, nested: true });
   }

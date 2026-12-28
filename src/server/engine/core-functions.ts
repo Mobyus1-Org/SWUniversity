@@ -1,4 +1,4 @@
-import { LiveBaseUpgrades, TitleBlanked, UpgradeBlanked } from "@/server/engine/named-cards";
+import { NameBlanked, LiveBaseUpgrades, TitleBlanked, UpgradeBlanked } from "@/server/engine/named-cards";
 import { CardArena, CardAspects, CardCost, CardHp, CardIsUnique, CardPower, CardSubtitle, CardText, CardTitle, CardTraits, CardType, CardType2, GetAllCardIds } from "@/server/engine/card-db/generated";
 import { LeaderBackSideOf, LeaderFrontAspectsOf, LeaderUnitSideOf } from "@/server/engine/card-db/double-sided-leaders";
 import { SupportGrantedCardId } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
@@ -347,7 +347,8 @@ export function GetPlayIdForUniqueUnitInPlay(cardId: string, player: PlayerId): 
     const playerObj = player === 1 ? game.currentGameState.player1 : game.currentGameState.player2;
     const allUnitsInPlay = [...playerObj.spaceArena, ...playerObj.groundArena];
 
-    const unitInPlay = allUnitsInPlay.find(unit => unit.cardId === cardId);
+    // Every caller is asking for the unit's ability, so a copy that lost its abilities doesn't count.
+    const unitInPlay = allUnitsInPlay.find(unit => unit.cardId === cardId && !Unit.FromInterface(unit).LostAbilities());
     return unitInPlay ? unitInPlay.playId : "0";
   }
 
@@ -763,13 +764,25 @@ export function InitiativePlayer(): PlayerId | null {
   return game.currentGameState.initiativePlayer;
 }
 
+let checkingLeaderSilence = false;
+
 export function LeaderAbilitiesIgnored(): boolean {
   const game = GetGame();
   if (!game) {
     return false;
   }
 
-  return UnitIsInPlay("TWI_255"); //Brain Invaders
+  // TWI_255 Brain Invaders — only a copy that still has its own abilities. The guard stops the check
+  // below (which can ask this again) from recursing.
+  if (checkingLeaderSilence) return false;
+  checkingLeaderSilence = true;
+  try {
+    return [game.currentGameState.player1, game.currentGameState.player2]
+      .flatMap(p => p.groundArena.concat(p.spaceArena))
+      .some(u => u.cardId === "TWI_255" && !Unit.FromInterface(u).LostAbilities());
+  } finally {
+    checkingLeaderSilence = false;
+  }
 }
 
 export function GetResources(player: PlayerId, availableOnly = false): CardInPlay[] {
@@ -1889,13 +1902,13 @@ export function UnitHasWhenDefeatedAbility(unit: Unit): boolean {
   // Upgrades whose text grants the attached unit a When Defeated.
   if (unit.upgrades.some(u => ["TWI_218", "TWI_169", "SHD_053", "SHD_104", "IC27_085", "SEC_156", "LAW_201", "LAW_141", "TS26_52", "TS26_35", "SEC_039", "JTL_073"].includes(u.cardId))) return true;
   // ASH_063 Bo-Katan's Gauntlet — granted to each other friendly non-token unit.
-  if (!unit.IsTokenUnit() && GetUnitsForPlayer(unit.controller).some(u => u.cardId === "ASH_063" && u.playId !== unit.playId)) return true;
+  if (!unit.IsTokenUnit() && GetUnitsForPlayer(unit.controller).some(u => u.cardId === "ASH_063" && !Unit.FromInterface(u).LostAbilities() && u.playId !== unit.playId)) return true;
   // TWI_129 In Defense of Kamino — granted for the phase to each friendly Republic unit.
   if (GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "TWI_129" && e.targetPlayId === unit.playId)) return true;
   // TWI_103 Pyrrhic Assault — "For this phase, each friendly unit gains 'When Defeated: …'."
   if (GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "TWI_103" && e.affectedPlayer === unit.controller)) return true;
   return GetUnitsForPlayer(unit.controller)
-    .some(u => u.cardId === "SOR_105" && u.playId !== unit.playId);
+    .some(u => u.cardId === "SOR_105" && !Unit.FromInterface(u).LostAbilities() && u.playId !== unit.playId);
 }
 
 /**
@@ -3546,7 +3559,7 @@ export function ImperialUnitInDiscardHasKeyword(
   const game = GetGame();
   if (!game) return false;
   return GetPlayer(game.currentGameState, player).discard.some(
-    c => c.cardId !== "ASH_008"
+    c => c.cardId !== "ASH_008" && !NameBlanked(game.currentGameState, c.cardId, player)
       && CardType(c.cardId) === "Unit"
       && TraitContains(c.cardId, "Imperial", player)
       && hasKeyword(c.cardId),
@@ -4348,7 +4361,7 @@ export function QueueHeavyDamageReaction(
   const actor = sourcePlayer ?? gs.roundState.actingPlayer;
   if (actor === undefined) return;
   const pState = actor === 1 ? gs.player1 : gs.player2;
-  const deployedUnit = [...pState.groundArena, ...pState.spaceArena].find(u => u.cardId === "HMW_011");
+  const deployedUnit = [...pState.groundArena, ...pState.spaceArena].find(u => u.cardId === "HMW_011" && !Unit.FromInterface(u).LostAbilities());
   const leaderSide = pState.leader.cardId === "HMW_011" && !pState.leader.deployed && pState.leader.ready;
   if (!leaderSide && !deployedUnit) return;
   gs.triggerBag.push({
@@ -4445,7 +4458,7 @@ export function QueueWhenBaseDamagedReaction(gs: GameState, targetPlayer: Player
 export function QueueJangoDamageReaction(gs: GameState, sourceController: PlayerId, damagedPlayId: string): void {
   const pState = sourceController === 1 ? gs.player1 : gs.player2;
   const leaderSide = pState.leader.cardId === "TWI_016" && !pState.leader.deployed && pState.leader.ready;
-  const deployedSide = [...pState.groundArena, ...pState.spaceArena].some(u => u.cardId === "TWI_016");
+  const deployedSide = [...pState.groundArena, ...pState.spaceArena].some(u => u.cardId === "TWI_016" && !Unit.FromInterface(u).LostAbilities());
   if (!leaderSide && !deployedSide) return;
   gs.triggerBag.push({ triggerType: "when-unit-deals-damage", cardId: "TWI_016", fromPlayer: sourceController, playId: damagedPlayId, nested: true });
 }

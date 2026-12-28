@@ -184,7 +184,7 @@ function resolveWhenDefeatedInner(
   // found in GetUnitsForPlayer is a surviving source.
   if (unit.isClone || UnitTraits(unit).includes("Clone")) {
     const gameNala = GetGame();
-    if (gameNala && GetUnitsForPlayer(player).some(u => u.cardId === "TWI_001")) {
+    if (gameNala && GetUnitsForPlayer(player).some(u => u.cardId === "TWI_001" && !Unit.FromInterface(u).LostAbilities())) {
       HealBaseForPlayer(gameNala.currentGameState, player, 2, gameNala.gameLog, "TWI_001");
     }
   }
@@ -192,7 +192,7 @@ function resolveWhenDefeatedInner(
   // SHD_001 Gar Saxon (deployed): each friendly upgraded unit gains "When Defeated: You may return
   // an upgrade that was attached to this unit to its owner's hand." Only real (non-token) upgrades
   // can go to a hand. The dying unit still carries its upgrades on `unit.upgrades`.
-  const garSaxonInPlay = GetUnitsForPlayer(player).some(u => u.cardId === "SHD_001");
+  const garSaxonInPlay = GetUnitsForPlayer(player).some(u => u.cardId === "SHD_001" && !Unit.FromInterface(u).LostAbilities());
   if (garSaxonInPlay) {
     const returnable = unit.upgrades.filter(up => !IsTokenUpgrade(up.cardId));
     if (returnable.length > 0) {
@@ -224,7 +224,7 @@ function resolveWhenDefeatedInner(
   // SOR_105 General Krell: each other friendly unit gains "When Defeated: You may draw a card."
   // The dying unit is already removed from the arena before this runs, so any Krell found
   // in GetUnitsForPlayer is a surviving unit — never the unit that just died.
-  const krellInPlay = GetUnitsForPlayer(player).some(u => u.cardId === "SOR_105");
+  const krellInPlay = GetUnitsForPlayer(player).some(u => u.cardId === "SOR_105" && !Unit.FromInterface(u).LostAbilities());
   if (krellInPlay) {
     return {
       type: "ability-option",

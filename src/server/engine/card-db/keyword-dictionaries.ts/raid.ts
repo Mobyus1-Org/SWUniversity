@@ -67,6 +67,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     }
     const units = GetUnitsForPlayer(player);
     for(const u of units) {
+      if (Unit.FromInterface(u).LostAbilities()) continue;
       switch(u.cardId)
       {
         case "SOR_144"://Red Three

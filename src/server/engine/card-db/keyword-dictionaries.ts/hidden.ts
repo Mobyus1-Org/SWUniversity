@@ -31,6 +31,7 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
   const units = GetUnitsForPlayer(player);
   for(const u of units)
   {
+    if (Unit.FromInterface(u).LostAbilities()) continue;
     switch(u.cardId) {
       case "LOF_132"://Grand Inquisitor LOF
         if(TraitContains(u.cardId, "Inquisitor", player)) return true;

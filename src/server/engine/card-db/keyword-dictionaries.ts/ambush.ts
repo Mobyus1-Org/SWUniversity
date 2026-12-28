@@ -40,6 +40,7 @@ export function HasAmbush(cardId: string, playId?: string, playedFrom?: Zones, p
 
     const units = GetUnitsForPlayer(player);
     for(const u of units){
+      if (Unit.FromInterface(u).LostAbilities()) continue;
       switch(u.cardId) {
         case "SOR_079"://Admiral Piett
           if(CardCost(cardId) >= 6 && CardType(cardId) === "Unit") return true;

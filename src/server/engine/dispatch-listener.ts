@@ -1312,6 +1312,17 @@ function inDefeatBatch<T>(gs: GameState, run: () => T): T {
   }
 }
 
+/**
+ * The units among `ids` that a card played by `cardPlayer` may defeat: a unit that "can't be defeated
+ * by enemy card abilities" drops out when the card isn't its controller's, whoever chose it.
+ */
+function defeatableByCardOf(gs: GameState, cardPlayer: PlayerId, ids: (string | undefined)[]): string[] {
+  return ids.filter((id): id is string => {
+    const unit = id ? GetUnitByPlayId(gs, id) : null;
+    return !!unit && !(unit.controller !== cardPlayer && UnitImmuneToEnemyDefeat(Unit.FromInterface(unit)));
+  });
+}
+
 function sweepDeadUnits(gs: GameState, log: string[], continuation: PendingResolution | null): PendingResolution | null {
   let pending = continuation;
   inDefeatBatch(gs, () => {
@@ -2277,7 +2288,7 @@ function resolveBudgetSelect(
     }
     case "TWI_187": { // Cad Bane — capture each chosen unit under him.
       // He is the only Cad Bane his controller can have (unique), and he has just entered play.
-      const captor187 = GetUnitsForPlayer(pending.player).find(u => u.cardId === "TWI_187");
+      const captor187 = GetUnitsForPlayer(pending.player).find(u => u.cardId === "TWI_187" && !Unit.FromInterface(u).LostAbilities());
       if (!captor187) return pending.continuation ?? null;
       // The LIVE objects, never Unit.FromInterface copies: FromInterface rebuilds `captives` as a
       // new array, so capturing into a copy silently loses the captive.
@@ -3079,7 +3090,7 @@ function processSingleTrigger(trigger: TriggerEntry, game: GameState, log: strin
     return null;
   }
   if (trigger.triggerType === "card-played-reaction" && trigger.cardId === "ASH_094") {
-    if (!GetUnitsForPlayer(trigger.fromPlayer).some(u => u.cardId === "ASH_094")) { takeJerjerrodRecord(game, trigger.fromPlayer); return null; }
+    if (!GetUnitsForPlayer(trigger.fromPlayer).some(u => u.cardId === "ASH_094" && !Unit.FromInterface(u).LostAbilities())) { takeJerjerrodRecord(game, trigger.fromPlayer); return null; }
     return { type: "ability-option", cardId: "ASH_094", player: trigger.fromPlayer, helperText: "Defeat Moff Jerjerrod to create twice as many tokens?",
       yesLabel: "Defeat", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
   }
@@ -4642,6 +4653,7 @@ function defeatUnit(
   const otherPlayer: PlayerId = removed.player === 1 ? 2 : 1;
   const wasUpgraded = defeatedUpgradeCount > 0;
   for (const unit of GetUnitsForPlayer(otherPlayer)) {
+    if (Unit.FromInterface(unit).LostAbilities()) continue;
     switch (unit.cardId) {
       case "SHD_137": //Punishing One — only for an UPGRADED enemy unit
         if (!wasUpgraded) break;
@@ -4770,7 +4782,7 @@ function defeatForExploit(game: GameState, log: string[], unit: Unit): void {
 
   // Gideon Hask (SOR_036): react to exploit-defeated enemy unit.
   const gideonPlayerE: PlayerId = removed.player === 1 ? 2 : 1;
-  const gideonUnitE = GetPlayer(game, gideonPlayerE).groundArena.find(u => u.cardId === "SOR_036");
+  const gideonUnitE = GetPlayer(game, gideonPlayerE).groundArena.find(u => u.cardId === "SOR_036" && !Unit.FromInterface(u).LostAbilities());
   if (gideonUnitE) {
     game.triggerBag.push({ triggerType: "enemy-unit-defeated", cardId: "SOR_036", fromPlayer: gideonPlayerE, playId: gideonUnitE.playId, nested: true });
   }
@@ -14412,7 +14424,7 @@ function applyAbilityOptionEffect(
     return completePlayCard(game, log, card.cardId, chosen, { playedFrom: "Deck", ...(owner !== chosen ? { ownerOverride: owner } : {}), upgradeContinuation: pending.continuation }).pending;
   }
   if (pending.cardId === "ASH_094") { // Moff Jerjerrod — defeat him to make the same tokens again.
-    const jerjerrod = GetUnitsForPlayer(pending.player!).find(u => u.cardId === "ASH_094" && !Unit.FromInterface(u).LostAbilities());
+    const jerjerrod = GetUnitsForPlayer(pending.player!).find(u => u.cardId === "ASH_094" && !Unit.FromInterface(u).LostAbilities() && !Unit.FromInterface(u).LostAbilities());
     const made = takeJerjerrodRecord(game, pending.player!);
     if (!jerjerrod) return pending.continuation ?? null;
     const after = defeatUnit(game, log, Unit.FromInterface(jerjerrod));
@@ -14703,7 +14715,7 @@ function applyAbilityOptionEffect(
         affectedPlayer: player239,
       });
       DealDamageToUnit(game, "SHD_239", pending.sourcePlayId, 1, log, player239);
-      const toro239 = GetUnitsForPlayer(player239).find(u => u.cardId === "SHD_239");
+      const toro239 = GetUnitsForPlayer(player239).find(u => u.cardId === "SHD_239" && !Unit.FromInterface(u).LostAbilities());
       if (toro239 && ReadyUnit(game, toro239)) {
         log.push(`${CardTitle("SHD_239")}: readied himself.`);
       }
@@ -20830,7 +20842,8 @@ function applyRestrictionTarget(pending: AbilityTargetPending, gs: GameState, lo
       const sacrifice = buildPlagueisSacrifice(player);
       return sacrifice ? injectContinuation(sacrifice, next) : next;
     }
-    case "LOF_043_sacrifice": {
+    case "LOF_043_sacrifice": { // The chooser is the opponent of whoever played the card.
+      if (defeatableByCardOf(gs, GetOtherPlayer(player), [targetPlayId]).length === 0) return next;
       const chain = defeatUnit(gs, log, Unit.FromInterface(target));
       return chain ? injectContinuation(chain, next) : next;
     }
@@ -25293,11 +25306,12 @@ function applyAbilityEffect(
     case "TWI_238": { // Merciless Contest — the caster's pick; now the opponent's.
       const foe = GetOtherPlayer(pending.player!);
       const theirs = GetUnitsForPlayer(foe).filter(u => !IsLeaderUnit(u));
-      if (theirs.length === 0) return mercilessDefeat(game.currentGameState, game.gameLog, [targetPlayId], pending.continuation);
+      if (theirs.length === 0) return mercilessDefeat(game.currentGameState, game.gameLog, defeatableByCardOf(game.currentGameState, pending.player!, [targetPlayId]), pending.continuation);
       return { ...mandatoryTarget("TWI_238_second", foe, theirs.map(u => u.playId), pending.continuation), sourcePlayId: targetPlayId };
     }
     case "TWI_238_second":
-      return mercilessDefeat(game.currentGameState, game.gameLog, [pending.sourcePlayId, targetPlayId], pending.continuation);
+      return mercilessDefeat(game.currentGameState, game.gameLog,
+        defeatableByCardOf(game.currentGameState, GetOtherPlayer(pending.player!), [pending.sourcePlayId, targetPlayId]), pending.continuation);
     case "LOF_028": { // Tomb of Eilram — the exhausted unit pays for the Force.
       const t = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
       if (!t || !t.ready) break;
@@ -25477,6 +25491,8 @@ function applyAbilityEffect(
       // Order matters: the unit is defeated while under the caster's control, so its
       // When Defeated ability resolves for the caster, not its owner.
       transferControl(game.currentGameState, game.gameLog, Unit.FromInterface(target043), pending.player!);
+      // LAW_149 Rey refuses the control change, so she is still an enemy of this card — which can't defeat her either.
+      if (target043.controller !== pending.player && UnitImmuneToEnemyDefeat(Unit.FromInterface(target043))) return pending.continuation;
       const defeatPend043 = defeatUnit(game.currentGameState, game.gameLog, target043);
       game.gameLog.push(`${CardTitle(pending.cardId)} defeated ${CardTitle(target043.cardId)}.`);
       if (defeatPend043) return injectContinuation(defeatPend043, pending.continuation);
@@ -25487,6 +25503,8 @@ function applyAbilityEffect(
       const target133 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target133) break;
       if (CardIsLeader(target133.cardId)) break;
+      // LAW_149 Rey and friends: an enemy card can't defeat them, so there is no "if you do" heal either.
+      if (target133.controller !== pending.player && UnitImmuneToEnemyDefeat(Unit.FromInterface(target133))) return pending.continuation;
       const defeatPend133 = defeatUnit(game.currentGameState, game.gameLog, target133);
       game.gameLog.push(`${CardTitle(pending.cardId)} defeated ${CardTitle(target133.cardId)}.`);
       // "If you do" — the unit was defeated, so the heal follows.
@@ -26621,12 +26639,12 @@ function applyAbilityEffect(
       if (!targetPlayId || pending.player === undefined) break;
       const foe099 = GetOtherPlayer(pending.player);
       const theirs099 = GetUnitsForPlayer(foe099);
-      if (theirs099.length === 0) return defeatUnitsInOrder(game.currentGameState, game.gameLog, [targetPlayId], pending.continuation ?? null);
+      if (theirs099.length === 0) return defeatUnitsInOrder(game.currentGameState, game.gameLog, defeatableByCardOf(game.currentGameState, pending.player, [targetPlayId]), pending.continuation ?? null);
       return { ...mandatoryUnitTarget("LAW_099_p2", foe099, theirs099.map(u => u.playId), pending.continuation ?? null), sourcePlayId: targetPlayId };
     }
     case "LAW_099_p2": { // …then both chosen units are defeated together.
       if (!targetPlayId) break;
-      const ids099 = [pending.sourcePlayId, targetPlayId].filter((id): id is string => !!id);
+      const ids099 = defeatableByCardOf(game.currentGameState, GetOtherPlayer(pending.player!), [pending.sourcePlayId, targetPlayId]);
       return defeatUnitsInOrder(game.currentGameState, game.gameLog, ids099, pending.continuation ?? null);
     }
     case "LAW_102": { // Choke on Aspirations — how much damage (up to 5) to put on the chosen friendly unit.
@@ -28769,8 +28787,10 @@ function applyAbilityEffect(
       const victim041 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!victim041) break;
       const power041 = Math.max(0, Unit.FromInterface(victim041).CurrentPower());
-      game.gameLog.push(`${CardTitle("TWI_041")}: defeated ${CardTitle(victim041.cardId)}.`);
-      const defeat041 = defeatUnit(game.currentGameState, game.gameLog, Unit.FromInterface(victim041));
+      const takes041 = defeatableByCardOf(game.currentGameState, pending.player!, [targetPlayId]).length > 0;
+      if (takes041) game.gameLog.push(`${CardTitle("TWI_041")}: defeated ${CardTitle(victim041.cardId)}.`);
+      // No "if you do": the base damage follows even when the unit can't be defeated.
+      const defeat041 = takes041 ? defeatUnit(game.currentGameState, game.gameLog, Unit.FromInterface(victim041)) : null;
       if (power041 > 0) {
         dealBaseDamage(game.currentGameState, pending.player!, power041, pending.player);
         game.gameLog.push(`${CardTitle("TWI_041")}: dealt ${power041} damage to player ${pending.player}'s base.`);

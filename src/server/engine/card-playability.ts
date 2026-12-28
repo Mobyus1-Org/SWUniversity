@@ -308,7 +308,7 @@ export function omegaWaivesAspectPenalty(game: GameState, player: PlayerId, card
   if (CardType(cardId) !== "Unit") return false;
   if (!TraitContains(cardId, "Clone", player)) return false;
   const p = player === 1 ? game.player1 : game.player2;
-  const hasOmega = [...p.groundArena, ...p.spaceArena].some(u => u.cardId === "SHD_198");
+  const hasOmega = [...p.groundArena, ...p.spaceArena].some(u => u.cardId === "SHD_198" && !Unit.FromInterface(u).LostAbilities());
   if (!hasOmega) return false;
   return !game.currentEffects.some(
     e => e.cardId === "SHD_198_usedThisRound" && e.affectedPlayer === player,

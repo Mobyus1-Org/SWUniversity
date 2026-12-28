@@ -2302,6 +2302,7 @@ export const Cards = {
       theTragedyOfPlagueis: "LOF_043",
       alwaysTwo: "LOF_042",
       aPrecariousPredicament: "LOF_222",
+      calmInTheStorm: "LOF_054",
     },
     ibh: {
       recovery: "IBH_013",

@@ -107,7 +107,9 @@ export class Unit implements UnitInterface {
 
   /** Ability loss from anything except being named. */
   LostAbilitiesByEffects(ignoreFirstCardId: string = ""): boolean {
-    const currentEffects = GetCurrentEffectsForPlayer(this.controller);
+    // An effect aimed at this unit stays on it when it changes sides; an untargeted one is per player.
+    const currentEffects = (GetGame()?.currentGameState.currentEffects ?? [])
+      .filter(e => e.targetPlayId ? e.targetPlayId === this.playId : e.affectedPlayer === this.controller);
 
     // Check for effects that prevent abilities
     for (const effect of currentEffects) {
@@ -190,6 +192,7 @@ export class Unit implements UnitInterface {
 
     // Check for other units that buff power
     for(const unit of GetUnitsForPlayer(this.controller)) {
+      if (Unit.FromInterface(unit).LostAbilities()) continue;
       const isOtherUnit = unit.playId !== this.playId;
       switch (unit.cardId) {
         case "SOR_001": //Director Krennic - Aspiring to Authority
@@ -579,6 +582,7 @@ export class Unit implements UnitInterface {
     if (GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "LAW_126" && e.targetPlayId === this.playId)) hp = 1;
 
     for(const unit of GetUnitsForPlayer(this.controller)) {
+      if (Unit.FromInterface(unit).LostAbilities()) continue;
       const isOtherUnit = unit.playId !== this.playId;
       switch (unit.cardId) {
        case "TWI_114": //Clone Commander Cody - Commanding the 212th
