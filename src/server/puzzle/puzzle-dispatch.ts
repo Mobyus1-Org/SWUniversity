@@ -1,3 +1,4 @@
+import { UnitImmuneToEnemyDefeat } from "@/server/engine/core-functions";
 import { randomUUID } from "crypto";
 import { processDispatch } from "@/server/engine/dispatch-listener";
 import { CardCost, CardHp, CardRarity, CardTitle, CardSubtitle } from "@/server/engine/card-db/generated";
@@ -145,8 +146,14 @@ function solverHasAnyUnit(gameState: GameState): boolean {
 function pickOpponentOwnUnit(
   fromPlayIds: string[],
   gameState: GameState,
-  mode: "give-up" | "soak" | "save",
+  mode: "give-up" | "soak" | "save" | "dodge-defeat",
 ): string | null {
+  // An enemy card is about to defeat the pick: a unit it can't defeat costs P2 nothing. Otherwise give one up.
+  if (mode === "dodge-defeat") {
+    const immune = [...gameState.player2.spaceArena, ...gameState.player2.groundArena]
+      .find(u => fromPlayIds.includes(u.playId) && UnitImmuneToEnemyDefeat(Unit.FromInterface(u)));
+    return immune ? immune.playId : pickOpponentOwnUnit(fromPlayIds, gameState, "give-up");
+  }
   const theirUnits = [...gameState.player2.spaceArena, ...gameState.player2.groundArena];
   const byPlayId = new Map(theirUnits.map(u => [u.playId, u]));
 
@@ -712,7 +719,7 @@ function resolveAutoOption(
   // will defeat it if that helps them, so P2 offers the one they lose least by: "give-up" mode, the
   // cheapest non-Sentinel unit — their blockers stay up and their best units are never exposed.
   if (pending.type === "ability-target" && pending.cardId === "HMW_058_pick" && pending.player === 2) {
-    const targetPlayId = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "give-up");
+    const targetPlayId = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "dodge-defeat");
     return targetPlayId
       ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [targetPlayId] } }
       : NOTHING_TO_DO;
@@ -721,7 +728,7 @@ function resolveAutoOption(
   // LAW_099 Governor's Shuttle played by the solver: "Each player chooses a unit they control. Defeat those
   // units." P2 offers the one they lose least by — the cheapest non-Sentinel unit.
   if (pending.type === "ability-target" && pending.cardId === "LAW_099_p2" && pending.player === 2) {
-    const targetPlayId = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "give-up");
+    const targetPlayId = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "dodge-defeat");
     return targetPlayId
       ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [targetPlayId] } }
       : NOTHING_TO_DO;
@@ -826,12 +833,12 @@ function resolveAutoOption(
   if (pending.type === "ability-option" && pending.cardId === "TWI_222" && pending.player === 2) {
     return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
   }
-  // TWI_238 Merciless Contest: P2 gives up their cheapest unit.
-  if (pending.type === "ability-target" && pending.cardId === "TWI_238_second" && pending.player === 2) {
-    const cheapest = [...gameState.player2.spaceArena, ...gameState.player2.groundArena]
-      .filter(u => pending.fromPlayIds.includes(u.playId))
-      .sort((a, b) => (CardCost(a.cardId) ?? 0) - (CardCost(b.cardId) ?? 0))[0];
-    return cheapest ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [cheapest.playId] } } : NOTHING_TO_DO;
+  // TWI_238 Merciless Contest, SOR_040 Avenger, SOR_041 Power of the Dark Side: P2 picks which of their units
+  // the solver's card defeats.
+  if (pending.type === "ability-target" && pending.player === 2
+      && (pending.cardId === "TWI_238_second" || pending.cardId === "SOR_040" || pending.cardId === "SOR_041")) {
+    const target = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "dodge-defeat");
+    return target ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } } : NOTHING_TO_DO;
   }
   // SHD_246 Grey Squadron Y-Wing: P2 names whatever soaks the 2 damage best; their base only with no unit.
   if (pending.type === "ability-target" && pending.cardId === "SHD_246_pick" && pending.player === 2) {
@@ -1117,7 +1124,7 @@ function resolveAutoOption(
     return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } };
   }
   if (pending.type === "ability-target" && pending.player === 2 && pending.cardId === "LOF_043_sacrifice") {
-    const target = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "give-up") ?? pending.fromPlayIds[0];
+    const target = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "dodge-defeat") ?? pending.fromPlayIds[0];
     return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } };
   }
   if (pending.type === "choose-one" && pending.player === 2) {

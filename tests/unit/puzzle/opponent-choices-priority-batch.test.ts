@@ -158,3 +158,53 @@ describe("2026-12-28 batch: more choices handed to P2", () => {
     expect(result.context.game!.currentGameState.player2.groundArena).toHaveLength(0);
   });
 });
+
+// "An opponent chooses a unit they control. Defeat it." P2 gets the choice, and gives up nothing when
+// they control a unit that enemy card abilities can't defeat.
+describe("P2 chooses a unit that can't be defeated when they have one", () => {
+  const REY = Cards.units.law.reySkywalker;
+  const CHEWIE = Cards.units.jtl.chewbacca;
+  const PHANTOM = Cards.units.shd.lurkingTiePhantom;
+  const left = (ctx: EngineContext) => {
+    const p2 = ctx.game!.currentGameState.player2;
+    return [...p2.groundArena, ...p2.spaceArena].map(u => u.cardId).sort();
+  };
+
+  const cards = [
+    ["Power of the Dark Side", Cards.events.sor.powerOfTheDarkSide, false],
+    ["Avenger", Cards.units.sor.avenger, false],
+    ["Merciless Contest", Cards.events.twi.mercilessContest, true],
+    ["The Tragedy of Plagueis", Cards.events.lof.theTragedyOfPlagueis, true],
+    ["Governor's Shuttle", Cards.units.law.governorsShuttle, true],
+  ] as const;
+
+  for (const [name, card, solverChoosesFirst] of cards) {
+    for (const [label, immune] of [["Rey", REY], ["Chewbacca", CHEWIE], ["Lurking TIE Phantom", PHANTOM]] as const) {
+      it(`${name}: ${label} is offered up and survives`, () => {
+        const ctx = ctxFor({ p1Hand: [card], p1Ground: [{ cardId: CSF }], p2Ground: [{ cardId: MARINE }, { cardId: immune }] });
+        let result = play(ctx, card);
+        if (solverChoosesFirst) {
+          const pending = result.context.pending as { fromPlayIds: string[] };
+          result = send(result.context, "choose-target", { targetPlayIds: [pending.fromPlayIds[0]] });
+        }
+        expect(result.context.pending).toBeFalsy();
+        expect(left(result.context)).toEqual([MARINE, immune].sort());
+      });
+    }
+  }
+
+  it("a Vehicle piloted by Chewbacca counts too", () => {
+    const ctx = ctxFor({ p1Hand: [Cards.events.sor.powerOfTheDarkSide], p2Ground: [{ cardId: MARINE }, { cardId: SPACER }] });
+    const vehicle = ctx.game!.currentGameState.player2.groundArena[1];
+    vehicle.upgrades.push({ cardId: CHEWIE, playId: "990", owner: 2, controller: 2 });
+    const result = play(ctx, Cards.events.sor.powerOfTheDarkSide);
+    expect(left(result.context)).toEqual([MARINE, SPACER].sort());
+  });
+
+  it("with no protected unit they give up the cheapest one, without the solver being asked", () => {
+    const ctx = ctxFor({ p1Hand: [Cards.events.sor.powerOfTheDarkSide], p2Ground: [{ cardId: CSF }, { cardId: MARINE }] });
+    const result = play(ctx, Cards.events.sor.powerOfTheDarkSide);
+    expect(result.context.pending).toBeFalsy();
+    expect(left(result.context)).toEqual([CSF]);
+  });
+});

@@ -24977,8 +24977,12 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const targetToDefeat = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!targetToDefeat) break;
-      const defeatPend = defeatByCard(pending.player!, game.currentGameState, game.gameLog, targetToDefeat);
-      game.gameLog.push(`${CardTitle(pending.cardId)}: defeated ${CardTitle(targetToDefeat.cardId)}.`);
+      const opponentChose = pending.cardId === "SOR_040" || pending.cardId === "SOR_041";
+      const cardPlayer = opponentChose ? GetOtherPlayer(pending.player!) : pending.player!;
+      if (defeatableByCardOf(game.currentGameState, cardPlayer, [targetPlayId]).length > 0) {
+        game.gameLog.push(`${CardTitle(pending.cardId)}: defeated ${CardTitle(targetToDefeat.cardId)}.`);
+      }
+      const defeatPend = defeatByCard(cardPlayer, game.currentGameState, game.gameLog, targetToDefeat);
       if (defeatPend) return injectContinuation(defeatPend, pending.continuation);
       return pending.continuation;
     }

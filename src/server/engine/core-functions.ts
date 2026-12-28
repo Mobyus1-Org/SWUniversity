@@ -4473,13 +4473,14 @@ export function chooseAndDefeatUnit(
   const game = GetGame();
   if (!game) throw new Error("Game not found in chooseAndDefeatUnit");
   const opponent = GetOtherPlayer(player);
-  const opponentUnits = GetUnitsForPlayer(opponent).filter(u => !UnitImmuneToEnemyDefeat(u));
+  // The opponent makes the choice, and may pick a unit that can't be defeated: then nothing happens.
+  const opponentUnits = GetUnitsForPlayer(opponent);
   const eligible = includeLeaders ? opponentUnits : opponentUnits.filter(u => !IsLeaderUnit(u));
   if (eligible.length === 0) return null;
   return {
     type: "ability-target",
     cardId,
-    player,
+    player: opponent,
     fromPlayIds: eligible.map(u => u.playId),
     continuation,
   };
