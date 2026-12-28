@@ -1,3 +1,5 @@
+import { NameBlanked } from "@/server/engine/named-cards";
+import { UpgradeBlanked } from "@/server/engine/named-cards";
 import { PlayerId } from "@/lib/engine/core-models";
 import { AllGroundUnits, AllUnits, GetPlayer, AttackedThisPhasePlayIds, CanUnitAttack, CanDiscloseAnyOf, IsLeaderUnit, GetGame, GetHand, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerHasCardsToSmuggle, PlayerHasUnitsInHand, SEC_004_ASPECTS, TraitContains, UpgradesYouControl, FriendlyTokenCardIds, UnitArenaOf } from "@/server/engine/core-functions";
 import { Unit } from "@/server/engine/unit";
@@ -788,6 +790,7 @@ export function UpgradeGrantedUnitActions(player: PlayerId, playId: string): str
 
   const ids = new Set<string>();
   for (const upg of unit.upgrades) {
+    if (UpgradeBlanked(GetGame()?.currentGameState, upg, unit)) continue;
     if (!UpgradeGrantsHostAction(upg.cardId)) continue;
     switch (upg.cardId) {
       case "SHD_155": // needs the 2 resources; the upgrade defeated is the one granting it
@@ -942,6 +945,7 @@ export const HEAVY_ION_CANNON_USED = "HMW_172_usedThisPhase";
 export function UpgradeActionAvailable(cardId: string, player: PlayerId, playId?: string): boolean {
   const game = GetGame();
   if (!game) return false;
+  if (NameBlanked(game.currentGameState, cardId, player)) return false;
   switch (cardId) {
     case "HMW_095": // Carbonite Chamber — needs a non-Vehicle unit; its cost is defeating itself.
       return AllUnits().some(u => !TraitContains(u.cardId, "Vehicle", u.controller, u.playId));

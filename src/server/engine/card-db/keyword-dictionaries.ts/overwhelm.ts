@@ -1,3 +1,6 @@
+import { LiveBaseUpgrades } from "@/server/engine/named-cards";
+import { UpgradeBlanked } from "@/server/engine/named-cards";
+import { GetGame } from "@/server/engine/core-functions";
 import { FigureOfUnityGrants, KeywordsRemoved } from "@/server/engine/core-functions";
 import { GetGameState, GetPlayer, GetCurrentEffectsForPlayer, GetLeaderForPlayer, GetPlayIdForUniqueUnitInPlay, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerHasUnitWithTraitInPlay, TraitContains , ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
@@ -107,11 +110,12 @@ export function HasOverwhelm(cardId: string,
     )) return true;
 
     // HMW_112 Military Academy — "Attached base gains: Friendly units gain Overwhelm."
-    if ((GetPlayer(GetGameState(), player).base.upgrades ?? []).some(u => u.cardId === "HMW_112")) return true;
+    if (LiveBaseUpgrades(GetGameState(), player).some(u => u.cardId === "HMW_112")) return true;
 
     // Check upgrades
     const upgrades = unit.upgrades;
     for (const u of upgrades) {
+      if (UpgradeBlanked(GetGame()?.currentGameState, u, unit)) continue;
       switch(u.cardId) {
         case "TWI_236"://Grievous's Wheel Bike
         case "TWI_119"://Nameless Valor

@@ -1,3 +1,4 @@
+import { NameBlanked } from "@/server/engine/named-cards";
 import { SmuggleCost } from "@/server/engine/card-db/keyword-dictionaries.ts/smuggle";
 import { DefeatResource } from "@/server/engine/core-functions";
 import { UnitArenaOf } from "@/server/engine/core-functions";
@@ -108,6 +109,7 @@ export function resolveWhenPlayedTrigger(
   const player = trigger.fromPlayer === 1 ? gs.player1 : gs.player2;
   const otherPlayer = trigger.fromPlayer === 1 ? gs.player2 : gs.player1;
   if (WhenPlayedLostWithWhenDefeated(trigger.cardId)) return; // IC27_172 Razor Crest
+  if (NameBlanked(gs, trigger.cardId, trigger.fromPlayer)) return; // SEC_046
   switch (trigger.cardId) {
     case "HMW_111": { // Invasion Lander — "When Played: Give each OTHER friendly unit +2/+2 for
                       // this phase." Automatic, so it lives HERE rather than in resolveWhenPlayed,

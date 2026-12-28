@@ -1,3 +1,4 @@
+import { nameACard } from "@/server/engine/actions/when-played";
 import { theClientExhaust, vizagoReveal, goraxChoice } from "@/server/engine/actions/priority-phase";
 import { EnemyNonLeadersThatAttackedBase } from "@/server/engine/core-functions";
 import { CardTraits } from "@/server/engine/card-db/generated";
@@ -759,6 +760,8 @@ function resolveInnateOnAttack(
   continuation: ResolveAttackPending,
 ): PendingResolution | null {
   switch (sourceCardId) {
+    case "LOF_204": // Zuckuss
+      return nameACard("LOF_204", attacker.controller, attacker.playId, "+4/+0 if the discarded card has that name.", continuation);
     case "HMW_188": // Giant Gorax — shared with its When Defeated.
       return goraxChoice(attacker.controller, continuation);
     case "IC27_049": { // Dexter Jettster

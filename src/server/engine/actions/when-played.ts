@@ -1,3 +1,4 @@
+import { NameBlanked } from "@/server/engine/named-cards";
 import { RevealFromHand } from "@/server/engine/core-functions";
 import { HasPlot } from "@/server/engine/card-db/keyword-dictionaries.ts/plot";
 import { UPGRADE_DEFEATED_THIS_PHASE } from "@/server/engine/core-functions";
@@ -602,6 +603,7 @@ export function resolveWhenPlayed(
   const game = GetGame();
   if (!game) throw new Error("Game not found in resolveWhenPlayedAbility");
   if (WhenPlayedLostWithWhenDefeated(cardId)) return null; // IC27_172 Razor Crest
+  if (NameBlanked(game.currentGameState, cardId, player)) return null; // SEC_046
   switch (cardId) {
     case "ASH_219": // Jod Na Nawood — "You may pay 4 resources. If you do, choose an arena. Exhaust each unit in that arena."
       return spendableFor(game.currentGameState, player) < 4 ? null : {
@@ -864,6 +866,22 @@ export function resolveWhenPlayed(
     case "LOF_222": { // A Precarious Predicament
       const foes = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => !IsLeaderUnit(u));
       return foes.length === 0 ? null : mandatoryTarget(cardId, player, foes.map(u => u.playId));
+    }
+    case "ASH_077": // Ryder Azadi
+      return nameACard(cardId, player, playId, "Opponents can't play that card while Ryder Azadi is in play.");
+    case "SEC_046": // Galen Erso
+      return nameACard(cardId, player, playId, "Your opponent's cards with that name lose all abilities while Galen Erso is in play.");
+    case "LAW_243": // Transmission Jamming
+      return nameACard(cardId, player, playId, "Cards with that name can't be played this phase.");
+    case "SEC_260": // Inspector's Shuttle — nothing to count against an empty hand.
+      return GetPlayer(game.currentGameState, GetOtherPlayer(player)).hand.length === 0 ? null
+        : nameACard(cardId, player, playId, "An Experience token per copy in your opponent's hand.");
+    case "SHD_202": { // Qi'ra — look at the hand first, then name.
+      const foe = GetOtherPlayer(player);
+      const naming = nameACard(cardId, player, playId, "That card costs your opponent 3 more while Qi'ra is in play.");
+      const theirs = GetPlayer(game.currentGameState, foe).hand;
+      return theirs.length === 0 ? naming
+        : { type: "view-cards", cardId, player, helperText: "Your opponent's hand.", cards: theirs.map(c => c.cardId), viewedPlayer: foe, continuation: naming };
     }
     case "ASH_260": // Mos Espa Watermonger — "You may draw a card. If you do, discard a card."
       return { type: "ability-option", cardId, player, helperText: "Draw a card, then discard a card?", yesLabel: "Draw", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
@@ -7444,4 +7462,10 @@ export function elzarPick(game: GameState, log: string[], player: PlayerId, self
 
 export function elzarSearch(player: PlayerId, given: number): PendingResolution | null {
   return given === 0 ? null : searchDeck("ASH_224", GetOtherPlayer(player), given * 2, "draw", { filter: { type: "Event" }, maxChoices: 1 });
+}
+
+/** "Name a card": the answer comes back as the card's title. */
+export function nameACard(cardId: string, player: PlayerId, sourcePlayId: string | undefined, helperText: string,
+  continuation: PendingResolution | null = null): AbilityTargetPending {
+  return { type: "ability-target", cardId, player, sourcePlayId, helperText, fromPlayIds: [], fromChoices: AllCardTitles(), continuation };
 }

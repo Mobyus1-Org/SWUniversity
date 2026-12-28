@@ -1,3 +1,4 @@
+import { NameBlanked, NamedCostTax, PlayBlockedByName } from "@/server/engine/named-cards";
 import { ACTED_THIS_PHASE } from "@/server/engine/core-functions";
 import type { AbilityOptionPending } from "@/server/engine/pending-resolution";
 import type { GameState } from "@/lib/engine/game";
@@ -754,7 +755,7 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - benduDiscount(game, player, cardId)
     - gnkPowerDroidDiscount(game, player, cardId)
     - malakiliDiscount(game, player, cardId)
-    - selfConditionDiscount(game, player, cardId)
+    - (NameBlanked(game, cardId, player) ? 0 : selfConditionDiscount(game, player, cardId))
     - firstUpgradeDiscount(game, player, cardId)
     - officialNextUnitDiscount(game, player, cardId)
     - wedgeNextPilotDiscount(game, player, cardId)
@@ -767,7 +768,7 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - redLeaderPilotDiscount(game, player, cardId)
     - reputableHunterDiscount(game, player, cardId)
     - jabbasRancorDiscount(game, player, cardId)
-    - volunteerSoldierDiscount(game, player, cardId)
+    - (NameBlanked(game, cardId, player) ? 0 : volunteerSoldierDiscount(game, player, cardId))
     - takeChargeDiscount(game, player, cardId)
     - rebelOperationDiscount(game, player, cardId)
     - originTreeShyyyoDiscount(game, player, cardId)
@@ -781,11 +782,12 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - deathStarPlansDiscount(game, player, cardId)
     - phoenixSquadronDiscount(game, player, cardId)
     - nextUnderworldUnitDiscount(game, player, cardId)
-    - jtlConditionalSelfDiscount(game, player, cardId)
+    - (NameBlanked(game, cardId, player) ? 0 : jtlConditionalSelfDiscount(game, player, cardId))
     - nextResistanceCardDiscount(game, player, cardId)
     - aggrocrabDiscount(game, player, cardId)
     - masterCodebreakerDiscount(game, player, cardId)
     + moffGideonTax(game, player, cardId)
+    + NamedCostTax(game, player, cardId)
   );
 }
 
@@ -953,18 +955,14 @@ export function pilotPlayCost(game: GameState, player: PlayerId, cardId: string)
 
 /** SOR_062 Regional Governor: while in play, opponents can't play the card named on entry. */
 export function regionalGovernorBlocks(game: GameState, player: PlayerId, cardId: string): boolean {
+  if (PlayBlockedByName(game, player, cardId)) return true;
   // SEC_126 Trade Route Taxation — "they can't play events for this phase".
   if (CardType(cardId) === "Event" && game.currentEffects.some(e => e.cardId === "SEC_126_no_events" && e.affectedPlayer === player)) return true;
   // SEC_145 Confidence in Victory — "Play only as your first action in the action phase."
   if (cardId === "SEC_145" && game.currentEffects.some(e => e.cardId === ACTED_THIS_PHASE && e.affectedPlayer === player)) return true;
   // SEC_053 One in a Million — "This card can't be played from your hand."
   if (cardId === "SEC_053") return true;
-  const title = CardTitle(cardId);
-  if (!title) return false;
-  const opp = player === 1 ? game.player2 : game.player1;
-  return [...opp.groundArena, ...opp.spaceArena].some(
-    u => u.cardId === "SOR_062" && !Unit.FromInterface(u).LostAbilities() && u.namedCardTitle === title,
-  );
+  return false;
 }
 
 /**
@@ -1008,6 +1006,7 @@ export function effectiveSmuggleCost(
   resource: Resource,
 ): number | null {
   const { cardId } = resource;
+  if (NameBlanked(game, cardId, player)) return null; // SEC_046: no Smuggle
   let best: number | null = null;
 
   const ownBase = SmuggleCost(cardId);

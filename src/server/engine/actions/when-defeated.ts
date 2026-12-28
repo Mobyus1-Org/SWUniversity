@@ -1,3 +1,4 @@
+import { UpgradeBlanked } from "@/server/engine/named-cards";
 import { goraxChoice } from "@/server/engine/actions/priority-phase";
 import { GetOtherPlayer } from "@/server/engine/core-functions";
 import { PlayerControlsCardWithTitle } from "@/server/engine/core-functions";
@@ -26,6 +27,11 @@ export function resolveWhenDefeated(
   // granted (SEC_038 Condemn's attacker dying mid-attack, Force Lightning, Imprisoned).
   // UnitHasWhenDefeatedAbility, which the deferred path uses, makes the same check.
   if (unit.LostAbilities() || WhenDefeatedAbilitiesSuppressed()) return null;
+  // SEC_046: a named upgrade grants no When Defeated.
+  const state = GetGame()?.currentGameState;
+  if (unit.upgrades.some(u => UpgradeBlanked(state, u, unit))) {
+    unit = Unit.FromInterface({ ...unit, upgrades: unit.upgrades.filter(u => !UpgradeBlanked(state, u, unit)) });
+  }
 
   // TWI_103 Pyrrhic Assault: "For this phase, each friendly unit gains 'When Defeated: Deal 2
   // damage to an enemy unit.'" A granted trigger, so it is checked ahead of the unit's own printed

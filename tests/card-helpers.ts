@@ -422,6 +422,7 @@ export const Cards = {
       gladiatorStarDestroyer: "SOR_086",
       wedgeAntillesSor: "SOR_100",
       seventhSister: "SOR_133",
+      cloudCityWingGuard: "SOR_063",
     },
     shd: {
       bountyGuildInitiate: "SHD_254",
@@ -533,6 +534,7 @@ export const Cards = {
       ephantMon: "SHD_088",
       scanningOfficer: "SHD_114",
       vigilantPursuitCraft: "SHD_065",
+      qira: "SHD_202",
     },
     jtl: {
       radiantViiAmbassadorsArrival: "JTL_226",   // -1/-0 per damage on enemies; 5 indirect
@@ -663,6 +665,7 @@ export const Cards = {
       admiralYularen: "JTL_047",
       rampart: "JTL_182",
       moffGideon: "JTL_188",
+      interceptorAce: "JTL_034",
     },
     lof: {
       jocastaNu: "LOF_248",
@@ -782,6 +785,7 @@ export const Cards = {
       luthenRael: "LOF_068",
       dagoyanMaster: "LOF_115",
       sifoDyas: "LOF_117",
+      zuckuss: "LOF_204",
     },
     twi: {
       sabineWren: "TWI_195",
@@ -1027,6 +1031,8 @@ export const Cards = {
       cikatroVizago: "SEC_218",
       hiredSlicer: "SEC_220",
       willrowHood: "SEC_061",
+      inspectorsShuttle: "SEC_260",
+      galenErso: "SEC_046",
     },
     law: {
       sebulbasPodracer: "LAW_176",
@@ -1325,6 +1331,7 @@ export const Cards = {
       admiralAckbar: "ASH_110",
       elzarMann: "ASH_224",
       moffJerjerrod: "ASH_094",
+      ryderAzadi: "ASH_077",
     },
     ts26: {
       jendirianValley_18: "TS26_18",
@@ -1807,6 +1814,7 @@ export const Cards = {
       unshakeableWill: "TWI_071",
       squadSupport: "TWI_122",
       onTopOfThings: "TWI_219",
+      foresight: "TWI_068",
     },
     sec: {
       diplomaticImmunity: "SEC_052",
@@ -2249,6 +2257,7 @@ export const Cards = {
       fearAndDeadMen: "LAW_179",
       secretBattleOfPretend: "LAW_226",
       salvagedMaterials: "LAW_245",
+      transmissionJamming: "LAW_243",
     },
     lof: {
       theBurdenOfMasters: "LOF_125",

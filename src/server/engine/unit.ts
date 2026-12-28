@@ -1,3 +1,4 @@
+import { NameBlanked } from "@/server/engine/named-cards";
 import { CardKeywords } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
 import { CardInPlay, CONDEMN_BLANK, HP_MOD, PHASE_STAT_MOD, POWER_MOD, PlayerId, Unit as UnitInterface } from "@/lib/engine/core-models";
 import { IsLeaderUnit, BD1GrantActive, PlayerControlsCardWithTitle, GetCurrentEffectsForPlayer, EffectiveRaid, GetHand, GetUnitsForPlayer, GetLeaderForPlayer, GetResources, GetBaseDamage, LeaderAbilitiesIgnored, TraitContains, CardIsLeader, IsCoordinateActive, InitiativePlayer, HasTheForce, DistinctCostsInDiscard, UnitArenaOf, GetGame, UnitHasNoAbilities, TokenUnitAttackedThisPhase, UpgradeEntriesYouControl, UNIT_HEALED } from "@/server/engine/core-functions";
@@ -99,6 +100,13 @@ export class Unit implements UnitInterface {
   }
 
   LostAbilities(ignoreFirstCardId: string = ""): boolean {
+    // SEC_046 Galen Erso — named cards lose all abilities.
+    if (NameBlanked(GetGame()?.currentGameState, this.cardId, this.owner)) return true;
+    return this.LostAbilitiesByEffects(ignoreFirstCardId);
+  }
+
+  /** Ability loss from anything except being named. */
+  LostAbilitiesByEffects(ignoreFirstCardId: string = ""): boolean {
     const currentEffects = GetCurrentEffectsForPlayer(this.controller);
 
     // Check for effects that prevent abilities

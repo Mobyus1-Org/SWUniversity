@@ -1,3 +1,4 @@
+import { NameBlanked } from "@/server/engine/named-cards";
 import type { PlayerId } from "@/lib/engine/core-models";
 import { CardIsUnique } from "@/server/engine/card-db/generated";
 import { GetGame } from "@/server/engine/core-functions";
@@ -16,6 +17,7 @@ type BountyEffect = {
  * Does NOT call GetUnitInPlay — unit may already be removed from play.
  */
 function getBountyEffects(unit: Unit): BountyEffect[] {
+  if (NameBlanked(GetGame()?.currentGameState, unit.cardId, unit.owner as PlayerId)) return []; // SEC_046
   const effects: BountyEffect[] = [];
 
   switch (unit.cardId) {

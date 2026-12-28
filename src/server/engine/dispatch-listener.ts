@@ -1,10 +1,11 @@
+import { LiveBaseUpgrades, NameBlanked, NAMED_THIS_PHASE, UpgradeBlanked } from "@/server/engine/named-cards";
 import { repeatTokenCreation, takeJerjerrodRecord } from "@/server/engine/token-helpers";
 import { ACTED_THIS_PHASE, READY_TAX, SurvivesNoHp, UpgradeProtectedFromEnemies } from "@/server/engine/core-functions";
 import { theClientExhaust } from "@/server/engine/actions/priority-phase";
 import { ATTACKED_BASE_LAST_ACTION } from "@/server/engine/core-functions";
 import { UnitsThatAttackedBase } from "@/server/engine/core-functions";
 import { resolveDeckLookChoice, buildDiscardThreeReturn } from "@/server/engine/actions/deck-look";
-import { faithInYourFriendsOffer, buildCaptureRound, baylanRewards, buildDiversionShield, buildPlagueisSacrifice, dathomiriPick, elzarPick, elzarSearch } from "@/server/engine/actions/when-played";
+import { faithInYourFriendsOffer, buildCaptureRound, baylanRewards, nameACard, buildDiversionShield, buildPlagueisSacrifice, dathomiriPick, elzarPick, elzarSearch } from "@/server/engine/actions/when-played";
 /**
  * Engine dispatch listener — the single entry point for the game engine.
  *
@@ -1963,6 +1964,8 @@ function playFromDiscard(
   const fromOwnerPile = pState !== GetPlayer(game, player);
 
   const permission = DiscardPlayPermission(game, player, playId);
+  if (regionalGovernorBlocks(game, player, card.cardId))
+    return { response: invalidResponse(`${CardTitle(card.cardId)} can't be played.`), pending: null, stateChanged: false };
   if (!permission) {
     return { response: invalidResponse(`${CardTitle(card.cardId)}: its condition is not met.`), pending: null, stateChanged: false };
   }
@@ -4489,7 +4492,7 @@ function defeatUnit(
   // HMW_113 Sinister War Memorial — a Fortify upgrade granting the attached base: "When a FRIENDLY
   // unit is defeated: Heal 1 damage from this base." The ability belongs to the base, so it is the
   // defeated unit's controller who heals, and only if their base carries the Memorial.
-  if ((GetPlayer(game, unit.controller).base.upgrades ?? []).some(u => u.cardId === "HMW_113")) {
+  if (LiveBaseUpgrades(game, unit.controller).some(u => u.cardId === "HMW_113")) {
     game.triggerBag.push({
       triggerType: "when-defeated",
       cardId: "HMW_113_heal",
@@ -5327,7 +5330,7 @@ function resolveAttack(
   // Ambush, and ability-initiated — and re-triggers each attack.
   const controllerBaseId = GetPlayer(game, attacker.controller).base.cardId;
   if (
-    FORCE_ON_ATTACK_BASES.has(controllerBaseId) &&
+    FORCE_ON_ATTACK_BASES.has(controllerBaseId) && !NameBlanked(game, controllerBaseId, attacker.controller) &&
     TraitContains(attacker.cardId, "Force", attacker.controller, attacker.playId)
   ) {
     CreateForceToken(attacker.controller, log, controllerBaseId);
@@ -5612,7 +5615,7 @@ function resolveAttack(
     // down to 0 (HMW_088 Numa, LOF_220 Shien Flurry) — in both cases the Shield stays, as it does
     // for counter-damage above.
     const noInstance = attackerDefeatedFirst || effectiveAtkPower === 0;
-    const shieldIdx = attackerUnpreventable || noInstance ? -1 : defender.upgrades.findIndex(u => u.cardId === "SOR_T02");
+    const shieldIdx = attackerUnpreventable || noInstance ? -1 : defender.upgrades.findIndex(u => u.cardId === "SOR_T02" && !UpgradeBlanked(game, u, defender));
     if (noInstance) {
       // No combat damage to the defender.
     } else if (shieldIdx !== -1) {
@@ -7792,7 +7795,7 @@ function queueUnitEntryTriggers(
   queueLeia115Reactions(game, player, cardId, unit.playId, nested);
   // HMW_216 Insurgent Camp (on your base) — "When you play a unit with 3 or less power: You may defeat this upgrade.
   // If you do, ready that unit."
-  if ((GetPlayer(game, player).base.upgrades ?? []).some(u => u.cardId === "HMW_216") && Unit.FromInterface(unit).CurrentPower() <= 3) {
+  if (LiveBaseUpgrades(game, player).some(u => u.cardId === "HMW_216") && Unit.FromInterface(unit).CurrentPower() <= 3) {
     game.triggerBag.push({ triggerType: "card-played-reaction", cardId: "HMW_216", fromPlayer: player, playId: unit.playId, nested });
   }
   // LOF_087 Eighth Brother — "When you play another unit: You may use the Force. If you do, give a unit
@@ -8738,7 +8741,7 @@ function playCardFromHand(
   const minCost = exploitAmt > 0 ? Math.max(0, fullCost - exploitAmt * 2) : fullCost;
 
   // --- Piloting branch (checked before the unit affordability guard) ---
-  const pilotBase = PilotingCost(cardId);
+  const pilotBase = NameBlanked(game, cardId, player) ? -1 : PilotingCost(cardId);
   if (pilotBase >= 0) {
     const pilotCost = Math.max(0, pilotPlayCost(game, player, cardId) - costDelta);
     const eligibleVehicles = PilotingEligibleVehicles(game, player, cardId);
@@ -9100,6 +9103,8 @@ function performSmugglePlay(
     return { response: invalidResponse(`${CardTitle("SHD_036")} needs a friendly unit to damage.`), pending: null, stateChanged: false };
 
   const { cardId } = resource;
+  if (regionalGovernorBlocks(game, player, cardId))
+    return { response: invalidResponse(`${CardTitle(cardId)} can't be played.`), pending: null, stateChanged: false };
   const wasReady = resource.ready;
 
   const idx = p.resources.findIndex(r => r.playId === playId);
@@ -9367,6 +9372,8 @@ function handleBaseLimitedAction(game: GameState, log: string[], player: PlayerI
 
 function handleBaseEpicAction(game: GameState, log: string[], player: PlayerId): HandlerResult {
   const base = GetPlayer(game, player).base;
+  if (NameBlanked(game, base.cardId, player))
+    return { response: invalidResponse(`${CardTitle(base.cardId)} has lost its abilities.`), pending: null, stateChanged: false };
   if (BASE_LIMITED_ACTION_USES[base.cardId] !== undefined) {
     return handleBaseLimitedAction(game, log, player);
   }
@@ -14416,6 +14423,11 @@ function applyAbilityOptionEffect(
     const units = GetAllUnits(game).map(u => u.playId);
     return units.length === 0 ? pending.continuation ?? null : mandatoryTarget("TWI_210", pending.player!, units, pending.continuation);
   }
+  if (pending.cardId === "TWI_068_draw") {
+    RevealFromHand(game, pending.player!, "TWI_068");
+    DrawCardForPlayer(game, log, pending.player!);
+    return pending.continuation ?? null;
+  }
   if (pending.cardId === "ASH_110") {
     const self = GetUnitByPlayId(game, pending.sourcePlayId ?? "");
     if (!self) return pending.continuation ?? null;
@@ -17119,7 +17131,7 @@ function whenAttackedOffer(game: GameState, next: ResolveAttackPending): Pending
   let own: PendingResolution | null = whenAttackedOwnAbility(game, next, defender);
   // ASH_210 DDC Defender — "On Defense: You may deal 1 damage to a unit in this unit's arena and exhaust it."
   if (!next.defenderUpgradesOffered) {
-    const copies = defender.upgrades.filter(u => u.cardId === "ASH_210").length;
+    const copies = defender.upgrades.filter(u => u.cardId === "ASH_210" && !UpgradeBlanked(game, u, defender)).length;
     const arena = UnitArenaOf(game, defender.playId);
     for (let i = 0; i < copies; i++) {
       const rest: PendingResolution = own ?? { ...next, whenAttackedOffered: true, defenderUpgradesOffered: true };
@@ -17698,9 +17710,16 @@ function resolveStartOfRegroup(game: GameState, log: string[], delayedDefeatPlay
     commandeerChain = defeatUpgradeAnywhere(game, log, marker.targetPlayId!, "Salvaged Materials", commandeerChain);
   }
   game.currentEffects = game.currentEffects.filter(e => e.cardId !== "LAW_245_defeat");
+  // TWI_068 Foresight — "When the regroup phase starts (before drawing cards): Name a card…"
+  for (const unit of GetAllUnits(game)) {
+    for (const foresight of unit.upgrades.filter(u => u.cardId === "TWI_068" && !UpgradeBlanked(game, u, unit))) {
+      if (GetPlayer(game, unit.controller as PlayerId).deck.length === 0) continue;
+      commandeerChain = nameACard(foresight.cardId, unit.controller as PlayerId, unit.playId, "If it's the top card of your deck you may draw it.", commandeerChain);
+    }
+  }
   // HMW_160 Noxious Refinery (on a base) — reveal the top card; Aggression deals 1 damage to an enemy unit.
   for (const player of [1, 2] as PlayerId[]) {
-    for (const upgrade of (GetPlayer(game, player).base.upgrades ?? []).filter(u => u.cardId === "HMW_160")) {
+    for (const upgrade of LiveBaseUpgrades(game, player).filter(u => u.cardId === "HMW_160")) {
       const top = GetPlayer(game, player).deck.at(-1);
       const foes = GetUnitsForPlayer(GetOtherPlayer(player)).map(u => u.playId);
       if (!top) continue;
@@ -17837,7 +17856,7 @@ function advanceTurn(game: GameState, log: string[], wasPass: boolean): PendingR
 function getAffordablePlotPlayIds(game: GameState, player: PlayerId, pendingDiscount = 0): string[] {
   const ready = GetPlayer(game, player).resources.filter(r => r.ready).length;
   return GetPlayer(game, player).resources
-    .filter(r => HasPlot(r.cardId) && ready >= plotPlayCost(game, player, r.cardId, pendingDiscount))
+    .filter(r => HasPlot(r.cardId) && !NameBlanked(game, r.cardId, player) && !regionalGovernorBlocks(game, player, r.cardId) && ready >= plotPlayCost(game, player, r.cardId, pendingDiscount))
     .map(r => r.playId);
 }
 
@@ -20752,6 +20771,46 @@ function applyEventTarget(pending: AbilityTargetPending, gs: GameState, log: str
   }
 }
 
+/** The answer to a "name a card" prompt; `named` is the title. */
+function applyNamedCard(pending: AbilityTargetPending, gs: GameState, log: string[], named: string): PendingResolution | null {
+  const next = pending.continuation ?? null;
+  const player = pending.player!;
+  const foe = GetOtherPlayer(player);
+  const source = pending.sourcePlayId ? GetUnitByPlayId(gs, pending.sourcePlayId) : null;
+  log.push(`${CardTitle(pending.cardId)}: named "${named}".`);
+  switch (pending.cardId) {
+    case "ASH_077":
+    case "SEC_046":
+    case "SHD_202":
+      if (source) source.namedCardTitle = named;
+      return next;
+    case "LAW_243":
+      gs.currentEffects.push({ cardId: `${NAMED_THIS_PHASE}|${named}`, duration: "Phase", affectedPlayer: player });
+      return next;
+    case "LOF_204": {
+      const [discarded] = DiscardFromTopOfDeck(gs, foe, 1, log, "LOF_204");
+      if (source && discarded && CardTitle(discarded) === named) GivePowerMod("LOF_204", Unit.FromInterface(source), 4, "ForAttack", log);
+      return next;
+    }
+    case "SEC_260": {
+      const hand = GetPlayer(gs, foe).hand;
+      RevealFromHand(gs, foe, "SEC_260");
+      const copies = hand.filter(c => CardTitle(c.cardId) === named).length;
+      if (source && copies > 0) GiveExperienceTokens(gs, source, copies, log, player, "SEC_260");
+      return next;
+    }
+    case "TWI_068": { // Foresight — look at your top card; if it's the named one you may reveal and draw it.
+      const top = GetPlayer(gs, player).deck.at(-1);
+      if (!top) return next;
+      return CardTitle(top.cardId) === named
+        ? { type: "ability-option", cardId: "TWI_068_draw", player, helperText: `The top card is ${named}. Reveal and draw it?`, yesLabel: "Draw", noLabel: "Leave it", onYes: null, continuation: next }
+        : { type: "view-cards", cardId: "TWI_068", player, helperText: "The top card of your deck.", cards: [top.cardId], viewedPlayer: player, continuation: next };
+    }
+    default: return next;
+  }
+}
+const NAMING_CARDS = new Set(["ASH_077", "SEC_046", "SHD_202", "LAW_243", "LOF_204", "SEC_260", "TWI_068"]);
+
 function applyRestrictionTarget(pending: AbilityTargetPending, gs: GameState, log: string[], targetPlayId?: string): PendingResolution | null {
   const next = pending.continuation ?? null;
   const player = pending.player!;
@@ -20937,6 +20996,9 @@ function applyAbilityEffect(
   const game = GetGame();
   if(!game) throw new Error("Game not found in applyAbilityEffect.");
 
+  if (NAMING_CARDS.has(pending.cardId)) {
+    return applyNamedCard(pending, game.currentGameState, game.gameLog, CardTitle(targetPlayId!) || targetPlayId!);
+  }
   if (pending.cardId === "TS26_15" || pending.cardId === "TWI_210" || pending.cardId === "HMW_188") {
     const gs = game.currentGameState;
     const target = targetPlayId ? GetUnitByPlayId(gs, targetPlayId) : null;
@@ -30325,7 +30387,7 @@ function checkStartOfActionPhase(gs: GameState, log: string[] = []): PendingReso
   // HMW_147 Beast Lair (on a base) — "When the action phase starts: You may discard a card… create a Beast token."
   for (const player of [2, 1] as PlayerId[]) {
     const p = GetPlayer(gs, player);
-    for (const lair of (p.base.upgrades ?? []).filter(u => u.cardId === "HMW_147")) {
+    for (const lair of LiveBaseUpgrades(gs, player).filter(u => u.cardId === "HMW_147")) {
       if (p.hand.length === 0) continue;
       chain = { type: "choose-one", cardId: lair.cardId, player, continuation: chain,
         options: [{ id: "skip", label: "Skip" }, ...p.hand.map((c, i) => ({ id: String(i), label: `Discard ${CardTitle(c.cardId)}` }))] };

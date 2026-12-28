@@ -1,3 +1,4 @@
+import { UpgradeBlanked } from "@/server/engine/named-cards";
 import { PlayerId } from "@/lib/engine/core-models";
 import { UnitTitle, GetCurrentEffectsForPlayer, GetGame, GetPlayIdForUniqueUnitInPlay, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, InitiativePlayer, IsCoordinateActive, NumberOfUnitsInArena, PlayerControlsCardWithTrait, PlayerHasUnitInPlayWithMinimumPower, PlayerHasUnitWithAspectInPlay, PlayerHasUnitWithTraitInPlay, TraitContains , ImperialUnitInDiscardHasKeyword, GetBaseDamage, KeywordsRemoved } from "@/server/engine/core-functions";
 import { CardAspects } from "@/server/engine/card-db/generated";
@@ -89,6 +90,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
     const upgrades = unit.upgrades;
     for(const u of upgrades)
     {
+      if (UpgradeBlanked(GetGame()?.currentGameState, u, unit)) continue;
       switch(u.cardId) {
         case "SOR_057"://Protector
         case "TWI_071"://Unshakeable Will

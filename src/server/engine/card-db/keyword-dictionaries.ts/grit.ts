@@ -1,3 +1,5 @@
+import { UpgradeBlanked } from "@/server/engine/named-cards";
+import { GetGame } from "@/server/engine/core-functions";
 import { GetGameState, GetPlayer, GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, TraitContains , ImperialUnitInDiscardHasKeyword, KeywordsRemoved } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import { SupportGrantedCardId } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
@@ -33,6 +35,7 @@ export function HasGrit(cardId: string, playId?: string, player?: PlayerId, isRe
     )) return true;
     const upgrades = unit.upgrades;
     for(const u of upgrades) {
+      if (UpgradeBlanked(GetGame()?.currentGameState, u, unit)) continue;
       switch(u.cardId) {
         case "JTL_001"://Asajj - I Work Alone
         case "JTL_034"://Interceptor Ace

@@ -1,3 +1,4 @@
+import { LiveBaseUpgrades, TitleBlanked, UpgradeBlanked } from "@/server/engine/named-cards";
 import { CardArena, CardAspects, CardCost, CardHp, CardIsUnique, CardPower, CardSubtitle, CardText, CardTitle, CardTraits, CardType, CardType2, GetAllCardIds } from "@/server/engine/card-db/generated";
 import { LeaderBackSideOf, LeaderFrontAspectsOf, LeaderUnitSideOf } from "@/server/engine/card-db/double-sided-leaders";
 import { SupportGrantedCardId } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
@@ -87,7 +88,7 @@ export function GetCardInPlay(playId: string, player?: PlayerId): CardInPlay | n
  */
 export function UsableCreditTokens(gs: GameState, player: PlayerId): number {
   const held = (player === 1 ? gs.player1 : gs.player2).supplemental.creditTokens ?? 0;
-  if (held === 0) return 0;
+  if (held === 0 || TitleBlanked(gs, "Credit", player)) return 0;
   const foe = player === 1 ? gs.player2 : gs.player1;
   const silenced = [...foe.groundArena, ...foe.spaceArena]
     .some(u => u.cardId === "LAW_117" && !Unit.FromInterface(u).LostAbilities());
@@ -1681,7 +1682,7 @@ export function QueueUnitEnteredPlayReaction(gs: GameState, unit: UnitInterface)
   if ((CardArena(unit.cardId) ?? "Ground") !== "Ground") return;
   const nested = gs.triggerBag.length > 0;
   for (const player of [1, 2] as PlayerId[]) {
-    const hasTrap = (GetPlayer(gs, player).base.upgrades ?? []).some(u => u.cardId === "HMW_171");
+    const hasTrap = LiveBaseUpgrades(gs, player).some(u => u.cardId === "HMW_171");
     if (!hasTrap) continue;
     gs.triggerBag.push({
       triggerType: "unit-entered-play",
@@ -2955,6 +2956,7 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "LAW_006": //Vel Sartha (deployed) — On Attack: may give an Experience token; opponent gets a Credit
     case "LAW_012": //Sebulba (deployed) — On Attack: discard a card from your deck
     case "HMW_188": //Giant Gorax — On Attack: with an Endor base, the opponent chooses their loss
+    case "LOF_204": //Zuckuss — On Attack: name a card, then discard the top of the defender's deck
     case "IC27_049": //Dexter Jettster — On Attack: pay 1, look at 3 and reorder
     case "LAW_016": //The Client (deployed) — On Attack: exhaust an enemy if you created a token
     case "LAW_216": //Jabba's Rancor — On Attack: the opponent picks a unit you may deal 7 to
@@ -3242,6 +3244,11 @@ export function EffectGrantsOnAttack(cardId: string): boolean {
 }
 
 export function UpgradeGrantsOnAttack(cardId: string, player?: PlayerId, playId?: string): boolean {
+  if (playId) { // SEC_046: a named upgrade grants nothing.
+    const gs = GetGame()?.currentGameState;
+    const host = AllUnits().find(u => u.upgrades.some(x => x.playId === playId));
+    if (host && UpgradeBlanked(gs, host.upgrades.find(x => x.playId === playId)!, host)) return false;
+  }
   if (player && playId) {
     //for conditional on-attack abilities granted by upgrades
 
@@ -4116,7 +4123,7 @@ export function DealDamageToUnit(gs: GameState, cardId: string, targetPlayId: st
   if (!unpreventable) amount = ApplyDamagePrevention(gs, targetPlayId, amount, withLog);
   if (amount <= 0) return;
   // Shield token absorbs the entire instance of damage: prevent it and defeat one Shield token.
-  const shieldIdx = unpreventable ? -1 : target.upgrades.findIndex(u => u.cardId === "SOR_T02");
+  const shieldIdx = unpreventable ? -1 : target.upgrades.findIndex(u => u.cardId === "SOR_T02" && !UpgradeBlanked(gs, u, target));
   if (shieldIdx !== -1) {
     MarkUpgradeDefeated(gs, target.upgrades[shieldIdx].controller as PlayerId);
     target.upgrades.splice(shieldIdx, 1);

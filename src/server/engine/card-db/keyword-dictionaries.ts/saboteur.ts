@@ -1,3 +1,5 @@
+import { UpgradeBlanked } from "@/server/engine/named-cards";
+import { GetGame } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import { BaseHasTrait, BD1GrantActive, GetCurrentEffectsForPlayer, GetHand, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, IsCoordinateActive, PlayerHasUnitWithTraitInPlay, TraitContains, UnitWasDefeatedThisPhase , ImperialUnitInDiscardHasKeyword, KeywordsRemoved } from "@/server/engine/core-functions";
 import { CardTitle } from "@/server/engine/card-db/generated";
@@ -45,6 +47,7 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
     const upgrades = unit.upgrades;
     for(const u of upgrades)
     {
+      if (UpgradeBlanked(GetGame()?.currentGameState, u, unit)) continue;
       switch(u.cardId) {
         case "IC27_133": // reprint of SOR_166
         case "SOR_166"://Infiltrator's Skill

@@ -1,3 +1,5 @@
+import { UpgradeBlanked } from "@/server/engine/named-cards";
+import { GetGame } from "@/server/engine/core-functions";
 import { GetUnitInPlay, KeywordsRemoved } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 
@@ -10,6 +12,7 @@ export function HasCoordinate(cardId: string, playId?: string, player?: PlayerId
     if (unit.LostAbilities()) return false;
     const upgrades = unit.upgrades;
     for (const u of upgrades) {
+      if (UpgradeBlanked(GetGame()?.currentGameState, u, unit)) continue;
       if(u.cardId === "TWI_051") return true;//For the republic
     }
   }

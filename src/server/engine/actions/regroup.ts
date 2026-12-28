@@ -1,3 +1,4 @@
+import { LiveBaseUpgrades } from "@/server/engine/named-cards";
 import { HealUnit } from "@/server/engine/core-functions";
 import type { GameState, PlayerState } from "@/lib/engine/game";
 import type { PlayerId } from "@/lib/engine/core-models";
@@ -45,8 +46,7 @@ const REGROUP_START_BASE_UPGRADES: Record<string, { draw: number; selfDamage: nu
 /** Fires every "when the regroup phase starts" ability granted to a base by a Fortify upgrade. */
 function resolveRegroupStartBaseAbilities(gs: GameState, log: string[]): void {
   for (const player of [1, 2] as PlayerId[]) {
-    const base = ps(gs, player).base;
-    for (const upg of base.upgrades ?? []) {
+    for (const upg of LiveBaseUpgrades(gs, player)) {
       const rule = REGROUP_START_BASE_UPGRADES[upg.cardId];
       if (!rule) continue;
       for (let i = 0; i < rule.draw; i++) DrawCardForPlayer(gs, log, player);

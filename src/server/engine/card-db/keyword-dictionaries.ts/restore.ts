@@ -1,3 +1,4 @@
+import { UpgradeBlanked } from "@/server/engine/named-cards";
 import { FigureOfUnityGrants, KeywordsRemoved } from "@/server/engine/core-functions";
 import { GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, InitiativePlayer, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerHasUnitWithTraitInPlay, TraitContains, GetGame, GetPlayer } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
@@ -71,6 +72,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     if (!unit) throw new Error("Unit not found for given playId and player in RestoreAmount");
     const upgrades = unit.upgrades;
     for(const u of upgrades) {
+      if (UpgradeBlanked(GetGame()?.currentGameState, u, unit)) continue;
       const upgradeCardID = u.cardId;
       switch(upgradeCardID) {
         case "TS26_37": amount += 1; break; // Abandoned the Order

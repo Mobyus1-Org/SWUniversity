@@ -1,3 +1,5 @@
+import { LiveBaseUpgrades } from "@/server/engine/named-cards";
+import { UpgradeBlanked } from "@/server/engine/named-cards";
 import { FigureOfUnityGrants, KeywordsRemoved } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import type { GameState } from "@/lib/engine/game";
@@ -21,14 +23,14 @@ function friendlyCommandIconCount(gs: GameState, player: PlayerId): number {
     total += icons(unit.cardId);
     for (const upg of unit.upgrades) total += icons(upg.cardId);
   }
-  total += (GetPlayer(gs, player).base.upgrades ?? []).reduce((n, upg) => n + icons(upg.cardId), 0);
+  total += LiveBaseUpgrades(gs, player).reduce((n, upg) => n + icons(upg.cardId), 0);
   return total;
 }
 
 /** Raid granted by an upgrade attached to this player's BASE (HMW_126 Verdant Fortress). */
 function raidFromBaseUpgrades(gs: GameState, player: PlayerId): number {
   let amount = 0;
-  for (const upg of GetPlayer(gs, player).base.upgrades ?? []) {
+  for (const upg of LiveBaseUpgrades(gs, player)) {
     switch (upg.cardId) {
       case "HMW_126": // Verdant Fortress — "Attached base gains: Friendly units gain Raid 1."
         amount += 1;
@@ -130,6 +132,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     }
     const upgrades = unit.upgrades;
     for(const u of upgrades) {
+      if (UpgradeBlanked(GetGame()?.currentGameState, u, unit)) continue;
       switch(u.cardId) {
         case "TWI_169"://Clone Cohort
           amount += 2;
