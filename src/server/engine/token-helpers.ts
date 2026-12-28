@@ -1,3 +1,5 @@
+import { GetGame } from "@/server/engine/core-functions";
+import { MarkTokenCreated, MarkUpgradeDefeated } from "@/server/engine/core-functions";
 import { HasAmbush } from "@/server/engine/card-db/keyword-dictionaries.ts/ambush";
 import { CardArena, CardTitle } from "@/server/engine/card-db/generated";
 import { Unit } from "@/server/engine/unit";
@@ -23,6 +25,7 @@ export function GiveTokenUpgrade(
   tokenCardId: string,
   giver: PlayerId,
 ): CardInPlay {
+  MarkTokenCreated(game, giver);
   const token: CardInPlay = {
     cardId: tokenCardId,
     playId: String(game.nextPlayId++),
@@ -103,6 +106,7 @@ export function RecordEnteredPlay(game: GameState, entry: EnteredPlayEntry, game
 
 function spawnToken(game: GameState, player: PlayerId, cardId: string, gameLog: string[]): Unit {
   const playId = String(game.nextPlayId++);
+  MarkTokenCreated(game, player);
   const unit = Unit.FromInterface({
     cardId,
     playId,
@@ -298,6 +302,8 @@ export function DefeatAdvantageTokensAfterCombat(
     const before = unit.upgrades.length;
     unit.upgrades = unit.upgrades.filter(u => u.cardId !== ADVANTAGE_TOKEN);
     const defeated = before - unit.upgrades.length;
+    const gs = GetGame()?.currentGameState;
+    if (gs && defeated > 0) MarkUpgradeDefeated(gs, unit.controller as PlayerId);
     if (defeated > 0) {
       gameLog.push(`${defeated} Advantage token${defeated > 1 ? "s" : ""} on ${CardTitle(unit.cardId)} defeated after combat.`);
     }
@@ -325,6 +331,7 @@ export function DefeatCreditTokens(game: GameState, player: PlayerId, count: num
 export function CreateCreditToken(game: GameState, player: PlayerId, gameLog: string[], fromCardId?: string): void {
   const pState = player === 1 ? game.player1 : game.player2;
   pState.supplemental.creditTokens = (pState.supplemental.creditTokens ?? 0) + 1;
+  MarkTokenCreated(game, player);
 
   if (fromCardId) {
     gameLog.push(`${CardTitle(fromCardId)}: created a Credit token.`);

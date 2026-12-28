@@ -1,3 +1,4 @@
+import { theClientExhaust, vizagoReveal } from "@/server/engine/actions/priority-phase";
 import { EnemyNonLeadersThatAttackedBase } from "@/server/engine/core-functions";
 import { CardTraits } from "@/server/engine/card-db/generated";
 import { buildDiscardThreeReturn, buildLookThreeDiscard } from "@/server/engine/actions/deck-look";
@@ -207,6 +208,13 @@ function resolveUpgradeOnAttack(
   continuation: ResolveAttackPending,
 ): PendingResolution | null {
   switch (upgrade.cardId) {
+    case "LAW_125": { // Watchful — look at the top card of a deck.
+      const gs125 = GetGame()?.currentGameState;
+      if (!gs125) return continuation;
+      const options = ([1, 2] as const).filter(p => (p === 1 ? gs125.player1 : gs125.player2).deck.length > 0)
+        .map(p => ({ id: String(p), label: p === attacker.controller ? "Your deck" : "Opponent's deck" }));
+      return options.length === 0 ? continuation : { type: "choose-one", cardId: "LAW_125", player: attacker.controller, options, continuation };
+    }
     case "SEC_038": { // Condemn — "On Attack: The defending player may disclose [Vigilance,
                       // Villainy]. If they do, this unit gets –6/–0 for this attack." Each Condemn
                       // grants its own. Not offered when that player can't disclose both.
@@ -751,6 +759,35 @@ function resolveInnateOnAttack(
   continuation: ResolveAttackPending,
 ): PendingResolution | null {
   switch (sourceCardId) {
+    case "IC27_049": { // Dexter Jettster
+      return optionalPayResource("IC27_049", attacker.controller, "Pay 1 resource to look at the top 3 cards?", { continuation }) ?? continuation;
+    }
+    case "LAW_016": // The Client (deployed)
+      return theClientExhaust(attacker.controller, continuation) ?? continuation;
+    case "LAW_216": { // Jabba's Rancor — the opponent chooses a ground unit they control.
+      const foe = attacker.controller === 1 ? 2 : 1;
+      const gs216 = GetGame()?.currentGameState;
+      const theirs = gs216 ? (foe === 1 ? gs216.player1 : gs216.player2).groundArena.map(u => u.playId) : [];
+      return theirs.length === 0 ? continuation
+        : { ...mandatoryTarget("LAW_216", foe, theirs, continuation), helperText: "Choose one of your ground units.", sourcePlayId: attacker.playId };
+    }
+    case "SEC_133": { // Syril Karn
+      const needs = ["Aggression", "Aggression", "Villainy"];
+      return !CanDisclose(attacker.controller, needs) ? continuation
+        : { type: "ability-option", cardId: "SEC_133", player: attacker.controller, helperText: "Disclose AggressionAggressionVillainy?", yesLabel: "Disclose", noLabel: "Skip",
+          onYes: { type: "play-from-hand", cardId: "SEC_133", player: attacker.controller, discloseNeeds: needs, continuation }, continuation };
+    }
+    case "SEC_218": { // Cikatro Vizago
+      const gs218 = GetGame()?.currentGameState;
+      return gs218 ? vizagoReveal(gs218, GetGame()!.gameLog, attacker.controller, continuation) : continuation;
+    }
+    case "SEC_220": { // Hired Slicer — which deck to reveal from.
+      const gs220 = GetGame()?.currentGameState;
+      if (!gs220) return continuation;
+      const options = ([1, 2] as const).filter(p => (p === 1 ? gs220.player1 : gs220.player2).deck.length > 0)
+        .map(p => ({ id: String(p), label: p === attacker.controller ? "Your deck" : "Opponent's deck" }));
+      return options.length === 0 ? continuation : { type: "choose-one", cardId: "SEC_220", player: attacker.controller, options, continuation };
+    }
     case "LAW_152": { // C-3PO — "another non-leader unit that shares a Trait with a friendly leader."
       const game152 = GetGame();
       if (!game152) return continuation;

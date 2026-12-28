@@ -311,6 +311,14 @@ function resolveOwnWhenDefeated(
           yesLabel: "Resource", noLabel: "Skip", continuation: null,
           onYes: { type: "discard-from-hand", targetPlayer: player, count: 1, resourceInstead: "HMW_044", thenResourceTopCard: true, continuation: null } };
     }
+    case "TS26_26": { // Mother Talzin — look at an opponent's hand and discard a card from it.
+      const gs26 = GetGame()?.currentGameState;
+      const foe26 = player === 1 ? 2 : 1;
+      return !gs26 || (foe26 === 1 ? gs26.player1 : gs26.player2).hand.length === 0 ? null
+        : { type: "peek-hand", peekingPlayer: player, targetPlayer: foe26, mustDiscard: true, thenDrawForTarget: true, thenGrantUnitPlay: "TS26_26", continuation: null };
+    }
+    case "LOF_117": // Sifo-Dyas — Clone units with combined cost 4 or less from the top 8, playable free.
+      return searchDeck("LOF_117", player, 8, "discard", { filter: { type: "Unit", trait: "Clone" }, maxCombinedCost: 4, freePlayFromDiscard: true });
     case "LOF_115": // Dagoyan Master — "When Defeated: You may use the Force." The search follows a Yes.
       return HasTheForce(player) ? { type: "ability-option", cardId: "LOF_115", player, helperText: "Use the Force to search for a Force unit?",
         yesLabel: "Use the Force", noLabel: "Skip", onYes: null, continuation: null } : null;

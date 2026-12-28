@@ -16,6 +16,11 @@ export function resolveWhenDeployed(
   const game = GetGame();
   if (!game) throw new Error("Game not found in resolveWhenDeployed");
   switch (cardId) {
+    case "LAW_018": { // Lando Calrissian — "You may defeat a friendly Credit token. If you do, create 3."
+      const pState = player === 1 ? game.currentGameState.player1 : game.currentGameState.player2;
+      return (pState.supplemental.creditTokens ?? 0) < 1 ? null : { type: "ability-option", cardId: "LAW_018_deployed", player,
+        helperText: "Defeat a Credit token to create 3?", yesLabel: "Defeat", noLabel: "Skip", onYes: null, continuation: null };
+    }
     case "LAW_010": { // Leia Organa — "When Deployed: Choose a unit. Give an Experience token to
                       // that unit for each different aspect among units you control."
       const units010 = [

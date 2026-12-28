@@ -299,6 +299,8 @@ export interface ResolveAttackPending {
    * been offered for this attack; like Wicket, it is consulted at both hand-offs to combat.
    */
   whenAttackedOffered?: boolean;
+  /** ASH_210 DDC Defender's On Defense offer has been made for this attack. */
+  defenderUpgradesOffered?: boolean;
   /** SEC_052 Diplomatic Immunity's disclose has been offered for this attack. */
   immunityOffered?: boolean;
   /**
@@ -343,6 +345,8 @@ export interface OnAttackOrderPending {
 
 /** Waiting for the player to choose a unit to attach a played upgrade to. */
 export interface UpgradeTargetPending {
+  /** LAW_245 Salvaged Materials: defeat the attached upgrade at the start of the next regroup phase. */
+  defeatAtRegroup?: boolean;
   type: "upgrade-target";
   upgradeCardId: string;
   player: PlayerId;
@@ -804,6 +808,10 @@ export interface DeckSearchPending {
    * their discard pile for free (SHD_115 Cobb Vanth).
    */
   freePlayFromDiscard?: boolean;
+  /** TWI_201 Aid from the Innocent: the discarded cards may be played this phase for this much less. */
+  discardPlayDiscount?: number;
+  /** ASH_090 Reforge: the unit the found upgrade is played on. */
+  hostPlayId?: string;
   continuation?: PendingResolution | null;
 }
 
@@ -1010,6 +1018,8 @@ export interface PeekHandPending {
   optionalDiscard?: boolean;
   /** "If you do, they draw a card" — the peeked player draws after a card is actually discarded. */
   thenDrawForTarget?: boolean;
+  /** TS26_26 Mother Talzin: a discarded unit may be played by the peeker this phase, ignoring aspect penalties. */
+  thenGrantUnitPlay?: string;
   continuation: PendingResolution | null;
 }
 

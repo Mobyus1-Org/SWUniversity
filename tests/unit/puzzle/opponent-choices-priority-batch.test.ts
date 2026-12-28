@@ -135,3 +135,15 @@ describe("HMW_196 Qimir — P2's, defeated by the solver", () => {
     expect(tokensOn(gs.player1.groundArena[0])).toEqual([Cards.units.token.weakness]);
   });
 });
+
+describe("2026-12-28 batch: choices handed to P2", () => {
+  it("P2 picks the sturdiest unit for Jabba's Rancor, and the solver decides the damage", () => {
+    const ctx = ctxFor({ p1Hand: [], p1Ground: [{ cardId: Cards.units.law.jabbasRancor }], p2Ground: [{ cardId: MARINE }, { cardId: CSF }] });
+    const attacker = ctx.game!.currentGameState.player1.groundArena[0].playId;
+    let result = send(ctx, "initiate-attack", { playId: attacker });
+    result = send(result.context, "choose-target", { targetZones: ["Base"], targetPlayers: [2] });
+    expect(result.context.pending).toMatchObject({ type: "ability-option", cardId: "LAW_216_deal", player: 1 });
+    expect((result.context.pending as { sourcePlayId: string }).sourcePlayId)
+      .toBe(result.context.game!.currentGameState.player2.groundArena[1].playId);
+  });
+});

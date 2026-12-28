@@ -103,6 +103,11 @@ function controlsCardWithTitle(game: GameState, player: PlayerId, title: string)
 }
 
 export function aspectPenalty(game: GameState, player: PlayerId, cardId: string, opts: { asPilot?: boolean } = {}): number {
+  // ASH_212 Peli Motto — "Ignore the aspect penalties of the first non-unit card you play each phase."
+  if (CardType(cardId) !== "Unit" && CardType(cardId) !== "Leader"
+      && !game.roundState.cardsPlayedThisPhase.some(c => c.fromPlayer === player && CardType(c.cardId) !== "Unit")
+      && (player === 1 ? [...game.player1.groundArena, ...game.player1.spaceArena] : [...game.player2.groundArena, ...game.player2.spaceArena])
+        .some(u => u.cardId === "ASH_212" && !Unit.FromInterface(u).LostAbilities())) return 0;
   // Leader waivers (Hera / Nala Se): matching trait → no aspect penalty.
   if (leaderWaivesAspectPenalty(game, player, cardId, !!opts.asPilot)) return 0;
 
@@ -179,6 +184,16 @@ export function HostDependentUpgradeCost(
   cardId: string,
 ): { full: number; waived: number; waivedHostPlayIds: string[] } | null {
   if (CardType(cardId) !== "Upgrade") return null;
+  // ASH_075 Pit Droid Team — "The first upgrade you play on another friendly unit each phase costs 1 less."
+  const own075 = player === 1 ? [...game.player1.groundArena, ...game.player1.spaceArena] : [...game.player2.groundArena, ...game.player2.spaceArena];
+  if (own075.some(u => u.cardId === "ASH_075" && !Unit.FromInterface(u).LostAbilities())
+      && !game.currentEffects.some(e => e.cardId === "ASH_075_used" && e.affectedPlayer === player)) {
+    const droids = own075.filter(u => u.cardId === "ASH_075");
+    const eligible = UpgradeEligibleTargets(cardId, game, player)
+      .filter(id => own075.some(u => u.playId === id) && (droids.length > 1 || id !== droids[0].playId));
+    const full = playCost(game, player, cardId);
+    if (eligible.length > 0 && full > 0) return { full, waived: full - 1, waivedHostPlayIds: eligible };
+  }
   // TWI_236 Grievous's Wheel Bike — "While playing this upgrade on General Grievous, it costs 2
   // resources less to play." A host-dependent discount rather than a waived penalty.
   if (cardId === "TWI_236") {
@@ -232,11 +247,11 @@ export function DiscardCardFor(game: GameState, player: PlayerId, playId: string
  *     condition holds.
  * Pure over GameState, so the client asks it too (the discard pile's Play button).
  */
-export function DiscardPlayPermission(game: GameState, player: PlayerId, playId: string): { free: boolean; discount?: number } | null {
+export function DiscardPlayPermission(game: GameState, player: PlayerId, playId: string): { free: boolean; discount?: number; ignoreAspect?: boolean } | null {
   const card = DiscardCardFor(game, player, playId);
   if (!card) return null;
   const grant = game.roundState.discardPlayGrants.find(g => g.player === player && g.playId === playId);
-  if (grant) return grant.discount ? { free: grant.free, discount: grant.discount } : { free: grant.free };
+  if (grant) return { free: grant.free, ...(grant.discount ? { discount: grant.discount } : {}), ...(grant.ignoreAspect ? { ignoreAspect: true } : {}) };
   switch (card.cardId) {
     case "SHD_038": // Brutal Traditions — "Action: If an enemy unit was defeated this phase, play
                     // this upgrade from your discard pile (paying its cost)."
@@ -255,9 +270,10 @@ export function DiscardPlayPermission(game: GameState, player: PlayerId, playId:
 
 /** What playing `cardId` from the discard under `permission` costs: nothing if free, else the
  * normal cost less any granted discount (HMW_122 Boga), never below 0. */
-export function DiscardPlayCost(game: GameState, player: PlayerId, cardId: string, permission: { free: boolean; discount?: number }): number {
+export function DiscardPlayCost(game: GameState, player: PlayerId, cardId: string, permission: { free: boolean; discount?: number; ignoreAspect?: boolean }): number {
   if (permission.free) return 0;
-  return Math.max(0, playCost(game, player, cardId) - (permission.discount ?? 0));
+  const waived = permission.ignoreAspect ? aspectPenalty(game, player, cardId) : 0;
+  return Math.max(0, playCost(game, player, cardId) - (permission.discount ?? 0) - waived);
 }
 
 /** The cards `player` could play from their discard pile right now: permitted, affordable, and
@@ -809,6 +825,8 @@ function jtlConditionalSelfDiscount(game: GameState, player: PlayerId, cardId: s
     }
     case "LAW_179": // Fear and Dead Men — 1 less per card discarded from your hand this phase.
       return (game.roundState.cardsDiscardedThisPhase ?? []).filter(d => d.player === player && d.from === "Hand").length;
+    case "SEC_131": // Let's Talk — 3 less if a friendly unit left play this phase.
+      return game.roundState.cardsLeftPlayThisPhase.some(e => e.fromPlayer === player) ? 3 : 0;
     case "TS26_61": { // Encircle — 1 less for each friendly unit.
       const own = player === 1 ? game.player1 : game.player2;
       return own.groundArena.length + own.spaceArena.length;

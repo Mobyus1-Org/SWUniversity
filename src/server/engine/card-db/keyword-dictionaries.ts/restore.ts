@@ -73,6 +73,7 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     for(const u of upgrades) {
       const upgradeCardID = u.cardId;
       switch(upgradeCardID) {
+        case "TS26_37": amount += 1; break; // Abandoned the Order
         case "SOR_070": //Devotion
         case "HMW_096": //Devotion (HMW reprint)
           amount += 2;

@@ -368,7 +368,10 @@ export function GetCurrentEffectsForPlayer(player: PlayerId): CurrentEffect[] {
     return [];
   }
 
-  return game.currentGameState.currentEffects.filter(effect => effect.affectedPlayer === player);
+  // JTL_047 Admiral Yularen — his chosen keyword lasts only while he is in play (value = his playId).
+  return game.currentGameState.currentEffects.filter(effect => effect.affectedPlayer === player
+    && (!effect.cardId.startsWith("JTL_047_") || effect.value === undefined || game.currentGameState.player1.groundArena
+      .concat(game.currentGameState.player2.groundArena).some(u => u.playId === String(effect.value))));
 }
 
 export function SearchCurrentEffects(cardId: string, player?: PlayerId): CurrentEffect[] {
@@ -708,6 +711,9 @@ export function TraitContains(cardId: string, trait: string, player?: PlayerId, 
         case "LOF_054"://Exiled From The Force
           if(trait === "Force") return false;
           break;
+        case "TS26_37"://Abandoned the Order
+          if(trait === "Jedi") return false;
+          break;
         default: break;
       }
     }
@@ -822,6 +828,22 @@ export function HasTheForce(player: PlayerId) {
  * Idempotent: if the player already controls their Force token, the instruction is
  * ignored (CR 37.1). Passive/repeatable — callers may invoke it every time it triggers.
  */
+/** "If you created a token this phase" (LAW_016 The Client): units, upgrades, Credits and the Force. */
+export const TOKEN_CREATED_THIS_PHASE = "TOKEN_CREATED_THIS_PHASE";
+export function MarkTokenCreated(gs: GameState, player: PlayerId): void {
+  if (!gs.currentEffects.some(e => e.cardId === TOKEN_CREATED_THIS_PHASE && e.affectedPlayer === player)) {
+    gs.currentEffects.push({ cardId: TOKEN_CREATED_THIS_PHASE, duration: "Phase", affectedPlayer: player });
+  }
+}
+
+/** "If a friendly upgrade was defeated this phase" (ASH_039 Baylan Skoll). */
+export const UPGRADE_DEFEATED_THIS_PHASE = "UPGRADE_DEFEATED_THIS_PHASE";
+export function MarkUpgradeDefeated(gs: GameState, player: PlayerId): void {
+  if (!gs.currentEffects.some(e => e.cardId === UPGRADE_DEFEATED_THIS_PHASE && e.affectedPlayer === player)) {
+    gs.currentEffects.push({ cardId: UPGRADE_DEFEATED_THIS_PHASE, duration: "Phase", affectedPlayer: player });
+  }
+}
+
 export function CreateForceToken(player: PlayerId, gameLog: string[], fromCardId?: string): void {
   const game = GetGame();
   if (!game) return;
@@ -830,6 +852,7 @@ export function CreateForceToken(player: PlayerId, gameLog: string[], fromCardId
   if (playerObj.supplemental.forceToken === true) return; // already controls it — ignore
 
   playerObj.supplemental.forceToken = true;
+  MarkTokenCreated(game.currentGameState, player);
   if (fromCardId) {
     gameLog.push(`${CardTitle(fromCardId)}: Player ${player} created their Force token.`);
   } else {
@@ -1363,8 +1386,14 @@ export function buildMultiAttack(
   excludePlayId?: string,
 ): AbilityTargetPending | null {
   if (remaining <= 0) return null;
+  // SHD_145 Headhunting can't attack bases, so a unit with no enemy in its arena has nothing to attack.
+  const hasEnemyInArena = (playId: string) => {
+    const gs = GetGameState();
+    const arena = UnitArenaOf(gs, playId);
+    return GetUnitsForPlayer(player === 1 ? 2 : 1).some(e => UnitArenaOf(gs, e.playId) === arena);
+  };
   const eligible = GetUnitsForPlayer(player, true)
-    .filter(u => CanUnitAttack(u) && u.playId !== excludePlayId);
+    .filter(u => CanUnitAttack(u) && u.playId !== excludePlayId && (sourceCardId !== "SHD_145" || hasEnemyInArena(u.playId)));
   if (eligible.length === 0) return null;
   return {
     type: "ability-target",
@@ -1469,6 +1498,7 @@ function upgradeHasBespokeExit(cardId: string): boolean {
  * Shield Generator defeating itself inside DealDamageToBase) gets the same bookkeeping.
  */
 export function UpgradeLeavesPlay(game: GameState, upgrade: CardInPlay, log: string[]): void {
+  MarkUpgradeDefeated(game, (upgrade.controller ?? upgrade.owner) as PlayerId);
   if (upgradeHasBespokeExit(upgrade.cardId)) return;
 
   const owner = (upgrade.owner ?? upgrade.controller) as PlayerId;
@@ -1763,6 +1793,9 @@ export function DealDamageToBase(
  * Heals `amount` damage from a player's base, floored at 0. Shared by every card that
  * heals a base (Grassroots Resistance, Lost and Forgotten, …).
  */
+/** SEC_194: the player's latest action was an attack on a base. Cleared when they take another. */
+export const ATTACKED_BASE_LAST_ACTION = "ATTACKED_BASE_LAST_ACTION";
+
 /** "If a base was healed this phase" (TS26_38 Dooku's Solar Sailer). */
 export const BASE_HEALED_THIS_PHASE = "BASE_HEALED_THIS_PHASE";
 
@@ -2242,6 +2275,12 @@ export function CanUnitReady(
   )) {
     return false;
   }
+  // SEC_037 Cantwell Arrestor Cruiser — can't ready while the Cruiser (value = its playId) is in play.
+  if (gs.currentEffects.some(e => e.cardId === "SEC_037_no_ready" && e.targetPlayId === unit.playId
+      && [...gs.player1.spaceArena, ...gs.player2.spaceArena, ...gs.player1.groundArena, ...gs.player2.groundArena]
+        .some(u => u.playId === String(e.value)))) {
+    return false;
+  }
   // LOF_098 Leia Organa — "While this unit is in the space arena, she can't ready."
   const self = GetUnitByPlayId(gs, unit.playId);
   if (self?.cardId === "LOF_098" && UnitArenaOf(gs, unit.playId) === "Space" && !Unit.FromInterface(self).LostAbilities()) {
@@ -2490,9 +2529,11 @@ export function GrantPlayFromDiscardThisPhase(
   discount?: number,
   /** The card is in its OWNER's discard pile even when that is not `player`'s (JTL_221). */
   fromOwnerDiscard = false,
+  ignoreAspect = false,
 ): void {
   gs.roundState.discardPlayGrants.push({
     player, playId: discardPlayId, free, source,
+    ...(ignoreAspect ? { ignoreAspect: true } : {}),
     ...(discount ? { discount } : {}),
     ...(fromOwnerDiscard ? { fromOwnerDiscard: true } : {}),
   });
@@ -2871,6 +2912,12 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "IC27_008": //Princess Leia (deployed) — On Attack: draw, then a hand card to top/bottom of deck
     case "LAW_006": //Vel Sartha (deployed) — On Attack: may give an Experience token; opponent gets a Credit
     case "LAW_012": //Sebulba (deployed) — On Attack: discard a card from your deck
+    case "IC27_049": //Dexter Jettster — On Attack: pay 1, look at 3 and reorder
+    case "LAW_016": //The Client (deployed) — On Attack: exhaust an enemy if you created a token
+    case "LAW_216": //Jabba's Rancor — On Attack: the opponent picks a unit you may deal 7 to
+    case "SEC_133": //Syril Karn — On Attack: disclose, discard or 2 damage
+    case "SEC_218": //Cikatro Vizago — On Attack: draw the revealed card unless the opponent pays 1
+    case "SEC_220": //Hired Slicer — On Attack: reveal 2, may exhaust a unit sharing a Trait
     case "LAW_152": //C-3PO — On Attack: XP to a non-leader unit sharing a Trait with your leader
     case "HMW_041": //Keeper of Skara Nal — On Attack: discard 2 Keepers for +15/+0 and Overwhelm
     case "SHD_088": //Ephant Mon — On Attack: a friendly unit captures a unit that attacked your base
@@ -3185,6 +3232,7 @@ export function UpgradeGrantsOnAttack(cardId: string, player?: PlayerId, playId?
   }
 
   switch (cardId) {
+    case "LAW_125": //Watchful — grants "On Attack: look at the top card of a deck; may bottom it."
     case "JTL_008": //Wedge Antilles piloting — grants "On Attack: next Pilot card costs 1 less."
     case "JTL_046": //Paige Tico piloting — grants "On Attack: XP to this unit, then 1 damage to it."
     case "SEC_038": //Condemn — grants "On Attack: the defending player may disclose for –6/–0" while attacking
@@ -4027,6 +4075,7 @@ export function DealDamageToUnit(gs: GameState, cardId: string, targetPlayId: st
   // Shield token absorbs the entire instance of damage: prevent it and defeat one Shield token.
   const shieldIdx = unpreventable ? -1 : target.upgrades.findIndex(u => u.cardId === "SOR_T02");
   if (shieldIdx !== -1) {
+    MarkUpgradeDefeated(gs, target.upgrades[shieldIdx].controller as PlayerId);
     target.upgrades.splice(shieldIdx, 1);
     if (withLog) {
       withLog.push(`${CardTitle(target.cardId)}'s Shield token was defeated, preventing ${amount} damage.`);

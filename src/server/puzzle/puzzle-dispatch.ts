@@ -1063,6 +1063,41 @@ function resolveAutoOption(
     return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } };
   }
 
+  // Choices the second 2026-12-28 batch can hand to P2.
+  if (pending.type === "ability-option" && pending.player === 2) {
+    // LAW's Vizago / Lom Pyke: paying to deny the draw, and healing 5, are both bad news for the solver.
+    if (pending.cardId === "SEC_218" || pending.cardId === "TS26_51") {
+      return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+    }
+    // Syril Karn: discard only when the 2 damage would defeat the unit.
+    if (pending.cardId === "SEC_133_discard") {
+      const unit = [...gameState.player2.groundArena, ...gameState.player2.spaceArena].find(u => u.playId === pending.sourcePlayId);
+      const lethal = !!unit && Unit.FromInterface(unit).CurrentHP() <= 2;
+      return { dispatchType: "choose-option", dispatchData: { option: lethal ? "Yes" : "No" } };
+    }
+    if (pending.cardId === "ASH_210") {
+      return { dispatchType: "choose-option", dispatchData: { option: solverHasAnyUnit(gameState) ? "Yes" : "No" } };
+    }
+  }
+  if (pending.type === "ability-target" && pending.player === 2 && pending.cardId === "LAW_216") {
+    const target = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "soak") ?? pending.fromPlayIds[0];
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } };
+  }
+  if (pending.type === "ability-target" && pending.player === 2 && pending.cardId === "ASH_210") {
+    const target = pickOpponentTargetAmongMyUnits(pending.fromPlayIds, gameState) ?? pending.fromPlayIds[0];
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } };
+  }
+  // P2's Sifo-Dyas / Rogue One: they never get to use what a search would set up, so take nothing.
+  if (pending.type === "deck-search" && pending.player === 2 && (pending.cardId === "LOF_117" || pending.cardId === "LAW_119")) {
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [] } };
+  }
+  // P2's Mother Talzin: strip the solver's most expensive card.
+  if (pending.type === "peek-hand" && pending.peekingPlayer === 2 && pending.thenGrantUnitPlay === "TS26_26") {
+    const hand = gameState.player1.hand;
+    const index = hand.reduce((best, c, i) => (CardCost(c.cardId) ?? 0) > (CardCost(hand[best].cardId) ?? 0) ? i : best, 0);
+    return { dispatchType: "choose-target", dispatchData: { targetIndices: [index] } };
+  }
+
   // JTL_104 Raddus controlled by the opponent (P2): its When Defeated deals damage equal to its
   // power to one of the solver's units. Auto-pick the worst-case target — ready units first, then
   // highest current power (see pickOpponentTargetAmongMyUnits).

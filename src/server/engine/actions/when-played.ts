@@ -1,3 +1,6 @@
+import { UPGRADE_DEFEATED_THIS_PHASE } from "@/server/engine/core-functions";
+import type { GameState } from "@/lib/engine/game";
+import { ATTACKED_BASE_LAST_ACTION } from "@/server/engine/core-functions";
 import { BASE_HEALED_THIS_PHASE, UnitsThatAttackedBase } from "@/server/engine/core-functions";
 import { buildLookThreeDiscard } from "@/server/engine/actions/deck-look";
 import { CardKeywords } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
@@ -663,6 +666,113 @@ export function resolveWhenPlayed(
     case "ASH_162": { // Rash Action — attack with a unit, +1/+0.
       const attackers162 = (GetUnitsForPlayer(player, true) as Unit[]).filter(u => CanUnitAttack(u));
       return attackers162.length === 0 ? null : mandatoryTarget(cardId, player, attackers162.map(u => u.playId));
+    }
+    case "JTL_047": // Admiral Yularen — "Choose Grit, Restore 1, Sentinel, or Shielded."
+      return { type: "choose-one", cardId, player, data: { playId: playId ?? "" }, continuation: null,
+        options: [{ id: "Grit", label: "Grit" }, { id: "Restore_1", label: "Restore 1" }, { id: "Sentinel", label: "Sentinel" }, { id: "Shielded", label: "Shielded" }] };
+    case "LOF_262": // Go Into Hiding
+    case "SEC_231": { // Implicate
+      const any = AllUnits();
+      return any.length === 0 ? null : mandatoryTarget(cardId, player, any.map(u => u.playId));
+    }
+    case "TWI_072": { // I Have the High Ground
+      const mine072 = GetUnitsForPlayer(player);
+      return mine072.length === 0 ? null : mandatoryTarget(cardId, player, mine072.map(u => u.playId));
+    }
+    case "JTL_178": { // Face Off — "If no player has taken the initiative this phase, you may ready an enemy unit."
+      const foes178 = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => !u.ready);
+      return game.currentGameState.initiativeClaimed || foes178.length === 0 ? null
+        : optionalTarget(cardId, player, foes178.map(u => u.playId), "Ready an enemy unit?", { yesLabel: "Ready" });
+    }
+    case "SHD_145": // Headhunting — up to 3 attacks, no bases, Bounty Hunters +2/+0.
+      return buildMultiAttack(cardId, player, 3);
+    case "LOF_219": { // Psychometry — choose another card in your discard pile.
+      const pile = GetPlayer(game.currentGameState, player).discard;
+      const self = pile.findIndex(c => c.cardId === cardId);
+      const options = pile.filter((_, i) => i !== self).filter(c => CardTraits(c.cardId).length > 0)
+        .map(c => ({ id: c.playId, label: CardTitle(c.cardId) }));
+      return options.length === 0 ? null : { type: "choose-one", cardId, player, options, continuation: null };
+    }
+    case "SEC_192": { // Grand Moff Tarkin — take an enemy non-leader Vehicle until he leaves play.
+      const rides = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => !IsLeaderUnit(u) && TraitContains(u.cardId, "Vehicle", u.controller, u.playId));
+      return rides.length === 0 ? null : { ...mandatoryTarget(cardId, player, rides.map(u => u.playId)), sourcePlayId: playId };
+    }
+    case "TWI_211": { // Sly Moore — take an enemy token unit and ready it until regroup.
+      const tokens = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => Unit.FromInterface(u).IsTokenUnit());
+      return tokens.length === 0 ? null : mandatoryTarget(cardId, player, tokens.map(u => u.playId));
+    }
+    case "LOF_189": { // Liberated by Darkness — "Use the Force. If you do, take control of a non-leader unit."
+      if (!UseTheForce(player, game.gameLog, cardId)) return null;
+      const prey = AllUnits().filter(u => !IsLeaderUnit(u));
+      return prey.length === 0 ? null : mandatoryTarget(cardId, player, prey.map(u => u.playId));
+    }
+    case "TWI_201": { // Aid from the Innocent — 2 Heroism non-unit cards, playable this phase for 2 less.
+      const search = searchDeck(cardId, player, 10, "discard", { filter: { aspect: "Heroism", notType: "Unit" }, maxChoices: 2 });
+      return search && { ...search, discardPlayDiscount: 2 };
+    }
+    case "TWI_040": { // A Fine Addition
+      const gs = game.currentGameState;
+      if (!gs.roundState.cardsLeftPlayThisPhase.some(e => e.fromPlayer !== player && (e.reason === "defeated" || e.reason === "token-defeated"))) return null;
+      const options = [
+        ...GetPlayer(gs, player).hand.map((c, i) => ({ zone: "h", key: String(i), cardId: c.cardId, from: "your hand" })),
+        ...GetPlayer(gs, player).discard.map(c => ({ zone: "d", key: c.playId, cardId: c.cardId, from: "your discard" })),
+        ...GetPlayer(gs, GetOtherPlayer(player)).discard.map(c => ({ zone: "d", key: c.playId, cardId: c.cardId, from: "their discard" })),
+      ].filter(o => CardType(o.cardId) === "Upgrade" && CardIsPlayable(gs, player, o.cardId, aspectPenalty(gs, player, o.cardId)))
+        .map(o => ({ id: `${o.zone}:${o.key}`, label: `${CardTitle(o.cardId)} (${o.from})` }));
+      return options.length === 0 ? null : { type: "choose-one", cardId, player, options, continuation: null };
+    }
+    case "LAW_245": { // Salvaged Materials — an Item upgrade from your discard pile, 3 less.
+      const gs = game.currentGameState;
+      const options = GetPlayer(gs, player).discard
+        .filter(c => CardType(c.cardId) === "Upgrade" && TraitContains(c.cardId, "Item", player) && CardIsPlayable(gs, player, c.cardId, 3))
+        .map(c => ({ id: c.playId, label: CardTitle(c.cardId) }));
+      return options.length === 0 ? null : { type: "choose-one", cardId, player, options, continuation: null };
+    }
+    case "LOF_188": { // As I Have Foreseen
+      const gs = game.currentGameState;
+      const top = GetPlayer(gs, player).deck.at(-1)?.cardId;
+      if (!top || !HasTheForce(player) || !CardIsPlayable(gs, player, top, 4)) return null;
+      return { type: "ability-option", cardId: "LOF_188_play", player, helperText: `The top card is ${CardTitle(top)}. Use the Force to play it for 4 less?`,
+        yesLabel: "Play", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    }
+    case "ASH_042": { // Jabba the Hutt — may return an upgrade to its owner's hand.
+      const ups = AllUnits().flatMap(u => u.upgrades).map(u => u.playId!);
+      return ups.length === 0 ? null : optionalTarget(cardId, player, ups, "Return an upgrade to its owner's hand?", { yesLabel: "Return" });
+    }
+    case "ASH_090": { // Reforge — defeat an upgrade on a friendly unit.
+      const ups = GetUnitsForPlayer(player).flatMap(u => u.upgrades).map(u => u.playId!);
+      return ups.length === 0 ? null : mandatoryTarget(cardId, player, ups);
+    }
+    case "SHD_228": // Bounty Posting
+      return searchDeck(cardId, player, -1, "draw", { filter: { type: "Upgrade", trait: "Bounty" }, maxChoices: 1 });
+    case "SEC_194": { // Fully Armed and Operational
+      const gs = game.currentGameState;
+      if (!gs.currentEffects.some(e => e.cardId === ATTACKED_BASE_LAST_ACTION && e.affectedPlayer === GetOtherPlayer(player))) return null;
+      const units = GetPlayer(gs, player).hand.map((c, i) => [c.cardId, i] as const)
+        .filter(([id]) => CardType(id) === "Unit" && CardIsPlayable(gs, player, id, 0)).map(([, i]) => i);
+      return units.length === 0 ? null : { type: "play-from-hand", cardId, player, eligibleHandIndices: units };
+    }
+    case "SEC_131": { // Let's Talk — each friendly unit captures an enemy non-leader unit in its arena.
+      return buildCaptureRound(game.currentGameState, player, GetUnitsForPlayer(player).map(u => u.playId), null);
+    }
+    case "SEC_242": { // Elia Kane — look at 3 enemy resources; may defeat 1.
+      const theirs = [...GetPlayer(game.currentGameState, GetOtherPlayer(player)).resources].sort(() => Math.random() - 0.5).slice(0, 3);
+      return theirs.length === 0 ? null : { type: "choose-one", cardId, player, continuation: null,
+        options: [...theirs.map(r => ({ id: r.playId, label: `Defeat ${CardTitle(r.cardId)}` })), { id: "none", label: "Defeat nothing" }] };
+    }
+    case "ASH_039": // Baylan Skoll — shared with his When Attack Ends.
+      return baylanRewards(game.currentGameState, player, null);
+    case "SEC_037": { // Cantwell Arrestor Cruiser
+      const needs = ["Vigilance", "Vigilance", "Villainy"];
+      return GetUnitsForPlayer(GetOtherPlayer(player)).length > 0 && CanDisclose(player, needs)
+        ? { type: "ability-option", cardId, player, helperText: "Disclose VigilanceVigilanceVillainy?", yesLabel: "Disclose", noLabel: "Skip",
+          onYes: { type: "play-from-hand", cardId, player, sourcePlayId: playId, discloseNeeds: needs, continuation: null }, continuation: null } : null;
+    }
+    case "TS26_51": { // Lom Pyke — the opponent may heal 5; if they do, you give 2 XP.
+      const foe = GetOtherPlayer(player);
+      return GetPlayer(game.currentGameState, foe).base.damage === 0 ? null
+        : { type: "ability-option", cardId, player: foe, helperText: "Heal 5 damage from your base? Your opponent then gives 2 Experience tokens.",
+          yesLabel: "Heal 5", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
     }
     case "ASH_260": // Mos Espa Watermonger — "You may draw a card. If you do, discard a card."
       return { type: "ability-option", cardId, player, helperText: "Draw a card, then discard a card?", yesLabel: "Draw", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
@@ -7171,4 +7281,32 @@ function prisonerCaptorHasVictim(captor: Unit): boolean {
   const game = GetGame()!.currentGameState;
   const arena = UnitArenaOf(game, captor.playId);
   return GetUnitsForPlayer(GetOtherPlayer(captor.controller)).some(u => !IsLeaderUnit(u) && UnitArenaOf(game, u.playId) === arena);
+}
+
+/** SEC_131 Let's Talk — the next friendly unit in the queue that has something to capture picks its prey. */
+export function buildCaptureRound(game: GameState, player: PlayerId, captorIds: string[], continuation: PendingResolution | null): PendingResolution | null {
+  for (let i = 0; i < captorIds.length; i++) {
+    const captor = GetUnitByPlayId(game, captorIds[i]);
+    if (!captor) continue;
+    const arena = UnitArenaOf(game, captor.playId);
+    const prey = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => !IsLeaderUnit(u) && UnitArenaOf(game, u.playId) === arena);
+    if (prey.length === 0) continue;
+    return { ...mandatoryTarget("SEC_131", player, prey.map(u => u.playId), continuation), sourcePlayId: captor.playId,
+      damageChain: { queue: captorIds.slice(i + 1), hit: [] } };
+  }
+  return continuation;
+}
+
+/** ASH_039 Baylan Skoll — an Advantage token if an enemy base was damaged, a may-exhaust if a friendly upgrade was defeated. */
+export function baylanRewards(game: GameState, player: PlayerId, continuation: PendingResolution | null): PendingResolution | null {
+  let chain = continuation;
+  const ready = AllUnits().filter(u => u.ready);
+  if (ready.length > 0 && game.currentEffects.some(e => e.cardId === UPGRADE_DEFEATED_THIS_PHASE && e.affectedPlayer === player)) {
+    chain = optionalTarget("ASH_039_exhaust", player, ready.map(u => u.playId), "Exhaust a unit?", { yesLabel: "Exhaust", continuation: chain });
+  }
+  const units = AllUnits();
+  if (units.length > 0 && game.roundState.baseDamagedThisPhase.some(e => e.target === GetOtherPlayer(player))) {
+    chain = mandatoryTarget("ASH_039", player, units.map(u => u.playId), chain);
+  }
+  return chain;
 }

@@ -91,6 +91,7 @@ function formatOptionLabel(option: string): string {
 // Leaders whose leader-side ability is an ACTION (not passive). Mirrors ActionAbilities() in action-ability.ts.
 const LEADERS_WITH_ACTION_ABILITY = new Set([
   //Spark of Rebellion
+  "LAW_016", "LAW_018",
   "SOR_002", "SOR_003", "SOR_004", "SOR_005", "SOR_006",
   "SOR_007", "SOR_009", "SOR_010", "SOR_011", "SOR_012",
   "SOR_013", "SOR_014", "SOR_016", "SOR_017", "SOR_018",
@@ -160,6 +161,7 @@ type UnitAction = { abilityId: string; label: string };
  */
 const UPGRADES_WITH_ACTION_ABILITY: Record<string, string> = {
   "HMW_037": "Recur a non-Vehicle unit", // Bacta Tank — Action [defeat this upgrade]
+  "HMW_095": "Defeat: hold a unit down", // Carbonite Chamber
   "HMW_172": "Discard: 2 damage to a unit", // Heavy Ion Cannon — Action [discard a card], once each phase
 };
 
@@ -178,6 +180,7 @@ const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
   "ASH_217": "Exhaust",
   ASH_119: "Create a Mandalorian", // Greef Karga
   ASH_118: "Deal 1 damage", // 8D8
+  TWI_082: "Attack with 2 Droids", // MagnaGuard Wing Leader
   LOF_098: "Move to ground", // Leia Organa
   SEC_216: "Exhaust a resource", // Regulations Bureaucrat
   LAW_235: "Create a Credit", // Lady Proxima

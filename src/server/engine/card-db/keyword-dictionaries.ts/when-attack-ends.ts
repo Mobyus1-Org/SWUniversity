@@ -15,6 +15,8 @@ export function HasWhenAttackEnds(cardId: string): boolean {
     case "SEC_096": //Ahsoka Tano — may disclose to attack with another unit
     case "SEC_174": //Saw Gerrera's U-Wing — may attack with another Aggression unit
       return true;
+    case "HMW_067": //The Great Progenitor — may give itself a Weakness token, then a Beast per token
+    case "ASH_039": //Baylan Skoll — rewards for base damage / a defeated upgrade
     case "SOR_009": //Leia Organa "When this unit completes an attack: You may attack with another Rebel unit."
       return true;
     case "JTL_070": //U-Wing Lander "When this unit completes an attack (and survives): may move an upgrade to another friendly Vehicle."

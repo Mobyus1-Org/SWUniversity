@@ -345,6 +345,12 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
           abilities.push(cardId);
         }
         break;
+      case "LAW_016": // The Client — Action [Exhaust]. (Soft-passes if no token was created.)
+        abilities.push(cardId);
+        break;
+      case "LAW_018": // Lando Calrissian — Action [1 resource, Exhaust].
+        abilities.push(cardId);
+        break;
       case "LAW_005": // Jyn Erso — Action [1 resource, Exhaust]: the Rebel-defeated condition soft-passes.
         abilities.push(cardId);
         break;
@@ -679,6 +685,10 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
       case "ASH_217": // Mayor's Majordomo — Action [Exhaust, discard a card]: Exhaust a unit.
         if (GetHand(player).length > 0) abilities.push(cardId);
         break;
+      case "TWI_082": // MagnaGuard Wing Leader — once each round, attack with 2 Droid units.
+        if (!GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "TWI_082_usedThisRound" && e.targetPlayId === playId)
+            && GetUnitsForPlayer(player).some(u => u.ready && TraitContains(u.cardId, "Droid", player, u.playId))) abilities.push(cardId);
+        break;
       case "ASH_119": // Greef Karga — Action [1 resource, Exhaust]. (Soft-passes if your base wasn't attacked.)
         abilities.push(cardId);
         break;
@@ -888,6 +898,7 @@ export function DiscardHostsAction(cardId: string): boolean {
 export function UpgradeHostsOwnAction(cardId: string): boolean {
   switch (cardId) {
     case "HMW_037": // Bacta Tank — Action [defeat this upgrade]
+    case "HMW_095": // Carbonite Chamber — Action [defeat this upgrade]
     case "HMW_172": // Heavy Ion Cannon — Action [discard a card from your hand], once each phase
       return true;
     default:
@@ -907,6 +918,8 @@ export function UpgradeActionAvailable(cardId: string, player: PlayerId, playId?
   const game = GetGame();
   if (!game) return false;
   switch (cardId) {
+    case "HMW_095": // Carbonite Chamber — needs a non-Vehicle unit; its cost is defeating itself.
+      return AllUnits().some(u => !TraitContains(u.cardId, "Vehicle", u.controller, u.playId));
     case "HMW_037": // Bacta Tank — needs a non-Vehicle UNIT card in your discard.
       return BactaTankTargets(player).length > 0;
     case "HMW_172": // Heavy Ion Cannon — the cost needs a card in hand; once each phase per copy.
@@ -933,6 +946,7 @@ export function BactaTankTargets(player: PlayerId): { cardId: string; playId: st
 
 export function ActionAbilityExhausts(abilityId: string): boolean {
   switch (abilityId) {
+    case "TWI_082":   // MagnaGuard Wing Leader — plain "Action:", limited once each round
     case "SHD_155":   // Heroic Resolve — "[2 resources, defeat a Heroic Resolve]", no Exhaust
     case "HMW_017":   // Osha (deployed) — plain "Action:"; her leader side exhausts inline
     case "HMW_002":   // Maz Kanata (deployed) — plain "Action:"; leader side exhausts inline
@@ -1069,6 +1083,8 @@ export function ActionAbilityCost(cardId: string): number {
       return 2;
     case "SHD_087-1"://Crosshair
       return 2;
+    case "LAW_018"://Lando Calrissian
+      return 1;
     case "ASH_119"://Greef Karga
       return 1;
     case "IC27_120"://Rey (Embracing Destiny) — plus a discard, paid in resolveActionAbility

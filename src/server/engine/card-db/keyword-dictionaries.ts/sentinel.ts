@@ -32,6 +32,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
 
     let hasSentinel = false;
     //Effect Sentinel
+    if (GetCurrentEffectsForPlayer(player).some(e => e.cardId === "SEC_231" && e.targetPlayId === playId)) return true;
     for(const currentEffect of GetCurrentEffectsForPlayer(player)) {
       if(currentEffect.cardId ==  "JTL_047_Sentinel" && TraitContains(cardId, "Vehicle", player)) return true;//Admiral Yularen - Fleet Coordinator
       if (currentEffect.targetPlayId && currentEffect.targetPlayId !== playId) {

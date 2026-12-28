@@ -1,3 +1,5 @@
+import { SmuggleCost } from "@/server/engine/card-db/keyword-dictionaries.ts/smuggle";
+import { DefeatResource } from "@/server/engine/core-functions";
 import { UnitArenaOf } from "@/server/engine/core-functions";
 import { CreateForceToken, GetGame } from "@/server/engine/core-functions";
 import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidden";
@@ -82,6 +84,7 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "HMW_123", // King Grakchawwaa — resource + ready a card per other friendly Wookiee
   "LAW_134", // Bib Fortuna (Die Wanna Wanga?) — Credit token with another Underworld unit
   "IC27_155", // Han Solo (Gamblin' Man) — the random discard when there is no deck to search
+  "SHD_114", // Scanning Officer
   "TS26_23", // Assault Lander LAAT — 2 Clone Troopers
   "HMW_180", // Stormchaser — draw if a Disaster card is in your discard pile (the reveal offer is a prompt)
 ]);
@@ -116,6 +119,17 @@ export function resolveWhenPlayedTrigger(
       }
       if (others111.length > 0) {
         log.push(`${CardTitle("HMW_111")}: gave +2/+2 to ${others111.length} other friendly unit(s) this phase.`);
+      }
+      break;
+    }
+    case "SHD_114": { // Scanning Officer — reveal 3 enemy resources; Smuggle ones are defeated and replaced.
+      const foe = trigger.fromPlayer === 1 ? 2 : 1;
+      const revealed = [...otherPlayer.resources].sort(() => Math.random() - 0.5).slice(0, 3);
+      log.push(`${CardTitle("SHD_114")}: revealed ${revealed.map(r => CardTitle(r.cardId)).join(", ")}.`);
+      const smugglers = revealed.filter(r => SmuggleCost(r.cardId) >= 0);
+      for (const r of smugglers) {
+        DefeatResource(gs, foe, r.playId, log, "SHD_114");
+        ResourceTopCardOfDeck(gs, foe, log, "SHD_114");
       }
       break;
     }
