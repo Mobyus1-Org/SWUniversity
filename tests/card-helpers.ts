@@ -1332,6 +1332,7 @@ export const Cards = {
       elzarMann: "ASH_224",
       moffJerjerrod: "ASH_094",
       ryderAzadi: "ASH_077",
+      preVizsla: "ASH_053",
     },
     ts26: {
       jendirianValley_18: "TS26_18",

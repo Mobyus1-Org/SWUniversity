@@ -1323,6 +1323,21 @@ function defeatableByCardOf(gs: GameState, cardPlayer: PlayerId, ids: (string | 
   });
 }
 
+/**
+ * A card ability defeating a unit: `cardPlayer` is whoever played or controls that card. Protected
+ * units ("can't be defeated by enemy card abilities") survive an opponent's. State-based defeats and
+ * costs call defeatUnit directly.
+ */
+function defeatByCard(
+  cardPlayer: PlayerId, game: GameState, log: string[], unit: Unit | UnitInterface, ...rest: [boolean?, boolean?, { deferWhenDefeated?: boolean }?]
+): PendingResolution | null {
+  if (unit.controller !== cardPlayer && UnitImmuneToEnemyDefeat(Unit.FromInterface(unit))) {
+    log.push(`${CardTitle(unit.cardId)} can't be defeated by enemy card abilities.`);
+    return null;
+  }
+  return defeatUnit(game, log, Unit.FromInterface(unit), ...rest);
+}
+
 function sweepDeadUnits(gs: GameState, log: string[], continuation: PendingResolution | null): PendingResolution | null {
   let pending = continuation;
   inDefeatBatch(gs, () => {
@@ -1695,7 +1710,7 @@ function annihilatorSearchThenDefeat(
   DiscardCardsWithTitleFromHandAndDeck(game, player, title, log, "JTL_041");
   const victim = GetUnitByPlayId(game, victimPlayId);
   if (!victim) return continuation;
-  const defeatPend = defeatUnit(game, log, Unit.FromInterface(victim));
+  const defeatPend = defeatByCard(GetOtherPlayer(player), game, log, Unit.FromInterface(victim));
   return sweepDeadUnits(game, log, defeatPend ? injectContinuation(defeatPend, continuation) : continuation);
 }
 
@@ -2264,7 +2279,7 @@ function resolveBudgetSelect(
       const raised094: PendingResolution[] = [];
       let damage094 = 0;
       for (const { unit, power } of picks094) {
-        const pend = defeatUnit(game, log, unit);
+        const pend = defeatByCard(pending.player!, game, log, unit);
         if (pend) raised094.push(pend);
         if (!GetUnitByPlayId(game, unit.playId)) damage094 += power;
       }
@@ -2279,8 +2294,9 @@ function resolveBudgetSelect(
       for (const playId of chosen) {
         const victim = GetUnitByPlayId(game, playId);
         if (!victim) continue;
-        defeatUnit(game, log, victim);
-        defeated += 1;
+        const takes = defeatableByCardOf(game, pending.player!, [playId]).length > 0;
+        defeatByCard(pending.player!, game, log, victim);
+        if (takes) defeated += 1;
       }
       for (let i = 0; i < defeated; i++) CreateMandalorianToken(game, pending.player, log, "ASH_053");
       log.push(`${CardTitle("ASH_053")}: defeated ${defeated} unit(s) and created ${defeated} Mandalorian token(s).`);
@@ -6603,7 +6619,7 @@ function innateWhenAttackEnds(
       // Already dead from combat, or a leader → nothing left to defeat.
       if (!damaged101 || CardIsLeader(damaged101.cardId)) return continuation;
       log.push(`${CardTitle("ASH_101")}: defeated ${CardTitle(damaged101.cardId)}.`);
-      const defeat101 = defeatUnit(game, log, damaged101);
+      const defeat101 = defeatByCard(attacker.controller, game, log, damaged101);
       if (defeat101) {
         type WithContinuation = { continuation: PendingResolution | null | undefined };
         let tail = defeat101 as unknown as WithContinuation;
@@ -7220,7 +7236,7 @@ function applyAutoOnAttackEffects(
       const unit083 = GetUnitByPlayId(game, u.playId);
       // bypassL337: this is a no-input auto-effect, so JTL_049's "move to a Vehicle instead"
       // replacement prompt can't be offered here — force the actual defeat.
-      if (unit083) defeatUnit(game, log, unit083, true);
+      if (unit083) defeatByCard(attacker.controller, game, log, unit083, true);
     }
     if (otherSpaceUnits083.length > 0) {
       log.push(`${CardTitle("ASH_083")}: defeated all other space units.`);
@@ -11110,7 +11126,8 @@ function handleChooseTarget(
       for (const id of chosen002) {
         const victim002 = GetUnitByPlayId(game, id);
         if (!victim002) continue;
-        defeatUnit(game, log, victim002);
+        if (defeatableByCardOf(game, pending.player!, [id]).length === 0) continue; // nothing defeated, nothing earned
+        defeatByCard(pending.player!, game, log, victim002);
         CreateCreditToken(game, pending.player!, log, "LAW_002");
         DrawCardForPlayer(game, log, pending.player!);
       }
@@ -11216,7 +11233,7 @@ function handleChooseTarget(
       for (const id of chosen104) {
         const target104 = GetUnitByPlayId(game, id);
         if (target104) {
-          defeatUnit(game, log, target104);
+          defeatByCard(pending.player!, game, log, target104);
           log.push(`${CardTitle("IBH_104")} defeated ${CardTitle(target104.cardId)}.`);
         }
       }
@@ -11241,7 +11258,7 @@ function handleChooseTarget(
       }
       for (const id of chosen034) {
         const victim034 = GetUnitByPlayId(game, id);
-        if (victim034) defeatUnit(game, log, Unit.FromInterface(victim034));
+        if (victim034) defeatByCard(pending.player!, game, log, Unit.FromInterface(victim034));
       }
       if (chosen034.length > 0) {
         log.push(`${CardTitle("TWI_034")}: defeated ${chosen034.length} enemy unit(s).`);
@@ -15281,7 +15298,7 @@ function applyAbilityOptionEffect(
       for (const u of doomed039) {
         const live = GetUnitByPlayId(game, u.playId);
         if (!live) continue;
-        const d = defeatUnit(game, log, live);
+        const d = defeatByCard(pending.player!, game, log, live);
         if (d) chain039 = injectContinuation(d, chain039);
       }
       return sweepDeadUnits(game, log, chain039);
@@ -20694,9 +20711,9 @@ function applyPriorityBatchTarget(pending: AbilityTargetPending, gs: GameState, 
     case "HMW_078": {
       if (!target) return next;
       const wasLeader = IsLeaderUnit(target);
-      let chain = defeatUnit(gs, log, Unit.FromInterface(target));
+      let chain = defeatByCard(player, gs, log, Unit.FromInterface(target));
       if (wasLeader && source) {
-        const self = defeatUnit(gs, log, Unit.FromInterface(source));
+        const self = defeatByCard(player, gs, log, Unit.FromInterface(source));
         if (self) chain = chain ? injectContinuation(chain, self) : self;
       }
       return chain ? injectContinuation(chain, next) : next;
@@ -20721,7 +20738,7 @@ function applyPriorityBatchTarget(pending: AbilityTargetPending, gs: GameState, 
       return next;
     case "LAW_033":
       if (!target) return next;
-      { const chain = defeatUnit(gs, log, Unit.FromInterface(target)); return chain ? injectContinuation(chain, next) : next; }
+      { const chain = defeatByCard(player, gs, log, Unit.FromInterface(target)); return chain ? injectContinuation(chain, next) : next; }
     case "JTL_073":
       if (target) ExhaustUnitByAbility(target, player);
       return next;
@@ -20753,7 +20770,7 @@ function applyEventTarget(pending: AbilityTargetPending, gs: GameState, log: str
   if (!target) return next;
   switch (pending.cardId) {
     case "SEC_053": {
-      const chain = defeatUnit(gs, log, Unit.FromInterface(target));
+      const chain = defeatByCard(player, gs, log, Unit.FromInterface(target));
       return chain ? injectContinuation(chain, next) : next;
     }
     case "SHD_205": { // "You ready a friendly unit. If it's a Wookiee unit, attack with it. It gets +2/+0."
@@ -21282,7 +21299,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const victim108 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!victim108) break;
-      const defeatPend108 = defeatUnit(game.currentGameState, game.gameLog, victim108);
+      const defeatPend108 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, victim108);
       game.gameLog.push(`${CardTitle("SHD_108")}: defeated ${CardTitle(victim108.cardId)}.`);
       // "If you do" — the draw is part of this resolution, so it happens now rather than being
       // left to a continuation that a When Defeated could preempt.
@@ -21475,7 +21492,7 @@ function applyAbilityEffect(
       const owner103 = victim103.owner as PlayerId;
       const controller103 = victim103.controller as PlayerId;
       const isToken103 = Unit.FromInterface(victim103).IsTokenUnit();
-      const defeat103 = defeatUnit(game.currentGameState, game.gameLog, victim103);
+      const defeat103 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, victim103);
       game.gameLog.push(`${CardTitle("LAW_103")}: defeated ${CardTitle(victim103.cardId)}.`);
       // A token never reaches the discard pile, so there is nothing to resource.
       const pile103 = GetPlayer(game.currentGameState, owner103).discard;
@@ -21528,7 +21545,7 @@ function applyAbilityEffect(
       const next127: PendingResolution | null = enemySpace127.length > 0
         ? { ...mandatoryTarget("JTL_127_enemy", pending.player, enemySpace127.map(u => u.playId), pending.continuation ?? null), amount: power127 }
         : (pending.continuation ?? null);
-      const defeat127 = defeatUnit(game.currentGameState, game.gameLog, sacrificed127);
+      const defeat127 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, sacrificed127);
       game.gameLog.push(`${CardTitle("JTL_127")}: defeated ${CardTitle(sacrificed127.cardId)}.`);
       if (defeat127) return injectContinuation(defeat127, next127);
       return sweepDeadUnits(game.currentGameState, game.gameLog, next127);
@@ -21553,7 +21570,7 @@ function applyAbilityEffect(
       if (!targetPlayId || pending.player === undefined) break;
       const target124 = DefeatableNonLeaderUnitsAtOrBelowHp(pending.player, 4).find(u => u.playId === targetPlayId);
       if (!target124) break;
-      const defeatPend124 = defeatUnit(game.currentGameState, game.gameLog, target124);
+      const defeatPend124 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target124);
       game.gameLog.push(`${CardTitle("LAW_124")} defeated ${CardTitle(target124.cardId)}.`);
       if (defeatPend124) return injectContinuation(defeatPend124, pending.continuation);
       return pending.continuation;
@@ -21797,7 +21814,7 @@ function applyAbilityEffect(
       const victim099 = GetUnitByPlayId(gs099, targetPlayId);
       if (!victim099) break;
       const ceiling099 = (CardCost(victim099.cardId) ?? 0) + 3;
-      const defeat099 = defeatUnit(gs099, game.gameLog, victim099);
+      const defeat099 = defeatByCard(pending.player!, gs099, game.gameLog, victim099);
       game.gameLog.push(`${CardTitle("HMW_099")}: defeated ${CardTitle(victim099.cardId)}.`);
       updateDefeatedPlayers(gs099);
       const eligible099 = GetPlayer(gs099, pending.player).hand
@@ -22726,7 +22743,7 @@ function applyAbilityEffect(
       const gs091 = game.currentGameState;
       const target091 = GetUnitByPlayId(gs091, targetPlayId);
       if (!target091) break;
-      const defeatPend091 = defeatUnit(gs091, game.gameLog, target091);
+      const defeatPend091 = defeatByCard(pending.player!, gs091, game.gameLog, target091);
       game.gameLog.push(`${CardTitle("JTL_091")}: defeated ${CardTitle(target091.cardId)}.`);
       const tail091 = defeatPend091 ? injectContinuation(defeatPend091, pending.continuation) : (pending.continuation ?? null);
       const units091 = GetAllUnits(gs091);
@@ -23876,7 +23893,7 @@ function applyAbilityEffect(
       const victim036 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!victim036) break;
       const isToken036 = Unit.FromInterface(victim036).IsTokenUnit();
-      const defeatPend036 = defeatUnit(game.currentGameState, game.gameLog, victim036);
+      const defeatPend036 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, victim036);
       game.gameLog.push(`${CardTitle("LOF_036")}: defeated ${CardTitle(victim036.cardId)}.`);
       // A token unit leaves no card in the discard pile, so there is nothing to replay.
       const inDiscard036 = !isToken036 && GetPlayer(game.currentGameState, pending.player)
@@ -23900,7 +23917,7 @@ function applyAbilityEffect(
       const unit247 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!unit247 || CardIsLeader(unit247.cardId)) break;
       const isToken247 = Unit.FromInterface(unit247).IsTokenUnit();
-      const defeatPend247 = defeatUnit(game.currentGameState, game.gameLog, unit247);
+      const defeatPend247 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, unit247);
       game.gameLog.push(`${CardTitle("ASH_247")}: defeated ${CardTitle(unit247.cardId)}.`);
       // Token units don't go to a discard pile, so there is nothing to replay.
       const inDiscard247 = !isToken247 && GetPlayer(game.currentGameState, pending.player)
@@ -24815,7 +24832,7 @@ function applyAbilityEffect(
       });
       game.gameLog.push(`${CardTitle("LAW_132")}: ${CardTitle(target132.cardId)} loses all abilities for this phase.`);
       if (CardCost(target132.cardId) > 3) break;
-      const defeatPend132 = defeatUnit(game.currentGameState, game.gameLog, target132);
+      const defeatPend132 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target132);
       game.gameLog.push(`${CardTitle("LAW_132")}: defeated ${CardTitle(target132.cardId)} (costs 3 or less).`);
       if (defeatPend132) return injectContinuation(defeatPend132, pending.continuation);
       return pending.continuation;
@@ -24874,7 +24891,7 @@ function applyAbilityEffect(
             continuation: pending.continuation ?? null,
           } satisfies GiveXpMultiplePending
         : (pending.continuation ?? null);
-      const defeat039 = defeatUnit(game.currentGameState, game.gameLog, target039);
+      const defeat039 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target039);
       game.gameLog.push(`${CardTitle("SHD_039")}: defeated ${CardTitle(target039.cardId)}.`);
       if (defeat039) return injectContinuation(defeat039, xpStep039);
       return xpStep039;
@@ -24960,7 +24977,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const targetToDefeat = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!targetToDefeat) break;
-      const defeatPend = defeatUnit(game.currentGameState, game.gameLog, targetToDefeat);
+      const defeatPend = defeatByCard(pending.player!, game.currentGameState, game.gameLog, targetToDefeat);
       game.gameLog.push(`${CardTitle(pending.cardId)}: defeated ${CardTitle(targetToDefeat.cardId)}.`);
       if (defeatPend) return injectContinuation(defeatPend, pending.continuation);
       return pending.continuation;
@@ -24968,7 +24985,7 @@ function applyAbilityEffect(
     case "TWI_076": { // Death by Droids — defeat the chosen unit, then create 2 Battle Droids. The
                       // droids come before the defeated unit's When Defeated resolves.
       const target076 = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : undefined;
-      const defeatPend076 = target076 ? defeatUnit(game.currentGameState, game.gameLog, target076) : null;
+      const defeatPend076 = target076 ? defeatByCard(pending.player!, game.currentGameState, game.gameLog, target076) : null;
       if (target076) game.gameLog.push(`${CardTitle("TWI_076")}: defeated ${CardTitle(target076.cardId)}.`);
       CreateBattleDroid(game.currentGameState, pending.player!, game.gameLog, "TWI_076");
       CreateBattleDroid(game.currentGameState, pending.player!, game.gameLog, "TWI_076");
@@ -24988,7 +25005,7 @@ function applyAbilityEffect(
       const target077 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target077) break;
       if (Unit.FromInterface(target077).CurrentHP() > 5) break;
-      const defeatPend077 = defeatUnit(game.currentGameState, game.gameLog, target077);
+      const defeatPend077 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target077);
       game.gameLog.push(`${CardTitle(pending.cardId)} defeated ${CardTitle(target077.cardId)}.`);
       if (defeatPend077) return injectContinuation(defeatPend077, pending.continuation);
       return pending.continuation;
@@ -25009,7 +25026,7 @@ function applyAbilityEffect(
       const doomed = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
       if (!doomed) break;
       game.gameLog.push(`${CardTitle(pending.cardId)} defeated ${CardTitle(doomed.cardId)}.`);
-      const next = defeatUnit(game.currentGameState, game.gameLog, doomed);
+      const next = defeatByCard(pending.player!, game.currentGameState, game.gameLog, doomed);
       return next ? injectContinuation(next, pending.continuation) : pending.continuation;
     }
     case "LOF_078": { // Whirlwind of Power
@@ -25126,7 +25143,7 @@ function applyAbilityEffect(
     case "LOF_071": { // Grappling Guardian
       const t = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
       if (!t) break;
-      const next = defeatUnit(game.currentGameState, game.gameLog, t);
+      const next = defeatByCard(pending.player!, game.currentGameState, game.gameLog, t);
       return next ? injectContinuation(next, pending.continuation) : pending.continuation;
     }
     case "LOF_174":   // Ataru Onslaught
@@ -25218,7 +25235,7 @@ function applyAbilityEffect(
     case "SEC_247": { // Evil is Everywhere
       const t = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
       if (!t) break;
-      const next = defeatUnit(game.currentGameState, game.gameLog, t);
+      const next = defeatByCard(pending.player!, game.currentGameState, game.gameLog, t);
       return next ? injectContinuation(next, pending.continuation) : pending.continuation;
     }
     case "SEC_253": { // Covert Operative
@@ -25388,14 +25405,14 @@ function applyAbilityEffect(
       const gs = game.currentGameState;
       const t = targetPlayId ? GetUnitByPlayId(gs, targetPlayId) : null;
       if (!t) break;
-      const next = defeatUnit(gs, game.gameLog, t);
+      const next = defeatByCard(pending.player!, gs, game.gameLog, t);
       dealBaseDamage(gs, GetOtherPlayer(pending.player!), 4, pending.player);
       return next ? injectContinuation(next, pending.continuation) : pending.continuation;
     }
     case "SEC_039": { // Creditor's Claim
       const t = targetPlayId ? GetUnitByPlayId(game.currentGameState, targetPlayId) : null;
       if (!t) break;
-      const next = defeatUnit(game.currentGameState, game.gameLog, t);
+      const next = defeatByCard(pending.player!, game.currentGameState, game.gameLog, t);
       return next ? injectContinuation(next, pending.continuation) : pending.continuation;
     }
     case "SEC_139":   // Miraj Scintel — 3
@@ -25468,7 +25485,7 @@ function applyAbilityEffect(
       const target004 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target004) break;
       if (CardIsLeader(target004.cardId)) break;
-      const defeatPend004 = defeatUnit(game.currentGameState, game.gameLog, target004);
+      const defeatPend004 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target004);
       game.gameLog.push(`${CardTitle("TWI_004")} defeated ${CardTitle(target004.cardId)}.`);
       if (defeatPend004) return injectContinuation(defeatPend004, pending.continuation);
       return pending.continuation;
@@ -25478,7 +25495,7 @@ function applyAbilityEffect(
       const target079 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target079) break;
       if (CardIsLeader(target079.cardId)) break;
-      const defeatPend079 = defeatUnit(game.currentGameState, game.gameLog, target079);
+      const defeatPend079 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target079);
       game.gameLog.push(`${CardTitle(pending.cardId)} defeated ${CardTitle(target079.cardId)}.`);
       if (defeatPend079) return injectContinuation(defeatPend079, pending.continuation);
       return pending.continuation;
@@ -25516,7 +25533,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const target103 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target103) break;
-      const defeatPend103 = defeatUnit(game.currentGameState, game.gameLog, target103);
+      const defeatPend103 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target103);
       game.gameLog.push(`${CardTitle(pending.cardId)} defeated ${CardTitle(target103.cardId)}.`);
       // "If you do" — the unit was defeated, so the resource follows.
       const pState103 = GetPlayer(game.currentGameState, pending.player!);
@@ -25549,7 +25566,7 @@ function applyAbilityEffect(
       if (!target099) break;
       if (CardIsLeader(target099.cardId)) break;
       if (Unit.FromInterface(target099).CurrentHP() > 3) break;
-      const defeatPend099 = defeatUnit(game.currentGameState, game.gameLog, target099);
+      const defeatPend099 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target099);
       game.gameLog.push(`${CardTitle(pending.cardId)} defeated ${CardTitle(target099.cardId)}.`);
       if (defeatPend099) return injectContinuation(defeatPend099, pending.continuation);
       return pending.continuation;
@@ -25559,7 +25576,7 @@ function applyAbilityEffect(
       if (!targetPlayId || pending.player === undefined) break;
       const target086 = DefeatableNonLeaderUnitsAtOrBelowHp(pending.player, 1).find(u => u.playId === targetPlayId);
       if (!target086) break;
-      const defeatPend086 = defeatUnit(game.currentGameState, game.gameLog, target086);
+      const defeatPend086 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target086);
       game.gameLog.push(`${CardTitle("HMW_086")} defeated ${CardTitle(target086.cardId)}.`);
       if (defeatPend086) return injectContinuation(defeatPend086, pending.continuation);
       return pending.continuation;
@@ -25570,7 +25587,7 @@ function applyAbilityEffect(
       if (!targetPlayId || pending.player === undefined) break;
       const target102 = DefeatableNonLeadersWithPowerAtMost(pending.player, 4).find(u => u.playId === targetPlayId);
       if (!target102) break;
-      const defeatPend102 = defeatUnit(game.currentGameState, game.gameLog, target102);
+      const defeatPend102 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target102);
       game.gameLog.push(`${CardTitle(pending.cardId)} defeated ${CardTitle(target102.cardId)}.`);
       if (defeatPend102) return injectContinuation(defeatPend102, pending.continuation);
       return pending.continuation;
@@ -25582,7 +25599,7 @@ function applyAbilityEffect(
       const target078 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target078) break;
       if (CardIsLeader(target078.cardId)) break;
-      const defeatPend078 = defeatUnit(game.currentGameState, game.gameLog, target078);
+      const defeatPend078 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target078);
       game.gameLog.push(`${CardTitle(pending.cardId)} defeated ${CardTitle(target078.cardId)}.`);
       if (defeatPend078) return injectContinuation(defeatPend078, pending.continuation);
       return pending.continuation;
@@ -25593,7 +25610,7 @@ function applyAbilityEffect(
       if (!target034) break;
       const target034Unit = Unit.FromInterface(target034);
       if (target034Unit.CurrentHP() > 2) break;
-      const defeatPend = defeatUnit(game.currentGameState, game.gameLog, target034);
+      const defeatPend = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target034);
       game.gameLog.push(`${CardTitle(pending.cardId)} defeated ${CardTitle(target034.cardId)}.`);
       if (defeatPend) return injectContinuation(defeatPend, pending.continuation);
       return pending.continuation;
@@ -25604,7 +25621,7 @@ function applyAbilityEffect(
       if (!target092) break;
       const target092Unit = Unit.FromInterface(target092);
       if (target092Unit.CurrentHP() > 2) break;
-      const defeatPend092 = defeatUnit(game.currentGameState, game.gameLog, target092);
+      const defeatPend092 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target092);
       game.gameLog.push(`${CardTitle(pending.cardId)} defeated ${CardTitle(target092.cardId)}.`);
       if (defeatPend092) return injectContinuation(defeatPend092, pending.continuation);
       return pending.continuation;
@@ -25638,7 +25655,7 @@ function applyAbilityEffect(
       const target037OA = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target037OA) break;
       game.gameLog.push(`${CardTitle("LOF_037")}: defeated ${CardTitle(target037OA.cardId)} (Shielded).`);
-      const defeat037 = defeatUnit(game.currentGameState, game.gameLog, target037OA);
+      const defeat037 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target037OA);
       if (defeat037) return injectContinuation(defeat037, pending.continuation ?? null);
       return sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
     }
@@ -26237,7 +26254,9 @@ function applyAbilityEffect(
       // after this event, so it can't take the Experience token away.
       const lastSpace055 = GetPlayer(gs055, GetOtherPlayer(pending.player)).spaceArena
         .every(u => u.playId === targetPlayId);
-      const defeatPend055 = defeatUnit(gs055, game.gameLog, target055);
+      // "If you do": a unit that can't be defeated earns no Experience token.
+      if (defeatableByCardOf(gs055, pending.player, [targetPlayId]).length === 0) return pending.continuation ?? null;
+      const defeatPend055 = defeatByCard(pending.player!, gs055, game.gameLog, target055);
       game.gameLog.push(`${CardTitle("JTL_055")}: defeated ${CardTitle(target055.cardId)}.`);
       const tail055 = defeatPend055 ? injectContinuation(defeatPend055, pending.continuation) : (pending.continuation ?? null);
       const units055 = GetAllUnits(gs055);
@@ -26308,7 +26327,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const target095 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target095) break;
-      const defeatPend095 = defeatUnit(game.currentGameState, game.gameLog, target095);
+      const defeatPend095 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target095);
       game.gameLog.push(`${CardTitle("IBH_095")} defeated ${CardTitle(target095.cardId)}.`);
       // "If you do" — the unit was defeated, so offer the ready step (friendly units with power ≤ 5).
       const readyTargets095 = GetUnitsForPlayer(pending.player!)
@@ -26427,7 +26446,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const target043wd = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target043wd) break;
-      const defeatPend043 = defeatUnit(game.currentGameState, game.gameLog, target043wd);
+      const defeatPend043 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target043wd);
       game.gameLog.push(`${CardTitle("ASH_043")}: defeated ${CardTitle(target043wd.cardId)}.`);
       if (defeatPend043) return injectContinuation(defeatPend043, pending.continuation);
       return pending.continuation;
@@ -27369,7 +27388,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const t040 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!t040) break;
-      const d040 = defeatUnit(game.currentGameState, game.gameLog, t040);
+      const d040 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, t040);
       return d040 ? injectContinuation(d040, pending.continuation ?? null) : pending.continuation ?? null;
     }
     case "JTL_071": { // CR90 Relief Runner (When Defeated) — heal up to 3 from the chosen unit or base.
@@ -27425,7 +27444,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const t038 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!t038) break;
-      const d038 = defeatUnit(game.currentGameState, game.gameLog, t038);
+      const d038 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, t038);
       return d038 ? injectContinuation(d038, pending.continuation ?? null) : sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
     }
     case "LOF_087": { // Eighth Brother — +2/+2 for this phase on the chosen unit.
@@ -27444,7 +27463,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const target036 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target036 || UnitRemainingHp(target036) > 2) break;
-      const defeat036 = defeatUnit(game.currentGameState, game.gameLog, target036);
+      const defeat036 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target036);
       return defeat036 ? injectContinuation(defeat036, pending.continuation ?? null) : pending.continuation ?? null;
     }
     case "TWI_039": { // Malevolence — –4/–0 for this phase, and it can't attack for this phase.
@@ -27581,7 +27600,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const victim035 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!victim035) break;
-      const defeat035 = defeatUnit(game.currentGameState, game.gameLog, victim035);
+      const defeat035 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, victim035);
       if (!GetUnitByPlayId(game.currentGameState, targetPlayId)) DrawCardForPlayer(game.currentGameState, game.gameLog, pending.player!);
       if (defeat035) return injectContinuation(defeat035, pending.continuation ?? null);
       return sweepDeadUnits(game.currentGameState, game.gameLog, pending.continuation ?? null);
@@ -27632,7 +27651,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const target050 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target050 || UnitRemainingHp(target050) > 5) break;
-      const defeat050 = defeatUnit(game.currentGameState, game.gameLog, target050);
+      const defeat050 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target050);
       if (defeat050) return injectContinuation(defeat050, pending.continuation ?? null);
       return pending.continuation ?? null;
     }
@@ -28102,7 +28121,7 @@ function applyAbilityEffect(
       const victim067 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (victim067) {
         game.gameLog.push(`${CardTitle("ASH_067")}: defeated ${CardTitle(victim067.cardId)}.`);
-        const pend067 = defeatUnit(game.currentGameState, game.gameLog, Unit.FromInterface(victim067));
+        const pend067 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, Unit.FromInterface(victim067));
         if (pend067) return pend067;
       }
       break;
@@ -28805,7 +28824,7 @@ function applyAbilityEffect(
       const victim140 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!victim140) break;
       game.gameLog.push(`${CardTitle("TWI_140")}: defeated ${CardTitle(victim140.cardId)}.`);
-      const defeat140 = defeatUnit(game.currentGameState, game.gameLog, Unit.FromInterface(victim140));
+      const defeat140 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, Unit.FromInterface(victim140));
       const remaining140 = AllUnits();
       const damage140 = remaining140.length > 0
         ? mandatoryTarget("TWI_140_damage", pending.player!, remaining140.map(u => u.playId))
@@ -29137,7 +29156,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const defeated038 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!defeated038) break;
-      const defeatPend038 = defeatUnit(game.currentGameState, game.gameLog, defeated038);
+      const defeatPend038 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, defeated038);
       game.gameLog.push(`${CardTitle(pending.cardId)}: defeated ${CardTitle(defeated038.cardId)}.`);
       if (defeatPend038) return injectContinuation(defeatPend038, pending.continuation);
       return pending.continuation;
@@ -29682,7 +29701,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const sacrifice008 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!sacrifice008) break;
-      defeatUnit(game.currentGameState, game.gameLog, sacrifice008);
+      defeatByCard(pending.player!, game.currentGameState, game.gameLog, sacrifice008);
       updateDefeatedPlayers(game.currentGameState);
       game.gameLog.push(`${CardTitle(sacrifice008.cardId)} was defeated as part of ${CardTitle("LAW_008")}'s action cost.`);
       CreateCreditToken(game.currentGameState, pending.player!, game.gameLog, "LAW_008");
@@ -29708,7 +29727,7 @@ function applyAbilityEffect(
       if (!sacrifice001) break;
       DrawCardForPlayer(game.currentGameState, game.gameLog, pending.player!);
       HealBaseForPlayer(game.currentGameState, pending.player!, 2, game.gameLog, "IC27_001");
-      const defeated001 = defeatUnit(game.currentGameState, game.gameLog, sacrifice001);
+      const defeated001 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, sacrifice001);
       updateDefeatedPlayers(game.currentGameState);
       game.gameLog.push(`${CardTitle("IC27_001")}: defeated ${CardTitle(sacrifice001.cardId)}.`);
       if (defeated001) return injectContinuation(defeated001, pending.continuation ?? null);
@@ -29720,7 +29739,7 @@ function applyAbilityEffect(
       const doomed004 = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!doomed004) break;
       game.gameLog.push(`${CardTitle("LAW_004")}: defeated ${CardTitle(doomed004.cardId)}.`);
-      const defeated004 = defeatUnit(game.currentGameState, game.gameLog, doomed004);
+      const defeated004 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, doomed004);
       updateDefeatedPlayers(game.currentGameState);
       if (defeated004) return injectContinuation(defeated004, pending.continuation ?? null);
       break;
@@ -29863,7 +29882,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const sacrifice = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!sacrifice) break;
-      defeatUnit(game.currentGameState, game.gameLog, sacrifice);
+      defeatByCard(pending.player!, game.currentGameState, game.gameLog, sacrifice);
       updateDefeatedPlayers(game.currentGameState);
       const allAfterSacrifice = [
         ...game.currentGameState.player1.groundArena, ...game.currentGameState.player1.spaceArena,
@@ -29929,7 +29948,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const sacrifice0A = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!sacrifice0A) break;
-      const whenDefeated0A = defeatUnit(game.currentGameState, game.gameLog, sacrifice0A);
+      const whenDefeated0A = defeatByCard(pending.player!, game.currentGameState, game.gameLog, sacrifice0A);
       updateDefeatedPlayers(game.currentGameState);
       // Rebuild step-2 target list from current state (post-defeat) so the sacrificed unit is excluded.
       const gs0A = game.currentGameState;
@@ -30208,7 +30227,7 @@ function applyAbilityEffect(
       if (!targetPlayId) break;
       const target058d = GetUnitByPlayId(game.currentGameState, targetPlayId);
       if (!target058d) break;
-      const defPend058 = defeatUnit(game.currentGameState, game.gameLog, target058d);
+      const defPend058 = defeatByCard(pending.player!, game.currentGameState, game.gameLog, target058d);
       game.gameLog.push(`${CardTitle("SOR_058")}: defeated ${CardTitle(target058d.cardId)}.`);
       if (defPend058) return injectContinuation(defPend058, pending.continuation);
       return pending.continuation;
