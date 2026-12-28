@@ -1,11 +1,12 @@
 import { PlayerId } from "@/lib/engine/core-models";
-import { BaseHasTrait, BD1GrantActive, GetCurrentEffectsForPlayer, GetHand, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, IsCoordinateActive, PlayerHasUnitWithTraitInPlay, TraitContains, UnitWasDefeatedThisPhase , ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
+import { BaseHasTrait, BD1GrantActive, GetCurrentEffectsForPlayer, GetHand, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, IsCoordinateActive, PlayerHasUnitWithTraitInPlay, TraitContains, UnitWasDefeatedThisPhase , ImperialUnitInDiscardHasKeyword, KeywordsRemoved } from "@/server/engine/core-functions";
 import { CardTitle } from "@/server/engine/card-db/generated";
 import { SupportGrantedCardId } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
 import { Unit } from "@/server/engine/unit";
 
 export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, isRecursion = false): boolean
 {
+  if (KeywordsRemoved(playId)) return false; // SEC_185
   if (player && playId) {
     const otherPlayer = player == 1 ? 2 : 1;
     const unit = GetUnitInPlay(playId, player);
@@ -104,6 +105,8 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
     case "SEC_208"://Hunter
     case "LAW_231"://Weequay Pirate
     //Spark of Rebellion
+    case "TS26_28"://Prime Minister Almec
+    case "LAW_193"://Mid Rim Sharpshooter
     case "HMW_222"://Sandcrawler Sales Team
     case "SOR_194"://Rogue Operative
     case "SOR_205"://Jawa Scavenger

@@ -1,6 +1,7 @@
 import { PlayerId } from "@/lib/engine/core-models";
 import { Unit } from "@/server/engine/unit";
 import { ChooseOnePending, ReturnFromDiscardPending, ChooseIndirectTargetPending, OnAttackOrderPending, OnAttackTriggerEntry, PendingResolution, ResolveAttackPending, SpreadDamagePending, GiveXpMultiplePending, SpreadHealPending, MillPending, AbilityTargetPending, AbilityOptionPending, DiscardFromHandPending } from "@/server/engine/pending-resolution";
+import { buildSeparatistCouncil } from "@/server/engine/actions/when-played";
 import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/bounty";
 import { CreateTieFighter, DefeatCreditTokens, CreateCreditToken } from "@/server/engine/token-helpers";
 import { WOLFFE_NO_BASE_HEAL, HealBaseForPlayer, UsableCreditTokens, ExhaustUnitByAbility, AhsokasLightsabersOffer, NuteGunrayOffer, DefeatableUpgradePlayIds, EnfysNest198Offer, CovetousRivalsOffer, XanaduBloodOffer, PreventBaseHealingThisPhase, BossNassOffer, BossLyonieOffer, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, GetUnitByPlayId, GetOtherPlayer, ReadyUnit, CardsDrawnThisPhase, buildIndirectDamage, AllGroundUnits, AllSpaceUnits, AllUnits, IsCoordinateActive, DealDamageToBase, GetBaseDamage, GetGame, GetHand, GetUnitsForPlayer, GetPlayer, GetLeaderForPlayer, InitiativePlayer, TraitContains, IsLeaderUnit, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, CardWasPlayedThisPhase, HasOnAttack, UpgradeGrantsOnAttack, GetCurrentEffectsForPlayer, CanDisclose, chooseAndDefeatUnit, mandatoryTarget, mandatoryUnitTarget, optionalTarget, searchDeck, buildVaneeAbility, buildNihilusAbility, buildTakeControlOfUpgrade, buildMoveUpgradeSameController, DealDamageToUnit, DrawCardForPlayer, PlayerControlsCardWithTitle, PlayerHasUnitWithAspectInPlay, CanDiscloseAnyOf, SEC_004_ASPECTS, LAWBRINGER_ASPECTS, GivePowerMod, QueueWhenDiscardedTrigger, ResourceTopCardOfDeck, optionalPayResource, CreateForceToken, GiveStatModForPhase, UnitRemainingHp, NumberOfUnitsInArena, UpgradesYouControl, FriendlyUnitsAloneInArena, buildPhasmaOnMyCommandOffer, UnitArenaOf, UnitTraits, buildJarJarDamageAndHeal, AfterNonCombatUnitDamage, FriendlyUnitsWithTrait, DiscardFromTopOfDeck, buildThrawnExperience, buildLeiaDrawAndReturn, buildHanTokenDefeat, buildMaulChoice, OtherFriendlyUnitsThatEnteredPlayThisPhase, LeaderAbilitiesIgnored, negotiatorResourceShuffle } from "@/server/engine/core-functions";
@@ -1099,6 +1100,34 @@ function resolveInnateOnAttack(
         CreateCreditToken(game155.currentGameState, attacker.controller, game155.gameLog, "LAW_155");
       }
       return continuation;
+    }
+    case "TWI_202": // Jar Jar Binks (Foolish Gungan) — resolved in applyAutoOnAttackEffects, which sweeps what it kills.
+      return continuation;
+    case "TS26_29": { // Ziton Moj — "For each player, deal 1 damage to a unit that player controls." Both picks are the attacker's.
+      const mine29 = GetUnitsForPlayer(attacker.controller).map(u => u.playId);
+      const theirs29 = GetUnitsForPlayer(GetOtherPlayer(attacker.controller)).map(u => u.playId);
+      const second29: PendingResolution = theirs29.length > 0
+        ? mandatoryUnitTarget("TS26_29", attacker.controller, theirs29, continuation) : continuation;
+      return mine29.length > 0 ? mandatoryUnitTarget("TS26_29", attacker.controller, mine29, second29) : second29;
+    }
+    case "TS26_75": { // Jango Fett — "Give an enemy unit –3/–0 for this phase."
+      const foes75 = GetUnitsForPlayer(GetOtherPlayer(attacker.controller)).map(u => u.playId);
+      return foes75.length > 0 ? mandatoryUnitTarget("TS26_75", attacker.controller, foes75, continuation) : continuation;
+    }
+    case "TS26_49": // Separatist Council — "Choose one: Create a Battle Droid token / 2 Experience on a Battle Droid token."
+      return buildSeparatistCouncil(attacker.controller, continuation);
+    case "TWI_185": { // Ziro the Hutt — "For each opponent, you may exhaust a resource that player controls."
+      const gs185 = GetGame()?.currentGameState;
+      if (!gs185 || !GetPlayer(gs185, GetOtherPlayer(attacker.controller)).resources.some(r => r.ready)) return continuation;
+      return { type: "ability-option", cardId: "TWI_185_resource", player: attacker.controller, helperText: "Exhaust an opponent's resource?",
+        yesLabel: "Exhaust", noLabel: "Skip", onYes: null, continuation } satisfies AbilityOptionPending;
+    }
+    case "SEC_185": { // Screeching TIE Fighter — "You may choose a ground unit. It loses its keywords for this phase."
+      const gs185s = GetGame()?.currentGameState;
+      const ground185 = gs185s ? AllUnits().filter(u => UnitArenaOf(gs185s, u.playId) === "Ground") : [];
+      return ground185.length > 0
+        ? optionalTarget("SEC_185", attacker.controller, ground185.map(u => u.playId), "Make a ground unit lose its keywords?", { yesLabel: "Choose", continuation })
+        : continuation;
     }
     case "TS26_43": { // Wartime Refugee — the opponent heals 1 damage from their base.
       const game43 = GetGame();

@@ -1,5 +1,5 @@
 import { CardKeywords } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
-import { ResourceTopCardOfDeck, GrantKeywordForPhase, UpgradesYouControl } from "@/server/engine/core-functions";
+import { ResourceTopCardOfDeck, GrantKeywordForPhase, UpgradesYouControl, InitiativePlayer } from "@/server/engine/core-functions";
 import { UpgradeEligibleTargets } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import { HasSentinel } from "@/server/engine/card-db/keyword-dictionaries.ts/sentinel";
 import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidden";
@@ -306,6 +306,39 @@ export function buildKreiaHandPick(player: PlayerId, destination: "top" | "botto
 }
 
 /**
+ * TS26_49 Separatist Council — "Choose one: Create a Battle Droid token. / Give 2 Experience tokens to a
+ * Battle Droid token." Shared by its When Played and On Attack. Always a prompt (even with one mode),
+ * because resolveWhenPlayed runs twice for a unit and must not create the token itself.
+ */
+export function buildSeparatistCouncil(player: PlayerId, continuation: PendingResolution | null): ChooseOnePending {
+  const options = [{ id: "droid", label: "Create a Battle Droid token" }];
+  if (AllUnits().some(u => u.cardId === "TWI_T01")) options.push({ id: "xp", label: "2 Experience tokens on a Battle Droid" });
+  return { type: "choose-one", cardId: "TS26_49", player, options, continuation };
+}
+
+/**
+ * A hand pick whose chosen card goes on the top or bottom of the deck: TWI_257 Private Manufacturing
+ * (2 cards to the bottom, in any order) and TS26_39 Captain Vaughn (1 card on top). `remaining`
+ * counts the picks still owed. Rebuilt between picks because the options are hand INDICES, so a
+ * pre-built second prompt would point at the wrong card. Null on an empty hand.
+ */
+export function buildHandToDeckPick(cardId: string, player: PlayerId, destination: "top" | "bottom", remaining: number): ChooseOnePending | null {
+  const hand = GetHand(player);
+  if (hand.length === 0) return null;
+  return {
+    type: "choose-one",
+    cardId,
+    player,
+    options: hand.map((c, i) => ({ id: String(i), label: `${CardTitle(c.cardId) ?? c.cardId} → ${destination} of deck` })),
+    data: { destination, remaining },
+    continuation: null,
+  } satisfies ChooseOnePending;
+}
+
+/**
+ * When Played abilities for unit cards.
+ * Return a PendingResolution if further input is needed, or null to auto-resolve.
+ *//**
  * When Played abilities for unit cards.
  * Return a PendingResolution if further input is needed, or null to auto-resolve.
  */
@@ -563,6 +596,157 @@ export function resolveWhenPlayed(
   if (!game) throw new Error("Game not found in resolveWhenPlayedAbility");
   if (WhenPlayedLostWithWhenDefeated(cardId)) return null; // IC27_172 Razor Crest
   switch (cardId) {
+    case "ASH_260": // Mos Espa Watermonger — "You may draw a card. If you do, discard a card."
+      return { type: "ability-option", cardId, player, helperText: "Draw a card, then discard a card?", yesLabel: "Draw", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    case "HMW_217": { // Don't Touch Anything — "Deal 3 damage to a random enemy unit."
+      const foes217 = GetUnitsForPlayer(GetOtherPlayer(player));
+      if (foes217.length === 0) return null;
+      const victim217 = foes217[Math.floor(Math.random() * foes217.length)];
+      game.gameLog.push(`${CardTitle(cardId)}: ${CardTitle(victim217.cardId)} was chosen at random.`);
+      DealDamageToUnit(game.currentGameState, cardId, victim217.playId, 3, game.gameLog, player);
+      return null;
+    }
+    case "HMW_161": { // Raze to Ruin — "Each player discards all but 3 cards from their hand." Each chooses their own.
+      const excess161 = (p: PlayerId) => Math.max(0, GetPlayer(game.currentGameState, p).hand.length - 3);
+      const foe161 = GetOtherPlayer(player);
+      const second161: PendingResolution | null = excess161(foe161) > 0
+        ? { type: "discard-from-hand", targetPlayer: foe161, count: excess161(foe161), continuation: null } : null;
+      return excess161(player) > 0
+        ? { type: "discard-from-hand", targetPlayer: player, count: excess161(player), continuation: second161 }
+        : second161;
+    }
+    case "LAW_171": // Stockpile — "Resource this event and the top card of your deck." (the event itself: EVENTS_THAT_RESOURCE_THEMSELVES)
+      ResourceTopCardOfDeck(game.currentGameState, player, game.gameLog, cardId);
+      return null;
+    case "LAW_203": { // Daring Delve — discard 2 from the deck; you may return an Aggression card discarded this way.
+      const milled203 = DiscardFromTopOfDeck(game.currentGameState, player, 2, game.gameLog, cardId);
+      // The cards just discarded sit at the front of the pile (newest first).
+      const fresh203 = GetPlayer(game.currentGameState, player).discard.slice(0, milled203.length)
+        .filter(c => CardAspects(c.cardId).includes("Aggression"));
+      return fresh203.length > 0
+        ? { type: "return-from-discard", cardId, player, maxCount: 1, eligiblePlayIds: fresh203.map(c => c.playId), optional: true, continuation: null }
+        : null;
+    }
+    case "TS26_69": { // Remove the Chip — "Deal 2 damage to a unit. If it's a Clone, ready it."
+      const units69 = AllUnits();
+      return units69.length > 0 ? mandatoryUnitTarget(cardId, player, units69.map(u => u.playId)) : null;
+    }
+    case "TWI_257": { // Private Manufacturing — draw 2; with no token units, 2 cards from hand to the bottom.
+      DrawCardsForPlayer(game.currentGameState, game.gameLog, player, 2);
+      const hasToken257 = GetUnitsForPlayer(player).some(u => Unit.FromInterface(u).IsTokenUnit());
+      return hasToken257 ? null : buildHandToDeckPick(cardId, player, "bottom", 2);
+    }
+    case "HMW_101": { // Trust Yourself — a Shield token to a unit, then search the top 3 and draw a card.
+      const units101 = AllUnits();
+      return units101.length > 0
+        ? mandatoryUnitTarget(cardId, player, units101.map(u => u.playId))
+        : searchDeck(cardId, player, 3, "draw", { maxChoices: 1 });
+    }
+    case "TS26_62": // R2-D2 (Raid 2) — "You may deal 2 damage to a base. If you do, that base's controller draws a card."
+      return optionalTarget(cardId, player, ["player1.base", "player2.base"], "Deal 2 damage to a base? Its controller draws a card.", { yesLabel: "Deal 2" });
+    case "TS26_30": { // Maul (Sentinel) — "When Played: You may attack with another unit."
+      const others30 = GetUnitsForPlayer(player, true).filter(u => u.playId !== playId && CanUnitAttack(u));
+      return others30.length > 0
+        ? optionalTarget(cardId, player, others30.map(u => u.playId), "Attack with another unit?", { yesLabel: "Attack" })
+        : null;
+    }
+    case "SEC_158": // Oppression Breeds Rebellion — "If a friendly unit was defeated while attacking this phase, draw 3 cards."
+      if (game.currentGameState.roundState.cardsLeftPlayThisPhase.some(e => e.fromPlayer === player && e.whileAttacking)) {
+        DrawCardsForPlayer(game.currentGameState, game.gameLog, player, 3);
+      }
+      return null;
+    case "LOF_167": { // Saesee Tiin — "If you have the initiative, deal 1 damage to each of up to 3 units."
+      if (InitiativePlayer() !== player) return null;
+      const units167 = AllUnits();
+      return units167.length > 0
+        ? { type: "ability-target", cardId, player, fromPlayIds: units167.map(u => u.playId), needsMultiple: true, maxTargets: 3, continuation: null }
+        : null;
+    }
+    case "HMW_154": { // Dooku's Solar Sailer — "If you control a unit that costs 1 or less, each opponent discards a card from their hand."
+      const cheap154 = GetUnitsForPlayer(player).some(u => (CardCost(u.cardId) ?? 0) <= 1);
+      const foe154 = GetOtherPlayer(player);
+      return cheap154 && GetPlayer(game.currentGameState, foe154).hand.length > 0
+        ? { type: "discard-from-hand", targetPlayer: foe154, count: 1, continuation: null }
+        : null;
+    }
+    case "TS26_49": // Separatist Council
+      return buildSeparatistCouncil(player, null);
+    case "TS26_28": { // Prime Minister Almec — "Give a friendly unit +2/+2. Exhaust each enemy unit in its arena with less power."
+      const mine28 = GetUnitsForPlayer(player);
+      return mine28.length > 0 ? mandatoryUnitTarget(cardId, player, mine28.map(u => u.playId)) : null;
+    }
+    case "TS26_32": { // Reckless Landing — play a unit from hand for 4 less, then 4 damage to it.
+      const playable32 = GetPlayer(game.currentGameState, player).hand
+        .map((c, i) => ({ c, i }))
+        .filter(({ c }) => CardType(c.cardId) === "Unit" && CardIsPlayable(game.currentGameState, player, c.cardId, 4))
+        .map(({ i }) => i);
+      return playable32.length > 0
+        ? { type: "play-from-hand", cardId, player, eligibleHandIndices: playable32, costReduction: 4, continuation: null }
+        : null;
+    }
+    case "TS26_33": { // Kouhun Assassination — "An opponent may discard a card. If they do, give a non-Vehicle unit –8/–8."
+      const foe33 = GetOtherPlayer(player);
+      return GetPlayer(game.currentGameState, foe33).hand.length > 0
+        ? { type: "ability-option", cardId, player: foe33, helperText: "Discard a card? Your opponent then gives a non-Vehicle unit –8/–8.",
+            yesLabel: "Discard", noLabel: "Decline", onYes: null, continuation: null } satisfies AbilityOptionPending
+        : null;
+    }
+    case "TS26_70": { // Backed by Black Sun — 1 damage to an enemy unit, then damage equal to the damaged enemy units.
+      const foes70 = GetUnitsForPlayer(GetOtherPlayer(player));
+      return foes70.length > 0 ? mandatoryUnitTarget(cardId, player, foes70.map(u => u.playId)) : null;
+    }
+    case "TWI_185": { // Ziro the Hutt — "For each opponent, you may exhaust a unit that player controls."
+      const foes185 = GetUnitsForPlayer(GetOtherPlayer(player));
+      return foes185.length > 0
+        ? optionalTarget(cardId, player, foes185.map(u => u.playId), "Exhaust an enemy unit?", { yesLabel: "Exhaust" })
+        : null;
+    }
+    case "TWI_188": { // Wartime Profiteering — look at as many cards as units defeated this phase; draw 1.
+      const defeated188 = game.currentGameState.roundState.cardsLeftPlayThisPhase
+        .filter(e => e.reason === "defeated" || e.reason === "token-defeated").length;
+      return defeated188 > 0 ? searchDeck(cardId, player, defeated188, "draw", { maxChoices: 1, dontReveal: true }) : null;
+    }
+    case "LAW_179": // Fear and Dead Men — 4 damage to each enemy ground unit (the discount is in card-playability).
+      for (const u of GetUnitsForPlayer(GetOtherPlayer(player)).filter(x => UnitArenaOf(game.currentGameState, x.playId) === "Ground")) {
+        DealDamageToUnit(game.currentGameState, cardId, u.playId, 4, game.gameLog, player);
+      }
+      return null;
+    case "LAW_226": { // Secret Battle of Pretend — exhaust a friendly unit; an enemy unit per different aspect it has.
+      const ready226 = GetUnitsForPlayer(player, true);
+      return ready226.length > 0 ? mandatoryUnitTarget(cardId, player, ready226.map(u => u.playId)) : null;
+    }
+    case "LAW_193": // Mid Rim Sharpshooter — "You may pay 1. If you do, an opponent discards a card."
+      return GetPlayer(game.currentGameState, GetOtherPlayer(player)).hand.length > 0
+        ? optionalPayResource(cardId, player, "Pay 1 resource to make an opponent discard a card?")
+        : null;
+    case "LOF_218": { // Impossible Escape — exhaust a friendly unit OR use the Force; then exhaust an enemy and draw.
+      const options218: { id: string; label: string }[] = [];
+      if (GetUnitsForPlayer(player, true).length > 0) options218.push({ id: "unit", label: "Exhaust a friendly unit" });
+      if (HasTheForce(player)) options218.push({ id: "force", label: "Use the Force" });
+      if (options218.length === 0) return null;
+      options218.push({ id: "skip", label: "Neither" });
+      return { type: "choose-one", cardId, player, options: options218, continuation: null } satisfies ChooseOnePending;
+    }
+    case "SEC_178": { // Pursue the Lead — a chosen player discards a card; 3 or less creates a Spy token.
+      const holders178 = ([player, GetOtherPlayer(player)] as PlayerId[])
+        .filter(p => GetPlayer(game.currentGameState, p).hand.length > 0);
+      return holders178.length > 0
+        ? { type: "choose-one", cardId, player, continuation: null,
+            options: holders178.map(p => ({ id: String(p), label: p === player ? "You discard" : "Your opponent discards" })) } satisfies ChooseOnePending
+        : null;
+    }
+    case "SEC_234": { // Bog Down in Procedure — exhaust a unit; disclose Cunning to exhaust another.
+      const units234 = AllUnits();
+      return units234.length > 0 ? mandatoryUnitTarget(cardId, player, units234.map(u => u.playId)) : null;
+    }
+    case "HMW_040": { // Talzin's Shuttle — "If an opponent played 2+ cards this phase, you may give 2 Weakness tokens to a unit."
+      const foe40 = GetOtherPlayer(player);
+      const played40 = game.currentGameState.roundState.cardsPlayedThisPhase.filter(e => e.fromPlayer === foe40).length;
+      const units40 = AllUnits();
+      return played40 >= 2 && units40.length > 0
+        ? optionalTarget(cardId, player, units40.map(u => u.playId), "Give 2 Weakness tokens to a unit?", { yesLabel: "Give Weakness" })
+        : null;
+    }
     case "LAW_242": { // Improvise (Event) — "Look at the top card of your deck. You may play it.
                       // It costs 1 resource less. If you don't, you may discard it."
                       // Same three-outcome shape as SOR_192 Ezra Bridger, but with a discount:
@@ -1965,6 +2149,8 @@ export function resolveWhenPlayed(
       return mandatoryTarget(cardId, player, ready202.map(u => u.playId));
     }
     case "IC27_176": // reprint of TWI_224
+    case "TS26_83": // Take Aim — same rider as Breaking In (+2/+0 and Saboteur for this attack); cheaper per friendly leader unit
+    case "TS26_84": // Fearless Attack — +1/+0 per unit the defending player controls
     case "TWI_224": //Breaking In "Attack with a unit. It gets +2/+0 and gains Saboteur for this attack. (Ignore Sentinel and defeat the defender's Shields.)"
       return {
         type: "ability-target",

@@ -1,5 +1,5 @@
 import { PlayerId } from "@/lib/engine/core-models";
-import { UnitTitle, GetCurrentEffectsForPlayer, GetGame, GetPlayIdForUniqueUnitInPlay, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, InitiativePlayer, IsCoordinateActive, NumberOfUnitsInArena, PlayerControlsCardWithTrait, PlayerHasUnitInPlayWithMinimumPower, PlayerHasUnitWithAspectInPlay, PlayerHasUnitWithTraitInPlay, TraitContains , ImperialUnitInDiscardHasKeyword, GetBaseDamage } from "@/server/engine/core-functions";
+import { UnitTitle, GetCurrentEffectsForPlayer, GetGame, GetPlayIdForUniqueUnitInPlay, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, InitiativePlayer, IsCoordinateActive, NumberOfUnitsInArena, PlayerControlsCardWithTrait, PlayerHasUnitInPlayWithMinimumPower, PlayerHasUnitWithAspectInPlay, PlayerHasUnitWithTraitInPlay, TraitContains , ImperialUnitInDiscardHasKeyword, GetBaseDamage, KeywordsRemoved } from "@/server/engine/core-functions";
 import { CardAspects } from "@/server/engine/card-db/generated";
 import { Unit } from "@/server/engine/unit";
 
@@ -17,6 +17,7 @@ function AllUnitsLoseSentinel(): boolean {
 
 export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, isRecursion = false): boolean
 {
+  if (KeywordsRemoved(playId)) return false; // SEC_185
   // ASH_040 Poe Dameron — "All units lose Sentinel." A constant ability that applies to EVERY
   // unit on both sides, so it is checked before any grant below (including self-Sentinel, which
   // ignores effects entirely). Not modelled as a currentEffect: those are only read for the
@@ -230,6 +231,7 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
 
   //Self Sentinel
   switch(cardId) {
+    case "TS26_30": // Maul
     case "TS26_24": // Sundari Gauntlet
     case "SEC_090"://Director Krennic - I Lose Nothing But Time
     case "HMW_251"://Blockade Ship

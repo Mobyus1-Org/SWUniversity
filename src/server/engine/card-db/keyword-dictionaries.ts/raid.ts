@@ -1,4 +1,4 @@
-import { FigureOfUnityGrants } from "@/server/engine/core-functions";
+import { FigureOfUnityGrants, KeywordsRemoved } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import type { GameState } from "@/lib/engine/game";
 import { InitiativePlayer, GetCurrentEffectsForPlayer, GetHand, GetLeaderForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerControlsCardWithTitle, PlayerHasTokenUnitInPlay, PlayerHasUnitWithAspectInPlay, PlayerHasUnitWithTraitInPlay, TraitContains , LeaderUnitWasDefeatedThisPhase, GetGame, GetGameState, GetPlayer } from "@/server/engine/core-functions";
@@ -40,6 +40,7 @@ function raidFromBaseUpgrades(gs: GameState, player: PlayerId): number {
 }
 
 export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, isRecursion = false): number {
+  if (KeywordsRemoved(playId)) return 0; // SEC_185
   let amount = 0;
   if (player && playId) {
     const unit = GetUnitInPlay(playId, player);
@@ -219,6 +220,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     case "SEC_017": //Sabé (Queen's Shadow) Leader Unit
     case "TS26_08": //Ahsoka Tano (I Have an Idea) Leader Unit
       amount += !LeaderAbilitiesIgnored() ? 1 : 0; break;
+    case "TS26_62": amount += 2; break; //R2-D2
     case "TS26_20": amount += 1; break; //501st Veteran
     case "TS26_53": amount += 2; break; //Coruscanti Spy
     //non-Leader Units
@@ -230,6 +232,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     case "SOR_208": amount += 1; break; //Outer Rim Headhunter
     case "SOR_248": //Volunteer Soldier
     case "TWI_254": amount += 1; break; //Volunteer Soldier (TWI reprint)
+    case "HMW_040": amount += 1; break; //Talzin's Shuttle
     case "HMW_039": amount += 1; break; //Mother Talzin (Pledged to the Sisterhood)
     case "HMW_131": amount += 1; break; //Soaring Can-Cell
     case "LAW_035": amount += 1; break; //Ezra Bridger (Spectre Six)

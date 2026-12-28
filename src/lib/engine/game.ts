@@ -63,7 +63,8 @@ export interface GameState {
      * enemy unit this phase"): the opponent of a unit killed by combat damage, otherwise the player
      * whose action was resolving. Absent for non-defeats and defeats nobody caused (regroup).
      */
-    cardsLeftPlayThisPhase: { fromPlayer: PlayerId; cardId: string; playId: string; reason: ExitReason; defeatedBy?: PlayerId }[];
+    /** `whileAttacking`: the unit was defeated by combat damage during its own attack (SEC_158 Oppression Breeds Rebellion). */
+    cardsLeftPlayThisPhase: { fromPlayer: PlayerId; cardId: string; playId: string; reason: ExitReason; defeatedBy?: PlayerId; whileAttacking?: boolean }[];
     /**
      * `attackedBasePlayer` is the base that was attacked, when the attack targeted a base at all —
      * absent for an attack on a unit. Needed by "each enemy unit that attacked your base this

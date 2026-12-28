@@ -5,6 +5,7 @@ import { GetUnitsForPlayer, QueueUnitEnteredPlayReaction, TraitContains, UnitsEn
 import type { GameState } from "@/lib/engine/game";
 import { IsTokenUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
 import type { CardInPlay, PlayerId, Unit as UnitInterface } from "@/lib/engine/core-models";
+import { POWER_MOD } from "@/lib/engine/core-models";
 
 /**
  * THE way a token upgrade (Shield, Experience, Advantage, Weakness…) goes onto a unit. Attaches it —
@@ -80,6 +81,15 @@ export function RecordEnteredPlay(game: GameState, entry: EnteredPlayEntry, game
   if (bobas.length > 0 && HasAmbush(unit.cardId, unit.playId, entry.reason === "played" ? "Hand" : undefined, unit.controller)) {
     game.currentEffects.push({ cardId: "HMW_225", duration: "Phase", affectedPlayer: unit.controller, targetPlayId: unit.playId });
     gameLog?.push(`${CardTitle("HMW_225")}: ${CardTitle(unit.cardId)} gains Raid 1 and Saboteur for this phase.`);
+  }
+
+  // ASH_041 Outcast — "When a friendly unit enters play (including this one): It gets +1/+0 for
+  // this phase." Mandatory and targetless; one +1/+0 per Outcast in play, and it counts itself.
+  const outcasts = [...pState.groundArena, ...pState.spaceArena]
+    .filter(u => u.cardId === "ASH_041" && !Unit.FromInterface(u).LostAbilities());
+  for (let i = 0; i < outcasts.length; i++) {
+    game.currentEffects.push({ cardId: POWER_MOD, duration: "Phase", affectedPlayer: unit.controller, targetPlayId: unit.playId, value: 1 });
+    gameLog?.push(`${CardTitle("ASH_041")}: gave +1/+0 to ${CardTitle(unit.cardId)} for this phase.`);
   }
 
   if (!TraitContains(unit.cardId, "Republic", unit.controller, unit.playId)) return;

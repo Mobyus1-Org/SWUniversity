@@ -559,6 +559,52 @@ function resolveAutoOption(
     return { dispatchType: "choose-option", dispatchData: { option: "OK" } };
   }
 
+  // LOF_047 T-6 Shuttle 1974 (P2's, attacked): a free Experience token for P2.
+  if (pending.type === "ability-option" && pending.cardId === "LOF_047" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+  }
+  // TS26_33 Kouhun Assassination (the solver's): P2 never discards to let the solver shrink one of their units.
+  if (pending.type === "ability-option" && pending.cardId === "TS26_33" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "No" } };
+  }
+  // TS26_78 Barriss Offee (P2's): an Experience token on the solver's attacker only helps the solver.
+  if (pending.type === "ability-option" && pending.cardId === "TS26_78" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "No" } };
+  }
+  // TS26_73 Moralo Eval (P2's): 1 damage to a solver unit whenever their base takes combat damage.
+  if (pending.type === "ability-option" && pending.cardId === "TS26_73" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: solverHasAnyUnit(gameState) ? "Yes" : "No" } };
+  }
+  if (pending.type === "ability-target" && pending.cardId === "TS26_73" && pending.player === 2) {
+    const targetPlayId = pickOpponentTargetAmongMyUnits(pending.fromPlayIds, gameState, { preferUnguardedArena: true });
+    return targetPlayId
+      ? { dispatchType: "choose-target", dispatchData: { targetPlayIds: [targetPlayId] } }
+      : NOTHING_TO_DO;
+  }
+  // SHD_241 Kragan Gorr (P2's): the Shield goes on P2's strongest eligible unit.
+  if (pending.type === "ability-target" && pending.cardId === "SHD_241" && pending.player === 2) {
+    const strongest241 = [...gameState.player2.groundArena, ...gameState.player2.spaceArena]
+      .filter(u => pending.fromPlayIds.includes(u.playId))
+      .sort((a, b) => Unit.FromInterface(b).CurrentPower() - Unit.FromInterface(a).CurrentPower())[0];
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [strongest241?.playId ?? pending.fromPlayIds[0]] } };
+  }
+
+  // ASH_045 Reanimated Night Trooper (P2's, When Defeated): P2 looks at their own deck and leaves the card.
+  if (pending.type === "choose-one" && pending.cardId === "ASH_045" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: pending.options.find(o => o.id === "2")?.id ?? pending.options[0].id } };
+  }
+  if (pending.type === "ability-option" && pending.cardId === "ASH_045_discard" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "No" } };
+  }
+  // TS26_39 Captain Vaughn (P2's, When Defeated): P2 draws the first card offered, then puts back their worst hand card.
+  if (pending.type === "deck-search" && pending.cardId === "TS26_39" && pending.player === 2) {
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [pending.eligibleChoices[0].tempId] } };
+  }
+  if (pending.type === "hand-to-deck" && pending.cardId === "TS26_39" && pending.player === 2) {
+    const hand39 = gameState.player2.hand;
+    return hand39.length === 0 ? NOTHING_TO_DO : { dispatchType: "choose-target", dispatchData: { targetIndices: [pickDiscardIndex(hand39)] } };
+  }
+
   // An effect that makes the OPPONENT discard (e.g. K-2SO's When Defeated) is their choice
   // to make, not the human's — and the puzzle UI only ever renders the human's own hand, so
   // prompting here would send an index into the wrong hand. P2 discards for themselves.

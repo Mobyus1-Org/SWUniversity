@@ -1742,6 +1742,13 @@ export function DealDamageToBase(
       }
     }
   }
+  // TS26_73 Moralo Eval — "When your base is dealt combat damage: You may deal 1 damage to a unit."
+  if (combat && amount > 0) {
+    for (const u of GetUnitsForPlayer(player)) {
+      if (u.cardId !== "TS26_73" || Unit.FromInterface(u).LostAbilities()) continue;
+      gs.triggerBag.push({ triggerType: "when-base-damaged", cardId: "TS26_73", fromPlayer: player, playId: u.playId, nested: true });
+    }
+  }
   if (amount > 0) recordBaseDamagingUnit(gs, byPlayer, sourcePlayId);
   if (byPlayer !== undefined) {
     gs.roundState.baseDamagedThisPhase ??= [];
@@ -2733,6 +2740,13 @@ export function CountOnAttackAbilities(unit: UnitInterface): number {
   return count;
 }
 
+/** SEC_185 Screeching TIE Fighter — the unit "loses its keywords (and can't gain keywords) for this phase". */
+export const KEYWORDS_REMOVED = "SEC_185_no_keywords";
+export function KeywordsRemoved(playId: string | undefined): boolean {
+  if (!playId) return false;
+  return GetGame()?.currentGameState.currentEffects.some(e => e.cardId === KEYWORDS_REMOVED && e.targetPlayId === playId) ?? false;
+}
+
 export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string): boolean {
   if (player && playId) {
     const unit = GetUnitInPlay(playId, player);
@@ -2766,6 +2780,12 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
 
   //cards with innate on-attack abilities
   switch (cardId) {
+    case "TS26_29": // Ziton Moj
+    case "TS26_75": // Jango Fett
+    case "TS26_49": // Separatist Council
+    case "TWI_185": // Ziro the Hutt
+    case "SEC_185": // Screeching TIE Fighter
+    case "TWI_202": // Jar Jar Binks (Foolish Gungan)
     case "TS26_43": // Wartime Refugee
     case "TS26_66": // Wartime Pirate
     case "LAW_104": // Bodhi Rook

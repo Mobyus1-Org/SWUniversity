@@ -1,8 +1,9 @@
-import { GetUnitInPlay } from "@/server/engine/core-functions";
+import { GetUnitInPlay, KeywordsRemoved } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 
 export function CountBounties(cardId: string, playId?: string, player?: PlayerId): number
 {
+  if (KeywordsRemoved(playId)) return 0; // SEC_185
   let bounties = 0;
   if (player && playId) {
     const unit = GetUnitInPlay(playId, player);

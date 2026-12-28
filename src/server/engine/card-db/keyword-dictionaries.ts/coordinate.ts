@@ -1,8 +1,9 @@
-import { GetUnitInPlay } from "@/server/engine/core-functions";
+import { GetUnitInPlay, KeywordsRemoved } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 
 export function HasCoordinate(cardId: string, playId?: string, player?: PlayerId)
 {
+  if (KeywordsRemoved(playId)) return false; // SEC_185
   if (player && playId) {
     const unit = GetUnitInPlay(playId, player);
     if (!unit) throw new Error("Unit not found for given playId and player in HasCoordinate");

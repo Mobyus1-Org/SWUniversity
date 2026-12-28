@@ -1,4 +1,4 @@
-import { FigureOfUnityGrants } from "@/server/engine/core-functions";
+import { FigureOfUnityGrants, KeywordsRemoved } from "@/server/engine/core-functions";
 import { GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, InitiativePlayer, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerHasUnitWithTraitInPlay, TraitContains, GetGame, GetPlayer } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import { CardAspects, CardTitle } from "@/server/engine/card-db/generated";
@@ -7,6 +7,7 @@ import { Unit } from "@/server/engine/unit";
 
 export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId, isRecursion = false): number
 {
+  if (KeywordsRemoved(playId)) return 0; // SEC_185
   let amount = 0;
 
   if (player && playId) {

@@ -798,6 +798,9 @@ function jtlConditionalSelfDiscount(game: GameState, player: PlayerId, cardId: s
         || onBoard.some(u => isUniqueSeparatist(u.cardId))
         || onBoard.some(u => u.upgrades.some(up => up.controller === player && isUniqueSeparatist(up.cardId))) ? 1 : 0;
     }
+    case "LAW_179": // Fear and Dead Men — 1 less per card discarded from your hand this phase.
+      return (game.roundState.cardsDiscardedThisPhase ?? []).filter(d => d.player === player && d.from === "Hand").length;
+    case "TS26_83": // Take Aim
     case "TS26_47": // Take Cover
     case "TS26_71": { // Take Action — 1 less for each friendly leader unit.
       const own = player === 1 ? game.player1 : game.player2;

@@ -528,6 +528,8 @@ export const Cards = {
       preVizsla: "SHD_142",
       ig11: "SHD_170",
       firstLight: "SHD_036",
+      embo: "SHD_059",
+      kraganGorr: "SHD_241",
     },
     jtl: {
       radiantViiAmbassadorsArrival: "JTL_226",   // -1/-0 per damage on enemies; 5 indirect
@@ -768,6 +770,8 @@ export const Cards = {
       jediKnight: "LOF_145",
       dume: "LOF_055",
       tauntaun: "LOF_064",
+      saeseeTiin: "LOF_167",
+      t6Shuttle1974: "LOF_047",
     },
     twi: {
       sabineWren: "TWI_195",
@@ -870,6 +874,8 @@ export const Cards = {
       the501stLiberator: "TWI_109",
       kalani: "TWI_085",
       clone: "TWI_116",
+      aggrievedParliamentarian: "TWI_252",
+      ziroTheHutt: "TWI_185",
     },
     sec: {
       aatIncinerator: "SEC_169",
@@ -987,6 +993,8 @@ export const Cards = {
       zitonMoj: "SEC_168",
       remoteEscortTank: "SEC_255",
       theGalleon: "SEC_141",
+      regulationsBureaucrat: "SEC_216",
+      screechingTieFighter: "SEC_185",
     },
     law: {
       sebulbasPodracer: "LAW_176",
@@ -1114,6 +1122,8 @@ export const Cards = {
       braccaShipbreaker: "LAW_192",
       shiftySuspects: "LAW_197",
       criminalContact: "LAW_258",
+      brokenHorn: "LAW_083",
+      midRimSharpshooter: "LAW_193",
     },
     ash: {
       wookieeChieftain: "ASH_175",   // 4/6 Ground Wookiee, not unique — a Wookiee fixture that never trips the unique rule
@@ -1247,6 +1257,9 @@ export const Cards = {
       alphabetSquadronUWing: "ASH_159",
       knobbyWhiteIceSpider: "ASH_178",
       batteredHaulcraft: "ASH_071",
+      outcast: "ASH_041",
+      mosEspaWatermonger: "ASH_260",
+      reanimatedNightTrooper: "ASH_045",
     },
     ts26: {
       jendirianValley_18: "TS26_18",
@@ -1279,6 +1292,15 @@ export const Cards = {
       rupingRider: "TS26_67",
       wartimeMercenaries: "TS26_54",
       wartimeProfiteer: "TS26_76",
+      captainVaughn: "TS26_39",
+      r2d2Raid: "TS26_62",
+      maulSentinel: "TS26_30",
+      zitonMoj: "TS26_29",
+      primeMinisterAlmec: "TS26_28",
+      moraloEval: "TS26_73",
+      jangoFett: "TS26_75",
+      barrissOffee: "TS26_78",
+      separatistCouncil: "TS26_49",
     },
     ibh: {
       lukeSkywalker: "IBH_020", // Do You Read Me? — Restore 2; WP: may deal 3 to a ground unit
@@ -1448,6 +1470,9 @@ export const Cards = {
       packGuardian: "HMW_259",
       wrecker: "HMW_263",
       batcher: "HMW_083",
+      dookusSolarSailer: "HMW_154",
+      talzinsShuttle: "HMW_040",
+      ezraBridgerFear: "HMW_168",
     },
     ic27: {
       morganElsbethTalesBasedOnTruths: "IC27_179",   // On Attack reveal top; 6+ draw else discard
@@ -1672,6 +1697,8 @@ export const Cards = {
       lukesJediLightsaber: "ASH_066",
       warriorsLegacy: "ASH_134",
       heightenedAwareness: "ASH_227",
+      pointlessToResist: "ASH_054",
+      thereIsNoConflict: "ASH_199",
     },
     twi: {
       shadowedIntentions: "TWI_220",
@@ -1743,6 +1770,7 @@ export const Cards = {
       villainousAmbition: "HMW_252",
       heroicBravery: "HMW_264",
       landingPad: "HMW_271",
+      localSupport: "HMW_148",
     },
     ic27: {
       frozenInCarbonite: "IC27_150", // reprint of SHD_193
@@ -1758,6 +1786,7 @@ export const Cards = {
       sithTraditions: "TS26_52",
       rexsDC17s: "TS26_63",
       underestimated: "TS26_79",
+      fieryAlliance: "TS26_25",
     },
   },
   events: {
@@ -1907,6 +1936,9 @@ export const Cards = {
       outflank: "TWI_123",
       strategicAnalysis: "TWI_175",
       petitionTheSenate: "TWI_100",
+      privateManufacturing: "TWI_257",
+      wartimeProfiteering: "TWI_188",
+      guerillaInsurgency: "TWI_177",
     },
     jtl: {
       sweepTheArea: "JTL_233",   // bounce up to 2 combined cost 3
@@ -1977,6 +2009,12 @@ export const Cards = {
       mislead: "TS26_81",
       takeCover: "TS26_47",
       mechanize: "TS26_57",
+      removeTheChip: "TS26_69",
+      takeAim: "TS26_83",
+      fearlessAttack: "TS26_84",
+      recklessLanding: "TS26_32",
+      kouhunAssassination: "TS26_33",
+      backedByBlackSun: "TS26_70",
     },
     sec: {
       oneWayOut: "SEC_157",
@@ -2014,6 +2052,9 @@ export const Cards = {
       theWrongRide: "SEC_235",
       renewedFriendship: "SEC_105",
       conveneTheSenate: "SEC_128",
+      oppressionBreedsRebellion: "SEC_158",
+      pursueTheLead: "SEC_178",
+      bogDownInProcedure: "SEC_234",
     },
     ash: {
       displayOfStrength: "ASH_136",
@@ -2080,6 +2121,10 @@ export const Cards = {
       puttingATeamTogether: "LAW_166",
       everyDayMoreLies: "LAW_204",
       combatExercise: "LAW_165",
+      stockpile: "LAW_171",
+      daringDelve: "LAW_203",
+      fearAndDeadMen: "LAW_179",
+      secretBattleOfPretend: "LAW_226",
     },
     lof: {
       theBurdenOfMasters: "LOF_125",
@@ -2114,6 +2159,7 @@ export const Cards = {
       lightsaberThrow: "LOF_176",
       overpower: "LOF_126",
       doOrDoNot: "LOF_175",
+      impossibleEscape: "LOF_218",
     },
     ibh: {
       recovery: "IBH_013",
@@ -2158,6 +2204,9 @@ export const Cards = {
       howl: "HMW_241",
       growth: "HMW_272",
       overgrowth: "HMW_151",        // cost 5 — Kashyyyk: friendly deals power to enemy; resources itself
+      dontTouchAnything: "HMW_217",
+      razeToRuin: "HMW_161",
+      trustYourself: "HMW_101",
     },
     ic27: {
       helloThere: "IC27_044", // reprint of TWI_052

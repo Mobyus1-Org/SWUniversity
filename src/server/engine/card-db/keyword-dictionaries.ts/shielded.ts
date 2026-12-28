@@ -1,8 +1,9 @@
-import { GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitsForPlayer, LeaderAbilitiesIgnored, PlayerHasUnitWithAspectInPlay, TraitContains , ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
+import { GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitsForPlayer, LeaderAbilitiesIgnored, PlayerHasUnitWithAspectInPlay, TraitContains , ImperialUnitInDiscardHasKeyword, KeywordsRemoved } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 
 export function HasShielded(cardId: string, playId?: string, player?: PlayerId, isRecursion = false): boolean
 {
+  if (KeywordsRemoved(playId)) return false; // SEC_185
   // ASH_006 Sabine Wren — "the NEXT unit you play this phase gains Shielded for this phase." The
   // marker sits on the PLAYER; it is consumed when that unit is played (see completePlayCard), so
   // by the time this is asked the unit either carries its own per-unit grant or nothing.
@@ -111,6 +112,7 @@ export function HasShielded(cardId: string, playId?: string, player?: PlayerId, 
     case "ASH_208"://Sabine Wren (I Learned the Hard Way)
     case "ASH_243"://Darth Vader (Meet Your Destiny)
     case "ASH_T01"://Mandalorian token
+    case "TS26_73"://Moralo Eval
     case "HMW_055"://Mae - Kill the Dream
     case "HMW_066"://Carrion Spike - Harbinger of Tyranny
     case "IC27_040"://Rose Tico - In the Fight

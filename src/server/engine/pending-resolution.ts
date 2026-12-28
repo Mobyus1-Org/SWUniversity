@@ -164,6 +164,8 @@ export interface HandToDeckPending {
   type: "hand-to-deck";
   cardId: string;
   player: PlayerId;
+  /** TS26_39 Captain Vaughn — "put a card from your hand on top of your deck": a fixed end, so no top/bottom question. */
+  destination?: "top" | "bottom";
   continuation: PendingResolution | null;
 }
 
@@ -180,6 +182,8 @@ export interface DiscardFromHandPending {
   thenDrawForPlayer?: PlayerId;
   /** LOF_001 Kylo Ren: draw for this player only if the discarded card was an upgrade. */
   thenDrawIfUpgradeFor?: PlayerId;
+  /** SEC_178 Pursue the Lead: a Spy token for `player` if the discarded card costs `maxCost` or less. */
+  thenCreateSpyIfCostAtMost?: { player: PlayerId; maxCost: number };
   /** HMW_166 Gungi — "If you do, ready this unit": the unit readied once a card is discarded. */
   thenReadyPlayId?: string;
   /** LAW_084 Krrsantan — "Action [discard 2 cards]: Return this unit to your hand": returned once the discard cost is paid. */
@@ -266,6 +270,9 @@ export interface TrenchRevealPending {
  */
 export interface ResolveAttackPending {
   type: "resolve-attack";
+  /** SHD_241 Kragan Gorr / TS26_78 Barriss Offee reactions to the declared attack, each offered once. */
+  kraganOffered?: boolean;
+  barrissOffered?: boolean;
   attackerPlayId: string;
   target: { type: "unit"; playId: string } | { type: "base"; player: PlayerId };
   continuation: PendingResolution | null;

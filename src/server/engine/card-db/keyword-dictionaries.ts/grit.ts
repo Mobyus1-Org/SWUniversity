@@ -1,4 +1,4 @@
-import { GetGameState, GetPlayer, GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, TraitContains , ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
+import { GetGameState, GetPlayer, GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, TraitContains , ImperialUnitInDiscardHasKeyword, KeywordsRemoved } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import { SupportGrantedCardId } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
 import { Unit } from "@/server/engine/unit";
@@ -6,6 +6,7 @@ import { CardAspects } from "@/server/engine/card-db/generated";
 
 export function HasGrit(cardId: string, playId?: string, player?: PlayerId, isRecursion = false): boolean
 {
+  if (KeywordsRemoved(playId)) return false; // SEC_185
   if (player && playId) {
     const unit = GetUnitInPlay(playId, player);
     if (!unit) throw new Error("Unit not found for given playId and player in HasGrit");
@@ -88,6 +89,7 @@ export function HasGrit(cardId: string, playId?: string, player?: PlayerId, isRe
 
   switch(cardId)
   {
+    case "TS26_39": // Captain Vaughn
     case "TS26_20": // 501st Veteran
     case "TS26_67": // Ruping Rider
     case "ASH_082": // Trexler Armored Marauder

@@ -1,5 +1,5 @@
 import { PlayerId } from "@/lib/engine/core-models";
-import { GetCurrentEffectsForPlayer, GetUnitInPlay, GetUnitsForPlayer, ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
+import { GetCurrentEffectsForPlayer, GetUnitInPlay, GetUnitsForPlayer, ImperialUnitInDiscardHasKeyword, KeywordsRemoved } from "@/server/engine/core-functions";
 
 /**
  * Support — "When you play this unit (or deploy this leader), you may attack with another unit.
@@ -60,6 +60,7 @@ export function EnemyUnitsLoseAmbushAndSupport(player: PlayerId): boolean {
 }
 
 export function HasSupport(cardId: string, playId?: string, player?: PlayerId): boolean {
+  if (KeywordsRemoved(playId)) return false; // SEC_185
   if (player && EnemyUnitsLoseAmbushAndSupport(player)) return false;
 
   if (player && playId) {

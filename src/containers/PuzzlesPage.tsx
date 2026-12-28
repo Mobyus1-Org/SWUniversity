@@ -177,6 +177,7 @@ const UPGRADE_GRANTED_UNIT_ACTIONS: Record<string, string> = {
 const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
   "ASH_217": "Exhaust",
   LOF_098: "Move to ground", // Leia Organa
+  SEC_216: "Exhaust a resource", // Regulations Bureaucrat
   LAW_235: "Create a Credit", // Lady Proxima
   LOF_178: "Exhaust a unit", // Adept of Anger
   LOF_243: "Draw a card", // Caretaker Matron

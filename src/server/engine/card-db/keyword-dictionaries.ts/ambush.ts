@@ -1,4 +1,4 @@
-import { GetCurrentEffectsForPlayer, GetGameState, GetPlayer, GetPlayIdForUniqueUnitInPlay, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, PlayerHasUnitWithAspectInPlay, PlayerHasUnitWithTraitInPlay, TraitContains , ImperialUnitInDiscardHasKeyword , FriendlyLeaderUnitCount } from "@/server/engine/core-functions";
+import { GetCurrentEffectsForPlayer, GetGameState, GetPlayer, GetPlayIdForUniqueUnitInPlay, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, PlayerHasUnitWithAspectInPlay, PlayerHasUnitWithTraitInPlay, TraitContains , ImperialUnitInDiscardHasKeyword , FriendlyLeaderUnitCount, KeywordsRemoved } from "@/server/engine/core-functions";
 import { PlayerId, Zones } from "@/lib/engine/core-models";
 import { CardCost, CardTitle, CardType } from "@/server/engine/card-db/generated";
 import { EnemyUnitsLoseAmbushAndSupport } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
@@ -7,6 +7,7 @@ import { Unit } from "@/server/engine/unit";
 
 export function HasAmbush(cardId: string, playId?: string, playedFrom?: Zones, player?: PlayerId, isRecursion = false): boolean
 {
+  if (KeywordsRemoved(playId)) return false; // SEC_185
   if (cardId == "TWI_116") return false; //Clone - Prevent bugs related to ECL and Timely.
 
   // ASH_068 Domesticated Loth-Cat — "Enemy units lose Ambush and Support." Checked before any
@@ -58,6 +59,8 @@ export function HasAmbush(cardId: string, playId?: string, playedFrom?: Zones, p
 
     switch (cardId) {
       //conditional ambush
+      case "TS26_75"://Jango Fett — while an enemy unit has attacked your base this phase
+        return (GetGameState()?.roundState.unitsAttackedThisPhase ?? []).some(a => a.fromPlayer !== player && a.attackedBasePlayer === player);
       case "ASH_098"://AT-ST Raider — while you control ANOTHER NON-UNIQUE unit
         return GetUnitsForPlayer(player).some(u => u.playId !== playId && !CardIsUnique(u.cardId));
       case "ASH_113"://Mandalorian Flagship — while you control a leader unit
@@ -178,6 +181,7 @@ export function HasAmbush(cardId: string, playId?: string, playedFrom?: Zones, p
     case "ASH_194"://Snub Fighter Squadron
     case "ASH_206"://Kelleran Beq
     case "ASH_207"://Heroic Purrgil
+    case "TS26_29"://Ziton Moj (Sowing Chaos)
     case "HMW_018"://The Warrior (Deft Duelist) Leader Unit
     case "HMW_055"://Mae - Kill the Dream
     case "HMW_146"://Outer Rim Garrison

@@ -1,10 +1,11 @@
-import { BaseHasTrait, GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, LeaderAbilitiesIgnored, TraitContains, ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
+import { BaseHasTrait, GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitInPlay, GetUnitsForPlayer, LeaderAbilitiesIgnored, TraitContains, ImperialUnitInDiscardHasKeyword, KeywordsRemoved } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import { Unit } from "@/server/engine/unit";
 import { CardIsUnique } from "@/server/engine/card-db/generated";
 
 export function HasHidden(cardId: string, playId?: string, player?: PlayerId, isRecursion = false): boolean
 {
+  if (KeywordsRemoved(playId)) return false; // SEC_185
   if (player && playId) {
     const unit = GetUnitInPlay(playId, player);
     if (!unit) throw new Error("Unit not found for given playId and player in HasHidden");
@@ -106,6 +107,7 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
     case "LAW_260"://Seasoned Tracker
     case "ASH_166"://Ewok Warrior
     case "ASH_213"://Womp Rat
+    case "TS26_78"://Barriss Offee
     case "HMW_011"://Darth Sidious (deployed leader unit)
     case "HMW_002"://Maz Kanata (deployed leader unit)
     case "ASH_225"://Tatooine Sand Beast

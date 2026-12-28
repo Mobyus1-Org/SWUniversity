@@ -1,4 +1,4 @@
-import { FigureOfUnityGrants } from "@/server/engine/core-functions";
+import { FigureOfUnityGrants, KeywordsRemoved } from "@/server/engine/core-functions";
 import { GetGameState, GetPlayer, GetCurrentEffectsForPlayer, GetLeaderForPlayer, GetPlayIdForUniqueUnitInPlay, GetResources, GetUnitInPlay, GetUnitsForPlayer, HasTheForce, IsCoordinateActive, LeaderAbilitiesIgnored, PlayerHasUnitWithTraitInPlay, TraitContains , ImperialUnitInDiscardHasKeyword } from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 import { CardCost } from "@/server/engine/card-db/generated";
@@ -19,6 +19,7 @@ export function HasOverwhelm(cardId: string,
   isRecursion = false
 ): boolean | undefined
 {
+  if (KeywordsRemoved(playId)) return false; // SEC_185
   // Overwhelm is only relevant when attacking a unit – infer from whether a
   // defender was supplied.  Callers that provide no defenderPlayId are doing
   // a static keyword check and we conservatively treat it as NOT attacking.

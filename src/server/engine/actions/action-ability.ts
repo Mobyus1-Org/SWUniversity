@@ -485,6 +485,9 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
     if(unit.LostAbilities()) return abilities;
 
     switch (cardId) {
+      case "SEC_216": // Regulations Bureaucrat — Action [Exhaust]: exhaust a resource (any player's; needs a ready one).
+        if ([game.currentGameState.player1, game.currentGameState.player2].some(p => p.resources.some(r => r.ready))) abilities.push(cardId);
+        break;
       case "LAW_235": // Lady Proxima — Action [Exhaust]: create a Credit token.
       case "LOF_243": // Caretaker Matron — Action [Exhaust]: draw if a Force card was played (soft pass).
         abilities.push(cardId);

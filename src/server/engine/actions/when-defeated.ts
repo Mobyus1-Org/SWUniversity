@@ -3,7 +3,7 @@ import { PlayerControlsCardWithTitle } from "@/server/engine/core-functions";
 import { AllGroundUnits } from "@/server/engine/core-functions";
 import { Unit } from "@/server/engine/unit";
 import { law185Offer, law195Offer } from "@/server/engine/actions/when-played";
-import { AbilityOptionPending, AbilityTargetPending, DeckSearchPending, MillPending, PendingResolution, SpreadDamagePending, SpreadTokensPending } from "@/server/engine/pending-resolution";
+import { ChooseOnePending, AbilityOptionPending, AbilityTargetPending, DeckSearchPending, MillPending, PendingResolution, SpreadDamagePending, SpreadTokensPending } from "@/server/engine/pending-resolution";
 import { PlayerId } from "@/lib/engine/core-models";
 import { UnitImmuneToEnemyBounce, AhsokasLightsabersOffer, BogaDiscardPick, WhenDefeatedAbilitiesSuppressed, buildAnnihilatorOffer, UnitTraits, AllUnits, HealBaseForPlayer, DealDamageToUnit, CanDisclose, DealDamageToBase, CaptureVictimsExistFor, IsLeaderUnit, DefeatableUpgradePlayIds, DrawCardForPlayer, DrawCardsForPlayer, GetGame, GetGameState, GetPlayer, GetUnitsForPlayer, HasTheForce, InitiativePlayer, UnitsWithAspect, mandatoryTarget, mandatoryUnitTarget, optionalTarget, buildTakeControlOfUpgrade, CreateForceToken, GrantPlayFromDiscardThisPhase, searchDeck, buildPurrgilUltraOffer, TraitContains, buildThrawnExperience, negotiatorResourceShuffle, ProfundityChoice, SavageOpressChoice } from "@/server/engine/core-functions";
 import { ArmInvisibleHandDiscount } from "@/server/engine/card-playability";
@@ -240,6 +240,23 @@ export function WhenDefeatedBaseDamage(cardId: string): number | undefined {
   return WHEN_DEFEATED_BASE_DAMAGE[cardId];
 }
 
+/**
+ * "Look at the top card of a deck. You may discard it." — the second half, once the deck is known.
+ * The card is named in the prompt (it is looked at), and the deck's owner rides in `sourcePlayId`.
+ */
+export function lookAtTopOfDeckOffer(cardId: string, player: PlayerId, deckOwner: PlayerId): AbilityOptionPending | null {
+  const game = GetGame();
+  if (!game) return null;
+  const deck = GetPlayer(game.currentGameState, deckOwner).deck;
+  const top = deck[deck.length - 1];
+  if (!top) return null;
+  return {
+    type: "ability-option", cardId: `${cardId}_discard`, player, sourcePlayId: String(deckOwner),
+    helperText: `The top card of ${deckOwner === player ? "your" : "the opponent's"} deck is ${CardTitle(top.cardId)}. Discard it?`,
+    yesLabel: "Discard", noLabel: "Leave on top", onYes: null, continuation: null,
+  };
+}
+
 function resolveOwnWhenDefeated(
   unit: Unit,
   player: PlayerId,
@@ -308,6 +325,23 @@ function resolveOwnWhenDefeated(
       const game194 = GetGame();
       if (!game194 || GetPlayer(game194.currentGameState, player).hand.length === 0) return null;
       return { type: "discard-from-hand", targetPlayer: player, count: 1, continuation: null };
+    }
+    case "ASH_045": { // Reanimated Night Trooper — "Look at the top card of a deck. You may discard it."
+      const game45 = GetGame();
+      if (!game45) return null;
+      const decks45 = ([player, GetOtherPlayer(player)] as PlayerId[]).filter(p => GetPlayer(game45.currentGameState, p).deck.length > 0);
+      if (decks45.length === 0) return null;
+      if (decks45.length === 1) return lookAtTopOfDeckOffer("ASH_045", player, decks45[0]);
+      return {
+        type: "choose-one", cardId: "ASH_045", player,
+        options: decks45.map(p => ({ id: String(p), label: p === player ? "Your deck" : "Opponent's deck" })),
+        continuation: null,
+      } satisfies ChooseOnePending;
+    }
+    case "TS26_39": { // Captain Vaughn — "Search the top 3 cards of your deck for a card and draw it. Then, put a card from your hand on top of your deck."
+      // The hand pick is resolved lazily (the drawn card isn't in hand yet), and dropped if the hand ends up empty.
+      const putBack39: PendingResolution = { type: "hand-to-deck", cardId: "TS26_39", player, destination: "top", continuation: null };
+      return searchDeck("TS26_39", player, 3, "draw", { maxChoices: 1, continuation: putBack39 }) ?? putBack39;
     }
     case "LOF_064": { // Tauntaun — "You may give a Shield token to a damaged non-Vehicle unit."
       const hurt64 = AllUnits().filter(u => u.damage > 0 && !TraitContains(u.cardId, "Vehicle", u.controller, u.playId));

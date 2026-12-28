@@ -22,6 +22,8 @@ import { CountBounties } from "@/server/engine/card-db/keyword-dictionaries.ts/b
  * asked to order a trigger that does nothing.
  */
 const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
+  "LAW_083", // Broken Horn — draw if you have fewer cards in hand; resource if fewer resources
+  "TWI_252", // Aggrieved Parliamentarian — the opponent's discard pile goes under their deck
   "ASH_178", "ASH_071",
   "IBH_019", "IBH_041", "SEC_191", "LAW_262", "LAW_161", "TS26_41",
   "HMW_111", // Invasion Lander — each other friendly unit +2/+2 this phase
@@ -338,6 +340,24 @@ export function resolveWhenPlayedTrigger(
         DrawCardsForPlayer(gs, log, trigger.fromPlayer, 1);
       }
       break;
+    case "LAW_083": { // Broken Horn — "If you have fewer cards in hand than an opponent, draw a card. If you control
+                      // fewer resources than an opponent, resource the top card of your deck."
+      if (player.hand.length < otherPlayer.hand.length) DrawCardForPlayer(gs, log, trigger.fromPlayer);
+      if (player.resources.length < otherPlayer.resources.length) ResourceTopCardOfDeck(gs, trigger.fromPlayer, log, "LAW_083");
+      break;
+    }
+    case "TWI_252": { // Aggrieved Parliamentarian — "Choose an opponent. They shuffle their discard pile and
+                      // put it on the bottom of their deck." (Two players: the opponent is the only choice.)
+                      // The deck's top is the END of the array, so the bottom is the front.
+      const pile252 = otherPlayer.discard.splice(0, otherPlayer.discard.length);
+      for (let i = pile252.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pile252[i], pile252[j]] = [pile252[j], pile252[i]];
+      }
+      otherPlayer.deck.unshift(...pile252.map(c => ({ cardId: c.cardId })));
+      log.push(`${CardTitle("TWI_252")}: shuffled the opponent's discard pile (${pile252.length} card(s)) under their deck.`);
+      break;
+    }
     case "ASH_178": { // Knobby White Ice Spider — an Advantage token per enemy unit.
       const foes = otherPlayer.groundArena.length + otherPlayer.spaceArena.length;
       const spider = GetUnitByPlayId(gs, trigger.playId ?? "");
