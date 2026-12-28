@@ -7,7 +7,7 @@
  * Server-managed:  { gameId: string }
  * Round-trip:      { context: EngineContext }
  *
- * Response: { gameState, gameLog, historyLength, context? }
+ * Response: { gameState, gameLog, historyLength, legalMoves, context? }
  */
 
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -21,6 +21,8 @@ import type { GameState } from "@/lib/engine/game";
 import type { Game } from "@/lib/engine/game";
 import { mirrorMatchForResponse } from "@/server/puzzle/mirror-match";
 import type { MirrorMatch } from "@/util/puzzle-win-condition";
+import { legalMoves } from "@/server/engine/legal-moves";
+import type { LegalMove } from "@/lib/engine/message-types";
 
 type RequestBody = {
   gameId?: string;
@@ -35,6 +37,7 @@ type ResponseBody = {
   silencedPlayIds: string[];
   unitBuffs: Record<string, { power: number; hp: number }>;
   mirror: MirrorMatch | null;
+  legalMoves: LegalMove[];
   context?: EngineContext;
 };
 
@@ -91,6 +94,7 @@ export default function handler(
   const silencedPlayIds = computeSilencedPlayIds(tempGame.currentGameState);
   const unitBuffs = computeUnitBuffs(tempGame.currentGameState);
   SetGame(null);
+  const moves = legalMoves(tempGame.currentGameState, tempGame.currentGameState.activePlayer);
 
   const body: ResponseBody = {
     gameState: newCtx.game.currentGameState,
@@ -100,6 +104,7 @@ export default function handler(
     silencedPlayIds,
     unitBuffs,
     mirror: mirrorMatchForResponse(newCtx.game.currentGameState),
+    legalMoves: moves,
   };
 
   if (!serverManaged) {

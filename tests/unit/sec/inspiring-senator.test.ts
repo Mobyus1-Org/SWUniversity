@@ -10,8 +10,8 @@ describe("SEC_261 Inspiring Senator", () => {
       const g = load(board().WithGroundUnitForPlayer(1, Cards.units.sec.inspiringSenator, true, 2).WithGroundUnitForPlayer(2, BIG)
         .WithCardInHandForPlayer(1, Cards.units.sec.belovedOrator));
       if (died) await attack(g, 1, g.state.player1.groundArena[0].playId, g.state.player2.groundArena[0].playId);
-      else await g.dispatchAsync(1, "pass-action", {});
-      await g.dispatchAsync(2, "pass-action", {});
+      else await attack(g, 1, g.state.player1.groundArena[0].playId, "base"); // acts, and the Senator lives
+      await g.dispatchAsync(2, "pass-action", {}); // one pass: the action phase goes on
       await g.playCardFromHandAsync(1, 0);
       return g.state.player1.resources.filter(r => !r.ready).length;
     };

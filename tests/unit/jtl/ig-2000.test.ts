@@ -35,7 +35,7 @@ describe("JTL_140 IG-2000 — When Played", () => {
     expect(g.state.player2.groundArena.find(u => u.playId === ids[2])!.damage).toBe(1);
   });
 
-  it("damages at most 3 units even if more are chosen", async () => {
+  it("damages at most 3 units: a larger selection is refused", async () => {
     const g = new GameTestAdapter();
     g.loadNewState(
       baseSetup()
@@ -50,6 +50,8 @@ describe("JTL_140 IG-2000 — When Played", () => {
 
     await g.playCardFromHandAsync(1, 0);
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: ids }); // 4 chosen
+    expect(g.lastDispatchResponse?.invalidReason).toBe("Too many targets.");
+    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ids.slice(0, 3) });
 
     const damaged = g.state.player2.groundArena.filter(u => u.damage > 0).length;
     expect(damaged).toBe(3);

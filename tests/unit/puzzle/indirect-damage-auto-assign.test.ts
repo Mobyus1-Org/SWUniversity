@@ -24,7 +24,7 @@ function newCtx(p1: { ground?: U[]; space?: U[] }, p2: { ground?: U[]; space?: U
   }));
   const raw = {
     activePlayer: 1, gamePhase: "ActionPhase", nextPlayId: 1, currentRound: 1,
-    initiativePlayer: 1, initiativeClaimed: true,
+    initiativePlayer: 2, initiativeClaimed: true,
     player1: {
       base: { cardId: "SOR_020", damage: 0, epicActionUsed: false },
       leader: { cardId: "SOR_005", ready: true, deployed: false, epicActionUsed: false },

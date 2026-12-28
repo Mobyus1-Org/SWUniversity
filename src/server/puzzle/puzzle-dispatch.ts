@@ -1,6 +1,9 @@
 import { UnitImmuneToEnemyDefeat } from "@/server/engine/core-functions";
 import { randomUUID } from "crypto";
 import { processDispatch } from "@/server/engine/dispatch-listener";
+import { attackPromptTargets } from "@/server/engine/attack-targets";
+import { decisionOwner } from "@/server/engine/decision-owner";
+import { legalMoves } from "@/server/engine/legal-moves";
 import { CardCost, CardHp, CardRarity, CardTitle, CardSubtitle } from "@/server/engine/card-db/generated";
 import { SetGame, PlayerAssignsOwnIndirectDamage, UnitAssignsOwnIndirectDamage, CardsCanDisclose } from "@/server/engine/core-functions";
 import { Unit } from "@/server/engine/unit";
@@ -259,12 +262,47 @@ function pickAmidalaSacrifice(fromPlayIds: string[], gameState: GameState): stri
   return best.playId;
 }
 
+/** How to say "no" to a prompt: every optional one accepts this. */
+function declineAnswer(pending: PendingResolution): Exclude<AutoResponse, typeof NOTHING_TO_DO> {
+  return pending.type === "ability-option"
+    ? { dispatchType: "choose-option", dispatchData: { option: "No" } }
+    : { dispatchType: "choose-target", dispatchData: { targetPlayIds: [] } };
+}
+
+/** A CPU turn that keeps the turn (an extra action) ends the phase by passing again; this is only a backstop. */
+const MAX_CPU_TURNS = 10;
+
+/**
+ * Player 2's turn, when the solver's action leaves it to them: pass, or, when the rules offer no
+ * pass, the move they are forced into. Returns null when it isn't Player 2's turn to act.
+ *
+ * Adds no undo step: undoing returns to the solver's own last action, never to the middle of the
+ * opponent's turn.
+ */
+function takeCpuTurn(context: EngineContext): { response: DispatchResponse; context: EngineContext } | null {
+  const gs = context.game.currentGameState;
+  if (gs.activePlayer !== 2 || gs.gamePhase !== "ActionPhase") return null;
+  const moves = legalMoves(gs, 2);
+  const move = moves.find(m => m.dispatchType === "pass-action") ?? moves[0];
+  if (!move) return null;
+  const result = processDispatch(
+    { dispatchId: randomUUID(), dispatchType: move.dispatchType, dispatchData: move.dispatchData, fromPlayer: 2 },
+    context,
+  );
+  if (result.response.invalidAction) return null;
+  return {
+    response: result.response,
+    context: { ...result.context, game: { ...result.context.game, gameStateHistory: context.game.gameStateHistory } },
+  };
+}
+
 /**
  * Puzzle-mode dispatch wrapper.
  *
  * Calls processDispatch normally, then automatically resolves any Player 2
- * pending decisions using the global PUZZLE_AUTO_RESPONSES map. This lets
- * puzzles define worst-case opponent behaviour without any human input.
+ * pending decisions using the global PUZZLE_AUTO_RESPONSES map, and takes
+ * Player 2's turns. This lets puzzles define worst-case opponent behaviour
+ * without any human input.
  *
  * Never used in real games — only /api/puzzle/dispatch and puzzle tests call this.
  */
@@ -273,79 +311,49 @@ export function processPuzzleDispatch(
   context: EngineContext,
 ): { response: DispatchResponse; context: EngineContext } {
   let result = processDispatch(dispatch, context);
+  // A refused dispatch changed nothing, so it is nobody else's turn to move either.
+  if (result.response.invalidAction) return result;
 
+  let cpuTurns = 0;
   while (true) {
     const pending = result.context.pending;
-    if (!pending) break;
+    if (!pending) {
+      const turn = cpuTurns++ < MAX_CPU_TURNS ? takeCpuTurn(result.context) : null;
+      if (!turn) break;
+      result = turn;
+      continue;
+    }
 
     // resolveAutoOption may consult live unit stats (e.g. CurrentPower, which reads leaders and
     // current effects off the ambient game). processDispatch clears that ambient context on return,
     // so restore it here before we inspect the just-produced state.
     SetGame(result.context.game);
-    const auto = resolveAutoOption(pending, result.context.game.currentGameState);
-    if (auto === NOTHING_TO_DO) break; // accounted for; P2 simply cannot act
+    const resolved = resolveAutoOption(pending, result.context.game.currentGameState);
+    // "Nothing to do" is answered by declining: a prompt left open would be the solver's to stare at.
+    const auto = resolved === NOTHING_TO_DO ? declineAnswer(pending) : resolved;
     if (!auto) {
       // A decision that belongs to P2 must never reach the solver — they would resolve an enemy
       // ability, spending the opponent's Force token and choosing their targets. Fail loudly so
       // the missing entry gets added, rather than guessing an answer and hiding the gap.
-      if (pendingOwner(pending) === 2) {
+      if (decisionOwner(pending, result.context.game.currentGameState) === 2) {
         throw new Error(`Puzzle Auto Target not set for ${describePendingCard(pending)}`);
       }
       break;
     }
 
-    const autoDispatch: GameDispatch = {
-      dispatchId: randomUUID(),
-      dispatchType: auto.dispatchType,
-      dispatchData: auto.dispatchData,
-      fromPlayer: 2,
-    };
-
-    const before = result.context.pending;
-    result = processDispatch(autoDispatch, result.context);
-
-    // Safety net: if the engine rejected the auto-answer, or the pending did not move, answering
-    // again would produce the identical dispatch forever. Stop instead of spinning — this is how a
-    // game that ended mid-resolution used to hang the request.
-    if (result.response.invalidAction || result.context.pending === before) break;
+    const answer = (chosen: Exclude<AutoResponse, typeof NOTHING_TO_DO>) => processDispatch(
+      { dispatchId: randomUUID(), dispatchType: chosen.dispatchType, dispatchData: chosen.dispatchData, fromPlayer: 2 },
+      result.context,
+    );
+    // Also the guard against spinning: an answer the engine refuses would be sent forever.
+    const stuck = (tried: ReturnType<typeof answer>) => tried.response.invalidAction || tried.context.pending === pending;
+    let next = answer(auto);
+    if (stuck(next)) next = answer(declineAnswer(pending));
+    if (stuck(next)) throw new Error(`Puzzle Auto Target not set for ${describePendingCard(pending)}`);
+    result = next;
   }
 
   return result;
-}
-
-/**
- * Which player must answer this pending, when the pending says so unambiguously.
- *
- * Returns undefined when there is no explicit owner — those are left alone rather than guessed
- * at, since wrongly claiming a P1 pending belongs to P2 would break a working puzzle.
- */
-function pendingOwner(pending: PendingResolution): PlayerId | undefined {
-  switch (pending.type) {
-    case "when-defeated-choice": return pending.controlledBy;
-    case "discard-from-hand":    return pending.targetPlayer;
-    case "bounty":               return pending.collectingPlayer;
-    case "peek-hand":            return pending.peekingPlayer;
-    case "piloting-option":      return pending.playingPlayer;
-    case "exploit-option":
-    case "exploit-target":       return pending.playingPlayer;
-    case "ability-option":
-    case "ability-target":
-    case "choose-one":
-    case "give-xp-multiple":
-    case "spread-damage":
-    case "spread-tokens":
-    case "spread-heal":
-    case "return-from-discard":
-    case "deck-search":
-    case "hand-to-deck":
-    case "play-from-hand":
-    case "upgrade-target":
-    case "reveal-from-hand":
-    case "thrawn-replay":
-    case "view-cards":
-    case "plot-window":          return pending.player;
-    default:                     return undefined;
-  }
 }
 
 /** "<Card Title> - <Subtitle>" for the card a pending came from, for the fail-fast message. */
@@ -519,7 +527,7 @@ type AutoResponse =
  *
  * The null case is a bug, not a fallback — see the throw in processPuzzleDispatch.
  */
-function resolveAutoOption(
+export function resolveAutoOption(
   pending: PendingResolution,
   gameState: GameState,
 ): AutoResponse | null {
@@ -749,7 +757,10 @@ function resolveAutoOption(
   }
   // LAW_195 Overcharged Transport (P2's, When Defeated): always defeat an upgrade on one of the solver's units.
   if (pending.type === "ability-option" && pending.cardId === "LAW_195" && pending.player === 2) {
-    return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+    const offered = pending.onYes?.type === "ability-target" ? pending.onYes.fromPlayIds : [];
+    const solverHasOne = [...gameState.player1.groundArena, ...gameState.player1.spaceArena]
+      .some(u => u.upgrades.some(up => offered.includes(up.playId)));
+    return { dispatchType: "choose-option", dispatchData: { option: solverHasOne ? "Yes" : "No" } };
   }
   if (pending.type === "ability-target" && pending.cardId === "LAW_195" && pending.player === 2) {
     const solverUpgrade = pending.fromPlayIds.find(id => gameState.player1.groundArena.concat(gameState.player1.spaceArena)
@@ -1155,5 +1166,83 @@ function resolveAutoOption(
       : NOTHING_TO_DO;
   }
 
-  return null;
+  // HMW / JTL_049 L3-37 — keeping her as a Pilot is worse for the solver than losing her, and she
+  // goes on the opponent's strongest eligible Vehicle.
+  if (pending.type === "ability-option" && pending.cardId === "JTL_049" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+  }
+  // SHD_008 Boba Fett — +1/+0 goes on the opponent's strongest unit.
+  if (pending.type === "ability-option" && pending.cardId === "SHD_008" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+  }
+  if (pending.type === "ability-target" && pending.player === 2
+      && (pending.cardId === "JTL_049" || pending.cardId === "SHD_008")) {
+    const target = strongestOwnUnit(pending.fromPlayIds, gameState) ?? pending.fromPlayIds[0];
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } };
+  }
+
+  return genericAnswer(pending, gameState);
+}
+
+/** The highest-power unit of the opponent's among `playIds`; ties keep arena order. */
+function strongestOwnUnit(playIds: string[], gameState: GameState): string | undefined {
+  return [...gameState.player2.groundArena, ...gameState.player2.spaceArena]
+    .filter(u => playIds.includes(u.playId))
+    .sort((a, b) => Unit.FromInterface(b).CurrentPower() - Unit.FromInterface(a).CurrentPower())[0]?.playId;
+}
+
+/**
+ * Optional abilities with no answer of their own: the CPU declines them, which is always legal.
+ * Give one an entry in resolveAutoOption when declining isn't the worst case for the solver.
+ */
+const CPU_DECLINES = new Set([
+  "ASH_109", "ASH_132", "JTL_096", "JTL_102", "JTL_153", "SEC_062", "SEC_109", "SEC_181", "SEC_182", "SEC_184",
+  "SHD_012", "SHD_012_2", "SHD_076_rescue", "SHD_177", "SHD_223", "SHD_236", "SOR_006_OA", "SOR_009", "SOR_047",
+  "SOR_055", "SOR_088", "SOR_121", "SOR_136", "SOR_206", "SOR_215", "SOR_240", "TWI_193",
+]);
+
+/**
+ * Prompts whose answer doesn't depend on which card raised them. Player 2's only: the solver's
+ * own decisions are never answered for them.
+ */
+function genericAnswer(pending: PendingResolution, gameState: GameState): AutoResponse | null {
+  if (decisionOwner(pending, gameState) !== 2) return null;
+  const choose = (option: string): AutoResponse => ({ dispatchType: "choose-option", dispatchData: { option } });
+  const target = (...targetPlayIds: string[]): AutoResponse => ({ dispatchType: "choose-target", dispatchData: { targetPlayIds } });
+  switch (pending.type) {
+    case "ability-option":
+      // Ambush belongs to whichever unit just entered, so it has no card of its own to key on.
+      if (pending.onYes?.type === "attack-target" && pending.onYes.source === "ambush") return choose("Yes");
+      // SOR_189 Leia: "ready a resource (Yes) or exhaust a unit (No)" — readying costs the solver nothing.
+      if (pending.cardId === "SOR_189") return choose("Yes");
+      return CPU_DECLINES.has(pending.cardId) ? choose("No") : null;
+    case "budget-select":
+    case "reveal-discard":
+      return target(); // "any number of": none
+    case "trigger-order":
+    case "on-attack-order":
+      return choose(pending.triggers[0].label);
+    case "trigger-player-order":
+      return choose("Mine");
+    case "defeat-copy":
+      // The copy just played stays in play: it is the fresher one.
+      return target(pending.eligiblePlayIds.find(id => id !== pending.enteringPlayId) ?? pending.eligiblePlayIds[0]);
+    case "attack-target": {
+      // By prompt, not just by board: an Ambush attack may not go for a base.
+      const { unitPlayIds, includesBase } = attackPromptTargets(gameState, pending);
+      if (includesBase) return { dispatchType: "choose-target", dispatchData: { targetZones: ["Base"], targetPlayers: [1] } };
+      return unitPlayIds.length > 0 ? target(unitPlayIds[0]) : null;
+    }
+    case "trench-reveal": {
+      const best = [...pending.revealed].sort((a, b) => (CardCost(b.cardId) ?? 0) - (CardCost(a.cardId) ?? 0));
+      const count = pending.stage === "opponent-discard" ? Math.min(2, best.length) : 1;
+      return target(...best.slice(0, count).map(c => c.tempId));
+    }
+    case "credit-payment-option":
+      return choose("No");
+    case "credit-payment-amount":
+      return choose(String(pending.minForced));
+    default:
+      return null;
+  }
 }

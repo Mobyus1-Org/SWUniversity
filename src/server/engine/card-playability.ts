@@ -291,12 +291,25 @@ function discardPlayableCards(game: GameState, player: PlayerId): { playId: stri
   // The other player's pile only ever offers cards a grant opened up to this player.
   const granted = other.discard.filter(c => game.roundState.discardPlayGrants.some(g => g.player === player && g.playId === c.playId && g.fromOwnerDiscard));
   return [...p.discard, ...granted].flatMap(c => {
-    const permission = DiscardPlayPermission(game, player, c.playId);
-    if (!permission) return [];
-    const cost = DiscardPlayCost(game, player, c.cardId, permission);
-    if (spendableFor(game, player) < cost) return [];
-    if (CardType(c.cardId) === "Upgrade" && UpgradeEligibleTargets(c.cardId, game, player).length === 0) return [];
-    return [{ playId: c.playId, cardId: c.cardId, cost }];
+    if (playDiscardBlocker(game, player, c.playId) !== null) return [];
+    const permission = DiscardPlayPermission(game, player, c.playId)!;
+    return [{ playId: c.playId, cardId: c.cardId, cost: DiscardPlayCost(game, player, c.cardId, permission) }];
+  });
+}
+
+/** Why `player` can't play that discard-pile card now, or null when they can. */
+export function playDiscardBlocker(game: GameState, player: PlayerId, playId: string): string | null {
+  return WithAmbientGame(game, () => {
+    const card = [...game.player1.discard, ...game.player2.discard].find(c => c.playId === playId);
+    if (!card) return "That card is not in a discard pile.";
+    if (regionalGovernorBlocks(game, player, card.cardId)) return `${CardTitle(card.cardId)} can't be played.`;
+    const permission = DiscardPlayPermission(game, player, playId);
+    if (!permission) return `${CardTitle(card.cardId)}: its condition is not met.`;
+    if (spendableFor(game, player) < DiscardPlayCost(game, player, card.cardId, permission))
+      return `Not enough resources to play ${CardTitle(card.cardId)}.`;
+    if (CardType(card.cardId) === "Upgrade" && UpgradeEligibleTargets(card.cardId, game, player).length === 0)
+      return `${CardTitle(card.cardId)} has nothing to attach to.`;
+    return null;
   });
 }
 
@@ -1024,19 +1037,28 @@ export function effectiveSmuggleCost(
 }
 
 export function ResourceIsSmuggleable(game: GameState, player: PlayerId, resource: Resource): boolean {
-  return WithAmbientGame(game, () => resourceIsSmuggleable(game, player, resource));
+  return smuggleBlocker(game, player, resource.playId) === null;
 }
 
-function resourceIsSmuggleable(
-  game: GameState,
-  player: PlayerId,
-  resource: Resource,
-): boolean {
-  const cost = effectiveSmuggleCost(game, player, resource);
-  if (cost === null) return false;
-  const p = player === 1 ? game.player1 : game.player2;
-  const readyCount = p.resources.filter(r => r.ready).length;
-  return readyCount >= cost;
+/** Why `player` can't Smuggle that resource now, or null when they can. `discount` as in SHD_017 Lando. */
+export function smuggleBlocker(game: GameState, player: PlayerId, playId: string, discount = 0): string | null {
+  return WithAmbientGame(game, () => {
+    const p = player === 1 ? game.player1 : game.player2;
+    const resource = p.resources.find(r => r.playId === playId);
+    if (!resource) return `Resource ${playId} not found for player ${player}.`;
+    const { cardId } = resource;
+    const base = effectiveSmuggleCost(game, player, resource);
+    if (base === null) return `Resource ${playId} (${cardId}) cannot be Smuggled.`;
+    const cost = Math.max(0, base - discount);
+    if (spendableFor(game, player) < cost) return `Player ${player} cannot afford Smuggle cost of ${cost}.`;
+    // SHD_036 First Light — "deal 4 damage to a friendly unit" is part of its Smuggle cost.
+    if (cardId === "SHD_036" && p.groundArena.length + p.spaceArena.length === 0)
+      return `${CardTitle("SHD_036")} needs a friendly unit to damage.`;
+    if (regionalGovernorBlocks(game, player, cardId)) return `${CardTitle(cardId)} can't be played.`;
+    if (CardType(cardId) === "Upgrade" && UpgradeEligibleTargets(cardId, game, player).length === 0)
+      return `${CardTitle(cardId)} has nothing to attach to.`;
+    return null;
+  });
 }
 
 // SOR_199 Bamboozle: playable via alternate cost if hand has another Cunning card.
@@ -1167,6 +1189,19 @@ export function FriendlyDamageDiscountRange(
 }
 
 /** Safe to call from the browser, where no ambient game is set (see WithAmbientGame). */
+/** Why `player` can't play that card from hand now, or null when they can. */
+export function playHandBlocker(game: GameState, player: PlayerId, cardId: string, costDelta = 0): string | null {
+  return WithAmbientGame(game, () => {
+    const p = player === 1 ? game.player1 : game.player2;
+    if (!p.hand.some(c => c.cardId === cardId)) return `Card ${cardId} not found in Player ${player}'s hand.`;
+    if (regionalGovernorBlocks(game, player, cardId)) return `Regional Governor prevents playing ${CardTitle(cardId) ?? cardId}.`;
+    if (cardIsPlayable(game, player, cardId, costDelta)) return null;
+    if (CardType(cardId) === "Upgrade" && UpgradeEligibleTargets(cardId, game, player).length === 0)
+      return `${CardTitle(cardId)} has nothing to attach to.`;
+    return `Player ${player} cannot afford ${cardId}.`;
+  });
+}
+
 export function CardIsPlayable(game: GameState, player: PlayerId, cardId: string, costDelta = 0): boolean {
   return WithAmbientGame(game, () => cardIsPlayable(game, player, cardId, costDelta));
 }
@@ -1185,13 +1220,14 @@ function cardIsPlayable(game: GameState, player: PlayerId, cardId: string, costD
   const minUnitCost = Math.max(0, fullCost - Math.min(exploitAmt, numUnits) * 2);
 
   // Check if piloting is an option
-  const pilotBase = PilotingCost(cardId);
+  const pilotBase = NameBlanked(game, cardId, player) ? -1 : PilotingCost(cardId);
   if (pilotBase >= 0) {
     // Must match the payment path exactly: piloting cost + aspect penalty. (This used to be
     // `fullCost - CardCost`, which wrongly folded card-cost discounts and taxes into it.)
     const pilotFullCost = Math.max(0, pilotPlayCost(game, player, cardId) - costDelta);
     const canAffordPilot = readyResources >= pilotFullCost;
-    const hasVehicle = PilotingEligibleVehicles(game, player).length > 0;
+    // By card: R2-D2 may join a Vehicle that already has a Pilot.
+    const hasVehicle = PilotingEligibleVehicles(game, player, cardId).length > 0;
     if (canAffordPilot && hasVehicle) return true;
   }
 

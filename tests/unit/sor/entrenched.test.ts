@@ -15,6 +15,7 @@ describe("SOR_072 Entrenched", () => {
       .WithUpgradesOnGroundUnitForPlayer(1, 0, [
         GameStateBuilder.Upgrade(Cards.upgrades.sor.entrenched, 1),
       ])
+      .WithGroundUnitForPlayer(2, Cards.units.sor.battlefieldMarine) // something else to attack
       .Build();
     g.loadNewState(state);
 

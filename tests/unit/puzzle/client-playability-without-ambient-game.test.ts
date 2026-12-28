@@ -11,6 +11,9 @@ import { Cards } from "../../card-helpers";
 // (Tarkin → The Death Star) answers through LeaderShowsUnitSide → GetLeaderForPlayer, which threw
 // "Game not found". Nothing else in the hand reaches that code, and before the deploy no leader
 // unit is on the board, which is why it only broke on deploy with a Pilot in hand.
+//
+// The page now takes what is playable from the engine's legalMoves. These queries must still work
+// with no ambient game set, since anything may call them.
 
 const TARKIN = Cards.leaders.hmw.grandMoffTarkin;
 const VADER_PILOT = Cards.units.jtl.darthVaderScourgeOfSquadrons; // Piloting 3

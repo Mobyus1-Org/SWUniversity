@@ -15,6 +15,8 @@ import { hydrateGame, computeSentinelPlayIds, computeSilencedPlayIds, computeUni
 import type { PuzzleData } from "@/server/puzzle/puzzle-repository";
 import { asWinCondition, winConditionSetupError } from "@/util/puzzle-win-condition";
 import type { MirrorMatch } from "@/util/puzzle-win-condition";
+import { legalMoves } from "@/server/engine/legal-moves";
+import type { LegalMove } from "@/lib/engine/message-types";
 import { mirrorMatchForResponse, mirrorSetupError } from "@/server/puzzle/mirror-match";
 import type { GameState, Game } from "@/lib/engine/game";
 
@@ -22,7 +24,7 @@ const repo = new MongoDBPuzzleRepository();
 
 /** `atPuzzleCap` says only whether the viewer may create more — the limit itself is never sent. */
 type ListResponse = { puzzles: PuzzleData[]; atPuzzleCap?: boolean };
-type LoadResponse = { gameState: GameState; sentinelPlayIds: string[]; silencedPlayIds: string[]; unitBuffs: Record<string, { power: number; hp: number }>; mirror: MirrorMatch | null };
+type LoadResponse = { gameState: GameState; sentinelPlayIds: string[]; silencedPlayIds: string[]; unitBuffs: Record<string, { power: number; hp: number }>; mirror: MirrorMatch | null; legalMoves: LegalMove[] };
 type ErrorResponse = { error: string };
 type ResponseBody = ListResponse | LoadResponse | PuzzleData | ErrorResponse | { id: string };
 
@@ -51,7 +53,8 @@ export default async function handler(
         const silencedPlayIds = computeSilencedPlayIds(tempGame.currentGameState);
         const unitBuffs = computeUnitBuffs(tempGame.currentGameState);
         SetGame(null);
-        return response.status(200).json({ gameState, sentinelPlayIds, silencedPlayIds, unitBuffs, mirror: mirrorMatchForResponse(gameState) });
+        const moves = legalMoves(tempGame.currentGameState, tempGame.currentGameState.activePlayer);
+        return response.status(200).json({ gameState, sentinelPlayIds, silencedPlayIds, unitBuffs, mirror: mirrorMatchForResponse(gameState), legalMoves: moves });
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Not found.";
         return response.status(404).json({ error: msg });

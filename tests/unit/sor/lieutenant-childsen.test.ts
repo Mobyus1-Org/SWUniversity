@@ -72,7 +72,7 @@ describe("SOR_035 Lieutenant Childsen", () => {
     expect(childsen?.upgrades.filter(u => u.cardId === "SOR_T01").length).toBe(0);
   });
 
-  it("caps XP at 4 even when more than 4 Vigilance cards are in hand", async () => {
+  it("caps XP at 4: revealing more is refused", async () => {
     const g = new GameTestAdapter();
     const state = new GameStateBuilder()
       .MyBase(Cards.bases.common.blue30HP)
@@ -91,6 +91,8 @@ describe("SOR_035 Lieutenant Childsen", () => {
 
     await g.playCardFromHandAsync(1, 0);
     await g.revealFromHandAsync(1, [0, 1, 2, 3, 4]); // 5 eligible but capped at 4
+    expect(g.lastDispatchResponse?.invalidReason).toBe("Too many targets.");
+    await g.revealFromHandAsync(1, [0, 1, 2, 3]);
 
     const childsen = g.state.player1.groundArena.find(u => u.cardId === Cards.units.sor.lieutenantChildsen);
     expect(childsen?.upgrades.filter(u => u.cardId === "SOR_T01").length).toBe(4);

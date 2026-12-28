@@ -150,7 +150,7 @@ describe("LOF Force bases — create Force token when a friendly Force unit atta
       .FillResourcesForPlayer(1, Cards.units.sor.battlefieldMarine, 3)
       .WithCardInHandForPlayer(1, Cards.events.lof.cureWounds)
       .WithGroundUnitForPlayer(1, Cards.units.lof.gungi) // Force attacker #1 (index 0)
-      .WithGroundUnitForPlayer(1, Cards.units.lof.gungi) // Force attacker #2 (index 1)
+      .WithGroundUnitForPlayer(1, Cards.units.lof.younglingPadawan) // Force attacker #2 (index 1)
       .WithGroundUnitForPlayer(1, Cards.units.sor.battlefieldMarine, true, 6) // heal target (index 2)
       .Build();
     g.loadNewState(state); // player 1 does NOT control the Force

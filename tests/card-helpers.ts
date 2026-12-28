@@ -788,6 +788,7 @@ export const Cards = {
       zuckuss: "LOF_204",
     },
     twi: {
+      droidekaSecurity: "TWI_037",
       sabineWren: "TWI_195",
       masAmedda: "TWI_101",
       finn: "TWI_053",
@@ -1178,6 +1179,7 @@ export const Cards = {
       vermillion: "LAW_215",
     },
     ash: {
+      pathfinderSergeant: "ASH_106",
       wookieeChieftain: "ASH_175",   // 4/6 Ground Wookiee, not unique — a Wookiee fixture that never trips the unique rule
       anakinYouWereRightAboutMe: "ASH_255",   // Hidden, Saboteur; Shield another friendly unit
       deathTrooperSquad: "ASH_242", // 5/4 Ground Villainy, no abilities
@@ -1705,6 +1707,7 @@ export const Cards = {
     },
     sor: {
       entrenched: "SOR_072",
+      snapshotReflexes: "SOR_215",
       protector: "SOR_057",
       resilient: "SOR_069",     // cost 1 Vigilance, +0/+3, no text
       academyTraining: "SOR_120",

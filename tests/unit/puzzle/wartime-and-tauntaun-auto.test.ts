@@ -28,7 +28,7 @@ function ctx(p1: U[], p2: U[]): EngineContext {
   });
   const raw = {
     activePlayer: 1, gamePhase: "ActionPhase", nextPlayId: 1, currentRound: 1,
-    initiativePlayer: 1, initiativeClaimed: true,
+    initiativePlayer: 2, initiativeClaimed: true,
     player1: side(p1, 1), player2: side(p2, 2), currentEffects: [], triggerBag: [],
   };
   const game: Game = { id: randomUUID(), currentGameState: hydratePuzzleGame(raw as never), gameStateHistory: [], gameLog: [] };

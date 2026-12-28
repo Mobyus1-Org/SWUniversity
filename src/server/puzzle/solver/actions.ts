@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
-import { CardIsPlayable, DiscardPlayableCards, ResourceIsSmuggleable } from "@/server/engine/card-playability";
+import { legalMoves } from "@/server/engine/legal-moves";
 import type { GameState } from "@/lib/engine/game";
-import type { GameDispatch, ResolutionRequest } from "@/lib/engine/message-types";
+import type { GameDispatch, LegalMove, ResolutionRequest } from "@/lib/engine/message-types";
 import type { PlayerId } from "@/lib/engine/core-models";
 
 function makeDispatch(
@@ -17,83 +17,32 @@ function makeDispatch(
   };
 }
 
-export function getTopLevelActions(gs: GameState): GameDispatch[] {
+/**
+ * The order the depth-first search tries moves in. Deploys and attacks first: their lines are short,
+ * and finding them before the large ability sub-trees keeps the search inside its time budget. Card
+ * plays before leader and unit Actions for the same reason.
+ */
+function searchRank(move: LegalMove): number {
+  switch (move.source.zone) {
+    case "leader": return (move.dispatchData as { deployLeader?: boolean }).deployLeader ? 0 : 5;
+    case "unit": return move.dispatchType === "initiate-attack" ? 1 : 6;
+    case "hand": return 2;
+    case "discard": return 3;
+    case "resource": return 4;
+    case "base":
+    case "baseUpgrade": return 7;
+    case "turn": return move.dispatchType === "claim-initiative" ? 8 : 9;
+  }
+}
+
+/** Player 1's legal moves in search order; Player 2 only ever passes. */
+export function getTopLevelActions(gs: GameState, moves: LegalMove[] = legalMoves(gs, 1)): GameDispatch[] {
   if (gs.activePlayer === 2) {
     return [makeDispatch(2, "pass-action", {})];
   }
-
-  const p = gs.player1;
-  const dispatches: GameDispatch[] = [];
-
-  // use-ability: deploy leader first — deploy solutions are short paths; finding them before
-  // exploring attack sub-trees avoids exhausting the time budget on large attack+card-play trees
-  const leader = p.leader;
-  if (!leader.epicActionUsed && !leader.deployed) {
-    dispatches.push(
-      makeDispatch(1, "use-ability", { cardId: leader.cardId, deployLeader: true, epicAction: true }),
-    );
-  }
-
-  // initiate-attack: each ready unit — before card plays so combat paths are explored early
-  for (const unit of [...p.groundArena, ...p.spaceArena]) {
-    if (unit.ready) {
-      dispatches.push(makeDispatch(1, "initiate-attack", { playId: unit.playId }));
-    }
-  }
-
-  // play-card: each affordable card in hand — before leader/unit action abilities so card-play
-  // winning paths are found before the solver exhausts large leader-ability sub-trees.
-  // Deploy and attacks stay first (short paths); non-deploy leader ability is tried after cards.
-  for (const card of p.hand) {
-    if (CardIsPlayable(gs, 1, card.cardId)) {
-      dispatches.push(makeDispatch(1, "play-card", { cardId: card.cardId, fromZone: "Hand" }));
-    }
-  }
-
-  // play-card from the discard pile: each card a grant or discard-hosted Action lets P1 play now
-  for (const card of DiscardPlayableCards(gs, 1)) {
-    dispatches.push(makeDispatch(1, "play-card", { cardId: card.cardId, fromZone: "Discard", playId: card.playId }));
-  }
-
-  // play-smuggle: each smuggleable resource
-  for (const resource of p.resources) {
-    if (ResourceIsSmuggleable(gs, 1, resource)) {
-      dispatches.push(makeDispatch(1, "play-smuggle", { playId: resource.playId }));
-    }
-  }
-
-  // use-ability: leader non-deploy ability — gated on ready+not-deployed, not on epicActionUsed,
-  // since epicActionUsed only prevents the deploy epic action, not the regular leader action ability.
-  if (!leader.deployed && leader.ready) {
-    dispatches.push(makeDispatch(1, "use-ability", { cardId: leader.cardId }));
-  }
-
-  // use-ability: deployed leader unit (action ability)
-  if (leader.deployed && leader.deployedPlayId) {
-    dispatches.push(
-      makeDispatch(1, "use-ability", { cardId: leader.cardId, playId: leader.deployedPlayId }),
-    );
-  }
-
-  // use-ability: unit action abilities — engine rejects if no ability exists, same as leader pattern
-  for (const unit of [...p.groundArena, ...p.spaceArena]) {
-    if (unit.ready) {
-      dispatches.push(makeDispatch(1, "use-ability", { cardId: unit.cardId, playId: unit.playId }));
-    }
-  }
-
-  // use-ability: base
-  if (!p.base.epicActionUsed) {
-    dispatches.push(makeDispatch(1, "use-ability", { cardId: p.base.cardId }));
-  }
-
-  // claim-initiative
-  dispatches.push(makeDispatch(1, "claim-initiative", {}));
-
-  // pass-action: always available
-  dispatches.push(makeDispatch(1, "pass-action", {}));
-
-  return dispatches;
+  return [...moves]
+    .sort((a, b) => searchRank(a) - searchRank(b))
+    .map(m => makeDispatch(m.player, m.dispatchType, m.dispatchData));
 }
 
 export function getResolutionActions(resolution: ResolutionRequest, gs: GameState): GameDispatch[] {
@@ -103,12 +52,11 @@ export function getResolutionActions(resolution: ResolutionRequest, gs: GameStat
     case "Target": {
       // Zone-based base targets — opponent's base first so DFS finds the kill blow quickly
       if (resolution.fromZones?.includes("Base")) {
-        dispatches.push(
-          makeDispatch(1, "choose-target", { targetZones: ["Base"], targetPlayers: [2] }),
-        );
-        dispatches.push(
-          makeDispatch(1, "choose-target", { targetZones: ["Base"], targetPlayers: [1] }),
-        );
+        for (const player of [...(resolution.baseTargetPlayers ?? [2, 1])].sort((a, b) => b - a)) {
+          dispatches.push(
+            makeDispatch(1, "choose-target", { targetZones: ["Base"], targetPlayers: [player] }),
+          );
+        }
       }
       // Each fromPlayId as a single-target dispatch
       for (const playId of resolution.fromPlayIds ?? []) {
@@ -165,7 +113,8 @@ export function getResolutionActions(resolution: ResolutionRequest, gs: GameStat
       for (const playId of resolution.fromPlayIds) {
         dispatches.push(makeDispatch(1, "choose-target", { targetPlayIds: [playId] }));
       }
-      dispatches.push(makeDispatch(1, "pass-action", {}));
+      // Declining Plot answers the prompt; a pass would be refused while it is open.
+      dispatches.push(makeDispatch(1, "choose-target", { targetPlayIds: [] }));
       break;
     }
     case "SpreadDamage": {

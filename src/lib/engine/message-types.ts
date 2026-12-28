@@ -27,6 +27,8 @@ export interface NeedsTarget {
   fromChoices?: string[];
   needsMultiple?: boolean;
   maxTargets?: number;
+  /** The same target may be picked more than once (Calculated Lethality's tokens). */
+  allowRepeats?: boolean;
   /** The player may pick nothing: an empty selection declines ("Choose nothing"). */
   optional?: boolean;
   /**
@@ -136,7 +138,13 @@ export interface NeedsViewCards {
   cards: Array<{ cardId: string }>;
 }
 
-export type ResolutionRequest = NeedsTarget | NeedsOption | NeedsPlayer | NeedsTrigger | NeedsPlot | NeedsSpreadDamage | NeedsDeckSearch | NeedsPeekHand | NeedsRevealDiscard | NeedsDontGetCocky | NeedsViewCards;
+export type ResolutionRequest = (
+  | NeedsTarget | NeedsOption | NeedsPlayer | NeedsTrigger | NeedsPlot | NeedsSpreadDamage
+  | NeedsDeckSearch | NeedsPeekHand | NeedsRevealDiscard | NeedsDontGetCocky | NeedsViewCards
+) & {
+  /** Who must answer. The engine refuses an answer from anyone else. */
+  player?: PlayerId;
+};
 
 // ---------------------------------------------------------------------------
 // Inbound: dispatch types and data payloads
@@ -218,6 +226,23 @@ export type DispatchData =
   | RegroupResourceDispatchData;
 
 // ---------------------------------------------------------------------------
+// Outbound: what a player may do
+// ---------------------------------------------------------------------------
+
+export type LegalMoveZone = "hand" | "discard" | "resource" | "unit" | "leader" | "base" | "baseUpgrade" | "turn";
+
+/** One thing a player may do right now. Send `dispatchType` and `dispatchData` back to do it. */
+export interface LegalMove {
+  player: PlayerId;
+  dispatchType: DispatchType;
+  dispatchData: DispatchData;
+  source: { zone: LegalMoveZone; playId?: string; cardId?: string };
+  label: string;
+  /** Discard and Smuggle plays: what it costs, for showing on the card. */
+  cost?: number;
+}
+
+// ---------------------------------------------------------------------------
 // Inbound: dispatch envelope
 // ---------------------------------------------------------------------------
 
@@ -249,4 +274,6 @@ export interface DispatchResponse {
   /** Units whose abilities are blanked — the UI marks these with an "X". */
   silencedPlayIds?: string[];
   unitBuffs?: Record<string, { power: number; hp: number }>;
+  /** What the player to act may do. Absent while a prompt is open (see resolutionNeeded). */
+  legalMoves?: LegalMove[];
 }

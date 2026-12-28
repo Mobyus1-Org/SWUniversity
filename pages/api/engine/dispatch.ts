@@ -5,7 +5,7 @@ import { methodNotAllowed } from "@/server/auth/http";
 import { processDispatch } from "@/server/engine/dispatch-listener";
 import { getContext, setContext } from "@/server/engine/game-store";
 import type { EngineContext } from "@/server/engine/pending-resolution";
-import type { DispatchResponse, GameDispatch } from "@/lib/engine/message-types";
+import type { DispatchData, DispatchResponse, DispatchType, GameDispatch } from "@/lib/engine/message-types";
 import type { PlayerId } from "@/lib/engine/core-models";
 
 // ---------------------------------------------------------------------------
@@ -18,11 +18,25 @@ type PublicDispatch = {
   [key: string]: unknown;
 };
 
+/** A LegalMove, or an answer to a prompt, sent back as-is. */
+type NativeDispatch = {
+  dispatchType: DispatchType;
+  dispatchData?: DispatchData;
+  player?: PlayerId;
+  playerId?: PlayerId;
+};
+
 function translateDispatch(
-  pub: PublicDispatch,
+  pub: PublicDispatch | NativeDispatch,
   context: EngineContext,
 ): GameDispatch | { error: string } {
-  const { type, playerId } = pub;
+  if ("dispatchType" in pub) {
+    const native = pub as NativeDispatch;
+    const fromPlayer = native.player ?? native.playerId;
+    if (fromPlayer !== 1 && fromPlayer !== 2) return { error: "dispatch.player must be 1 or 2." };
+    return { dispatchId: randomUUID(), dispatchType: native.dispatchType, dispatchData: native.dispatchData ?? {}, fromPlayer };
+  }
+  const { type, playerId } = pub as PublicDispatch;
   const ps = playerId === 1 ? context.game.currentGameState.player1 : context.game.currentGameState.player2;
 
   switch (type) {
@@ -114,7 +128,7 @@ export default function handler(
     }
 
     // Translate the public dispatch format to the internal GameDispatch
-    const pub = msg.dispatch as PublicDispatch;
+    const pub = msg.dispatch as PublicDispatch | NativeDispatch;
     const translated = translateDispatch(pub, context);
     if ("error" in translated) {
       return response.status(400).json({ error: translated.error });

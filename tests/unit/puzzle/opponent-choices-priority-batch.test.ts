@@ -28,7 +28,7 @@ const unitRaw = (owner: 1 | 2, u: Unit) => ({
 
 function ctxFor(opts: { p1Hand: string[]; p1Ground?: Unit[]; p2Ground?: Unit[]; p2Deck?: string[] }): EngineContext {
   const raw = {
-    activePlayer: 1, gamePhase: "ActionPhase", nextPlayId: 1, currentRound: 1, initiativePlayer: 1, initiativeClaimed: true,
+    activePlayer: 1, gamePhase: "ActionPhase", nextPlayId: 1, currentRound: 1, initiativePlayer: 2, initiativeClaimed: true,
     player1: {
       base: { cardId: "SOR_029", damage: 0, epicActionUsed: false },
       leader: { cardId: Cards.leaders.sor.sabineWren, ready: true, deployed: false, epicActionUsed: false }, // no leader reactions to muddy the prompts

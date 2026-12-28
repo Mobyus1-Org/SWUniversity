@@ -192,7 +192,7 @@ Remind the user the tree is **uncommitted**; they commit manually. If they are w
 | Forgetting `CATALOG_SETS` on a preview set | The cards work but are invisible in the puzzle editor. QA reports it as "the previews are missing". |
 | Building cards before their mechanic | Phase 0 exists for this. A new keyword, zone, trigger type or state field is infrastructure — do it once, deliberately, not inline inside the first card that needs it. |
 | Marking a leader done on its front side | `cardText` AND `cardLeaderUnitText` are separate ability sets. Both, or it is not done. |
-| Forgetting the UI registration gate | A Leader with an Action needs its id in `LEADERS_WITH_ACTION_ABILITY`; a unit with an `Action [...]` needs `UNITS_WITH_ACTION_ABILITY`. Both live in `PuzzlesPage.tsx`, the engine tests never render it, and `npm test` passes without them. |
+| A refusal that lives only in a dispatch handler | `legalMoves` then offers a move the engine rejects. The check belongs in `move-checks.ts` (or `card-playability.ts`), where both read it. |
 | Treating `cards-remaining.md` as the full picture | It lists cards with ZERO engine references. A half-wired card is absent from it and still broken. Grep the id before calling it done. |
 | Assuming a keyword works because the card prints it | Keyword dictionaries are hand-written switches. An unregistered card has no keywords and nothing warns you. |
 | Adding a state field to `core-models.ts` and stopping | Three hand-written mirrors must change with it, and an optional field's omission typechecks clean. |

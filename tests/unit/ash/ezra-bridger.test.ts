@@ -28,7 +28,7 @@ describe("ASH_209 Ezra Bridger", () => {
       baseSetup()
         .WithGroundUnitForPlayer(1, Cards.units.ash.ezraBridger)
         .WithUpgradesOnGroundUnitForPlayer(1, 0, [ownUpgrade(Cards.upgrades.token.shield)])
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards)
+        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards, true, 1)
         .Build(),
     );
 
@@ -48,7 +48,7 @@ describe("ASH_209 Ezra Bridger", () => {
     g.loadNewState(
       baseSetup()
         .WithGroundUnitForPlayer(1, Cards.units.ash.ezraBridger)
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards)
+        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards, true, 1)
         .Build(),
     );
 
@@ -64,7 +64,7 @@ describe("ASH_209 Ezra Bridger", () => {
       baseSetup()
         .WithGroundUnitForPlayer(1, Cards.units.ash.ezraBridger)
         .WithUpgradesOnGroundUnitForPlayer(1, 0, [ownUpgrade(Cards.upgrades.token.shield)])
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards)
+        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards, true, 1)
         .Build(),
     );
 

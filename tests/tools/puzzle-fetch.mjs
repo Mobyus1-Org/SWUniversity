@@ -6,6 +6,7 @@
  *   node tests/tools/puzzle-fetch.mjs "colors of leadership"
  *   node tests/tools/puzzle-fetch.mjs "colors of leadership" --out /tmp/colors.json
  *   node tests/tools/puzzle-fetch.mjs --audit roundState
+ *   node tests/tools/puzzle-fetch.mjs --all --out /tmp/puzzles.json
  *
  * STRICTLY READ-ONLY. This connects to the live database, so it only ever issues `find` /
  * `findOne`, and it never prints the connection string. Do not add a write path here — see
@@ -51,6 +52,7 @@ if (has("help") || argv.length === 0) {
   "<name>"               fetch one puzzle by case-insensitive name match
   --out <file>           write the full document as JSON (default: print summary only)
   --audit <field>        count puzzles whose initialGamestate.<field> is missing
+  --all --out <file>     write every puzzle document to one JSON array
 
 Never writes. Never prints the connection string. Run from the repo root.`);
   process.exit(0);
@@ -68,6 +70,16 @@ try {
       console.log(`${String(p.status ?? "?").padEnd(9)} d${p.difficulty ?? "?"}  ${p.name}`);
     }
     console.log(`\n${all.length} puzzles`);
+  } else if (has("all")) {
+    const out = flag("out");
+    if (!out) {
+      console.error("--all needs --out <file>.");
+      process.exitCode = 1;
+    } else {
+      const all = await puzzles.find({}).toArray();
+      fs.writeFileSync(out, JSON.stringify(all, null, 2));
+      console.log(`${all.length} puzzles written to ${out}`);
+    }
   } else if (has("audit")) {
     const field = flag("audit");
     const all = await puzzles.find({}, { projection: { name: 1, status: 1, initialGamestate: 1 } }).toArray();

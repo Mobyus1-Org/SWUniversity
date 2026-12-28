@@ -44,7 +44,7 @@ describe("ASH_142 Mortar Trooper", () => {
     expect(trooper.ready).toBe(false);
   });
 
-  it("damages at most 3 units even if more ground units are chosen", async () => {
+  it("damages at most 3 units: a larger selection is refused", async () => {
     const g = new GameTestAdapter();
     const state = base()
       .WithGroundUnitForPlayer(1, Cards.units.ash.mortarTrooper)
@@ -60,6 +60,8 @@ describe("ASH_142 Mortar Trooper", () => {
 
     await g.dispatchAsync(1, "use-ability", { cardId: Cards.units.ash.mortarTrooper, playId: trooperPlayId });
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: ids });
+    expect(g.lastDispatchResponse?.invalidReason).toBe("Too many targets.");
+    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ids.slice(0, 3) });
 
     const damaged = g.state.player2.groundArena.filter(u => u.damage > 0).length;
     expect(damaged).toBe(3);

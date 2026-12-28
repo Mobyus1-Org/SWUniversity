@@ -18,7 +18,9 @@ export interface AbilityOptionPending {
   type: "ability-option";
   cardId: string;
   sourcePlayId?: string;
-  player?: PlayerId;
+  /** Who is asked. Handlers that need the card's controller, where that differs, read sourcePlayer. */
+  player: PlayerId;
+  sourcePlayer?: PlayerId;
   helperText: string;
   yesLabel?: string;
   noLabel?: string;
@@ -62,8 +64,10 @@ export interface AbilityTargetPending {
    */
   helperText?: string;
   sourcePlayId?: string;
-  /** The player who initiated this ability (needed for take-control effects). */
-  player?: PlayerId;
+  /** Who chooses. Also who initiated the ability, unless sourcePlayer says otherwise. */
+  player: PlayerId;
+  /** The card's controller, when the chooser is their opponent. */
+  sourcePlayer?: PlayerId;
   fromPlayIds: string[];
   fromChoices?: string[];
   /** Zones (e.g. ["Base"]) the target may be chosen from, surfaced to the UI for clickability. */

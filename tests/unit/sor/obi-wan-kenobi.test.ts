@@ -27,7 +27,7 @@ describe("SOR_049 Obi-Wan Kenobi", () => {
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: [obiPlayId] });
 
     // Obi-Wan's WD fires: choose a friendly unit for XP
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: [marinePlayId] });
+    await g.dispatchAsync(2, "choose-target", { targetPlayIds: [marinePlayId] }); // Obi-Wan's controller chooses
 
     const marine = g.state.player2.groundArena[0];
     expect(marine.upgrades.filter(u => u.cardId === "SOR_T01").length).toBe(2);
@@ -54,7 +54,7 @@ describe("SOR_049 Obi-Wan Kenobi", () => {
 
     await g.attackWithGroundUnitAsync(1, 0);
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: [obiPlayId] });
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: [forcePlayId] });
+    await g.dispatchAsync(2, "choose-target", { targetPlayIds: [forcePlayId] }); // Obi-Wan's controller chooses
 
     expect(g.state.player2.hand.length).toBe(handBefore + 1);
   });
@@ -80,7 +80,7 @@ describe("SOR_049 Obi-Wan Kenobi", () => {
 
     await g.attackWithGroundUnitAsync(1, 0);
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: [obiPlayId] });
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: [marinePlayId] });
+    await g.dispatchAsync(2, "choose-target", { targetPlayIds: [marinePlayId] }); // Obi-Wan's controller chooses
 
     expect(g.state.player2.hand.length).toBe(handBefore);
   });

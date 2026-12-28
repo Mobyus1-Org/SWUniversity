@@ -14,6 +14,7 @@ export function resolveWhenAttackEnds(
       case "SOR_009": //Leia Organa "When this unit completes an attack: You may attack with another Rebel unit."
         return {
           type: "ability-target",
+          player: attacker.controller,
           cardId: attacker.cardId,
           fromPlayIds: GetUnitsForPlayer(attacker.controller, true).filter((u) =>
             TraitContains(u.cardId, "Rebel", u.controller, u.playId) && u.playId !== attacker.playId).map((u) => u.playId),

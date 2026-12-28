@@ -36,7 +36,7 @@ describe("SEC_134 Hunting Assassin Droid", () => {
     g.loadNewState(
       base()
         .WithGroundUnitForPlayer(1, Cards.units.sec.huntingAssassinDroid)
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards) // undamaged
+        .WithGroundUnitForPlayer(2, Cards.units.sor.consularSecurityForce) // undamaged
         .Build(),
     );
 
@@ -52,7 +52,7 @@ describe("SEC_134 Hunting Assassin Droid", () => {
       base()
         .WithGroundUnitForPlayer(1, Cards.units.sec.huntingAssassinDroid)
         .WithGroundUnitForPlayer(1, Cards.units.sor.vigilantHonorGuards, true, 2) // damaged FRIENDLY
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards) // enemy, undamaged
+        .WithGroundUnitForPlayer(2, Cards.units.sor.consularSecurityForce) // enemy, undamaged
         .Build(),
     );
 

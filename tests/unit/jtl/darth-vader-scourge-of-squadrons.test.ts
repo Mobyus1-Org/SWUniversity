@@ -37,7 +37,7 @@ describe("JTL_142 Darth Vader (Scourge of Squadrons) — Piloting-granted On Att
     );
 
     await g.attackWithSpaceUnitAsync(1, 0);
-    await g.chooseBaseAsync(2, 2); // attack the enemy base
+    await g.chooseBaseAsync(1, 2); // attack the enemy base
     await g.chooseYesAsync(1);
     await g.chooseGroundUnitAsync(2, 0);
 
@@ -57,7 +57,7 @@ describe("JTL_142 Darth Vader (Scourge of Squadrons) — Piloting-granted On Att
     );
 
     await g.attackWithSpaceUnitAsync(1, 0);
-    await g.chooseBaseAsync(2, 2);
+    await g.chooseBaseAsync(1, 2);
     await g.chooseYesAsync(1);
     await g.chooseSpaceUnitAsync(2, 0); // kill the TIE
 
@@ -79,7 +79,7 @@ describe("JTL_142 Darth Vader (Scourge of Squadrons) — Piloting-granted On Att
     );
 
     await g.attackWithSpaceUnitAsync(1, 0);
-    await g.chooseBaseAsync(2, 2);
+    await g.chooseBaseAsync(1, 2);
     await g.chooseYesAsync(1);
     await g.chooseSpaceUnitAsync(2, 0); // kill the TIE
 
@@ -98,7 +98,7 @@ describe("JTL_142 Darth Vader (Scourge of Squadrons) — Piloting-granted On Att
     );
 
     await g.attackWithSpaceUnitAsync(1, 0);
-    await g.chooseBaseAsync(2, 2);
+    await g.chooseBaseAsync(1, 2);
     expect(g.lastDispatchResponse?.resolutionNeeded).toBeDefined(); // the prompt existed
     await g.chooseNoAsync(1);
 
@@ -116,7 +116,7 @@ describe("JTL_142 Darth Vader (Scourge of Squadrons) — Piloting-granted On Att
     );
 
     await g.attackWithSpaceUnitAsync(1, 0);
-    await g.chooseBaseAsync(2, 2);
+    await g.chooseBaseAsync(1, 2);
     await g.chooseYesAsync(1);
     await g.chooseSpaceUnitAsync(2, 0);
 
@@ -135,7 +135,7 @@ describe("JTL_142 Darth Vader (Scourge of Squadrons) — Piloting-granted On Att
     );
 
     await g.attackWithSpaceUnitAsync(1, 0);
-    await g.chooseBaseAsync(2, 2);
+    await g.chooseBaseAsync(1, 2);
 
     expect(g.lastDispatchResponse?.resolutionNeeded).toBeUndefined();
     expect(g.state.player2.spaceArena[0].damage).toBe(0);

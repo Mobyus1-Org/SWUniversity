@@ -29,10 +29,9 @@ describe("SOR_045 Yoda", () => {
     await g.attackWithGroundUnitAsync(1, 0);
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: [yodaPlayId] });
 
-    // Yoda's WD fires for player 2 (controller): "You draw a card?"
-    await g.chooseYesAsync(1);
-    // "Opponent draws a card?" for player 1
-    await g.chooseYesAsync(1);
+    // Yoda's controller chooses the players: "You draw a card?" then "Opponent draws a card?"
+    await g.chooseYesAsync(2);
+    await g.chooseYesAsync(2);
 
     expect(g.state.player2.hand.length).toBe(handBefore2 + 1);
     expect(g.state.player1.hand.length).toBe(handBefore1 + 1);
@@ -60,8 +59,8 @@ describe("SOR_045 Yoda", () => {
     await g.attackWithGroundUnitAsync(1, 0);
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: [yodaPlayId] });
 
-    await g.chooseYesAsync(1); // player 2 (controller) draws
-    await g.chooseNoAsync(1);  // player 1 (opponent) does not draw
+    await g.chooseYesAsync(2); // Yoda's controller draws
+    await g.chooseNoAsync(2);  // and chooses that the opponent does not
 
     expect(g.state.player2.hand.length).toBe(handBefore2 + 1);
     expect(g.state.player1.hand.length).toBe(handBefore1);
@@ -86,8 +85,8 @@ describe("SOR_045 Yoda", () => {
     await g.attackWithGroundUnitAsync(1, 0);
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: [yodaPlayId] });
 
-    await g.chooseNoAsync(1);
-    await g.chooseNoAsync(1);
+    await g.chooseNoAsync(2);
+    await g.chooseNoAsync(2);
 
     expect(g.state.player1.hand.length).toBe(handBefore1);
     expect(g.state.player2.hand.length).toBe(handBefore2);

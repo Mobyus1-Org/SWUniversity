@@ -20,11 +20,10 @@ import {
 } from "@/components/Shared/CardPreview";
 import type { GameState } from "@/lib/engine/game";
 import type { PlayerId } from "@/lib/engine/core-models";
-import type { DispatchResponse, DispatchType, DispatchData, GameDispatch, ResolutionRequest } from "@/lib/engine/message-types";
+import type { DispatchResponse, DispatchType, DispatchData, GameDispatch, LegalMove, ResolutionRequest, UseAbilityDispatchData } from "@/lib/engine/message-types";
 import type { EngineContext } from "@/server/engine/pending-resolution";
 import { CardIsLeader } from "@/server/engine/core-functions";
 import { LeaderUnitSideOf } from "@/server/engine/card-db/double-sided-leaders";
-import { CardIsPlayable, DiscardPlayableCards, ResourceIsSmuggleable } from "@/server/engine/card-playability";
 import { PeekableTopCard } from "@/server/engine/top-deck-peek";
 
 
@@ -87,199 +86,6 @@ function formatOptionLabel(option: string): string {
   const key = eqIdx >= 0 ? option.slice(0, eqIdx) : option;
   return key.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 }
-
-// Leaders whose leader-side ability is an ACTION (not passive). Mirrors ActionAbilities() in action-ability.ts.
-const LEADERS_WITH_ACTION_ABILITY = new Set([
-  //Spark of Rebellion
-  "LAW_016", "LAW_018",
-  "SOR_002", "SOR_003", "SOR_004", "SOR_005", "SOR_006",
-  "SOR_007", "SOR_009", "SOR_010", "SOR_011", "SOR_012",
-  "SOR_013", "SOR_014", "SOR_016", "SOR_017", "SOR_018",
-  //Shadows of the Galaxy
-  "SHD_002", "SHD_003", "SHD_004", "SHD_006", "SHD_007",
-  "SHD_009", "SHD_010", "SHD_011", "SHD_012", "SHD_013",
-  "SHD_016", "SHD_017",
-  //Twilight of the Republic
-  "TWI_002", "TWI_004", "TWI_005", "TWI_006", "TWI_007", "TWI_010", "TWI_011", "TWI_012", "TWI_013", "TWI_014",
-  "TWI_015",
-  //Hunt for the Missing Wookiee
-  "ASH_001", // The Armorer — Steel Shapes Us
-  "ASH_002", // Fennec Shand — Ready for War
-  "ASH_006", // Sabine Wren — Bargaining on Belief
-  "ASH_007", // Grand Admiral Sloane — Holding the Empire Together
-  "ASH_010", // Bo-Katan Kryze — Reclaiming Mandalore
-  "ASH_011", // Cad Bane — Still Faster than You
-  "ASH_015", // Emperor Palpatine — According to My Design
-  "ASH_008", // Moff Gideon — Indomitable Warlord
-  "HMW_001", // Asajj Ventress — No Time For Regret
-  "HMW_005", // Jar Jar Binks — Bombad General
-  "HMW_008", // General Grievous — Separatist Warlord
-  "HMW_009", // Chewbacca — Relentless Rebel
-  "HMW_003", // Doctor Hemlock — Emotion Has No Place Here
-  "HMW_010", // Tarfful — Fighting from the Shadowlands
-  "HMW_016", // Maul — Old Master
-  "HMW_017", // Osha — Haunted By Her Past (an Action on BOTH sides)
-  "HMW_018", // The Warrior — Deft Duelist
-  "HMW_002", // Maz Kanata — Eclectic Pirate Queen (an Action on BOTH sides)
-  "HMW_006", // Omega — Close Your Eyes and Focus
-  "HMW_012", // Poggle the Lesser — Let the Executions Begin
-  "HMW_015", // Bossk — Cruel Hunter
-  "TWI_017", // Chancellor Palpatine // Darth Sidious — an Action on BOTH faces
-  "TWI_003", // Obi-Wan Kenobi — Patient Mentor
-  "TWI_009", // Maul — A Rival in Darkness
-  //Jump to Lightspeed
-  "JTL_004", "JTL_005", "JTL_006", "JTL_007", "JTL_008", "JTL_010", "JTL_012", "JTL_013", "JTL_014", "JTL_016", "JTL_018",
-  //Legends of the Underworld
-  "LAW_001", "LAW_002", "LAW_003", "LAW_004", "LAW_005", "LAW_006", "LAW_008", "LAW_010", "LAW_011",
-  "LAW_012", "LAW_013", "LAW_015", "LAW_017",
-  //Legacy of the Force
-  "LOF_001", "LOF_002", "LOF_003", "LOF_004", "LOF_005", "LOF_006", "LOF_007", "LOF_008", "LOF_010", "LOF_009", "LOF_011", "LOF_012", "LOF_013",
-  "LOF_014", "LOF_015", "LOF_016", "LOF_018",
-  //Secrets of Power
-  "SEC_001", "SEC_002", "SEC_003", "SEC_004", "SEC_008", "SEC_005", "SEC_006", "SEC_007", "SEC_011", "SEC_014", "SEC_015", "SEC_018",
-  //ASH
-  "ASH_003", "ASH_004", "ASH_009", "ASH_012",
-  //IBH
-  "IBH_053", "IBH_001",
-  //IC27
-  "IC27_001", "IC27_002", "IC27_003", "IC27_004", "IC27_005", "IC27_007", "IC27_008",
-  //TS26
-  "TS26_01", "TS26_02", "TS26_03", "TS26_04", "TS26_06", "TS26_07",
-]);
-
-// Non-leader units with an Action ability. Maps cardId → the modal button(s).
-// Mirrors the playId block of ActionAbilities() in action-ability.ts.
-//
-// A unit with a SINGLE Action maps to one label and dispatches its bare cardId. A unit with more
-// than one maps to a list; each entry carries the suffixed ability id (`SHD_087-1`) that
-// ActionAbilities()/ActionAbilityCost() key off, so the engine knows which Action was chosen.
-type UnitAction = { abilityId: string; label: string };
-/**
- * Upgrades that print their OWN "Action […]" and are attached to a BASE (Fortify). A unit's
- * upgrades are reached through the unit; a base's are not reachable at all without this.
- * Mirrors UpgradeHostsOwnAction() in action-ability.ts.
- */
-const UPGRADES_WITH_ACTION_ABILITY: Record<string, string> = {
-  "HMW_037": "Recur a non-Vehicle unit", // Bacta Tank — Action [defeat this upgrade]
-  "HMW_095": "Defeat: hold a unit down", // Carbonite Chamber
-  "HMW_172": "Discard: 2 damage to a unit", // Heavy Ion Cannon — Action [discard a card], once each phase
-};
-
-/**
- * Upgrades whose text reads "Attached unit gains: 'Action […]'". The button belongs to the HOST
- * unit, so it cannot live in UNITS_WITH_ACTION_ABILITY — the host varies.
- * Mirrors UpgradeGrantsHostAction() in action-ability.ts.
- */
-const UPGRADE_GRANTED_UNIT_ACTIONS: Record<string, string> = {
-  "SHD_155": "Attack +4/+0 with Overwhelm", // Heroic Resolve
-  "TWI_120": "Play a unit for 1 less",      // Strategic Acumen
-  "LAW_126": "Set a unit's printed HP to 1", // Adventurer Sniper Rifle
-};
-
-const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
-  "ASH_217": "Exhaust",
-  LAW_094: "Play the top card", // Hondo Ohnaka
-  LAW_156: "Defeat a Credit: take control", // Hunter For Hire
-  ASH_119: "Create a Mandalorian", // Greef Karga
-  ASH_118: "Deal 1 damage", // 8D8
-  TWI_082: "Attack with 2 Droids", // MagnaGuard Wing Leader
-  LOF_098: "Move to ground", // Leia Organa
-  SEC_216: "Exhaust a resource", // Regulations Bureaucrat
-  LAW_235: "Create a Credit", // Lady Proxima
-  LOF_178: "Exhaust a unit", // Adept of Anger
-  LOF_243: "Draw a card", // Caretaker Matron
-  SEC_093: "Buff +2/+2", // C-3PO
-  ASH_123: "Deal Damage", // Lang — deals damage equal to his power to a ground unit
-  "SHD_028": "Draw a card",
-  "SHD_031": "Grant Bounty: heal 5", // The Client
-  "SOR_184": "Exhaust a non-unique unit", // Fett's Firespray
-  "SOR_177": "Play an event (1 less)", // Bib Fortuna
-  "IC27_139": "Play an event (1 less)", // Bib Fortuna (reprint)
-  "JTL_134": "Draw (if you played First Order)", // General Hux
-  "ASH_002": "Play a unit (enters ready)", // Fennec Shand (deployed)
-  "LOF_206": "Attack with a Droid",
-  "ASH_109": "+2/+2 to a unit",
-  "ASH_142": "1 dmg to up to 3 ground units",
-  "LOF_094": "Use the Force: play a unit for 2 less", // Jedi Consular
-  "LOF_246": "Heal up to 2, deal that much", // Grogu
-  "SHD_080": "Return to hand, 1 dmg to a ground unit", // Salacious Crumb
-  "SHD_087": [ // Crosshair — two Actions
-    { abilityId: "SHD_087-1", label: "2 resources: +1/+0 this phase" },
-    { abilityId: "SHD_087-2", label: "Exhaust: deal his power to an enemy ground unit" },
-  ],
-  "LOF_134": "2 dmg to a ground unit", // Heavy Missile Gunship
-  "HMW_170": "Ready another unit", // Han Solo — My Team's Ready
-  "SHD_196": "Exhaust an enemy unit", // Grogu — Irresistible
-  "IC27_154": "Exhaust an enemy unit", // Grogu — Irresistible (IC27 reprint)
-  "IBH_016": "3 dmg to a space unit", // Ion Cannon
-  "IBH_027": "3 dmg to a space unit",
-  "IBH_023": "Attack w/ another Heroism unit (+2/+0)", // General Rieekan
-  "IBH_036": "Attack w/ another Heroism unit (+2/+0)",
-  "JTL_146": "Attack w/ a Fighter (+2/+0)", // Massassi Tactical Officer
-  "IBH_062": "Heal 2 from a Villainy unit", // Imperial Deck Officer
-  "IBH_100": "Heal 2 from a Villainy unit",
-  "IC27_057": "Play a 7+ cost unit for 2 less", // Director Krennic — Architect of Annihilation
-  "IC27_060": "Mark an enemy unit: its attackers +4/+0", // Jabba the Hutt — Bounties Left and Right
-  "IC27_070": "XP to another unit; draw if 6+ power", // C-3PO — Impulse Buy
-  "IC27_107": "Deal 4 damage to a unit", // Aurra Sing — Getting Even
-  "IC27_120": "Pay 1, discard: attack +2/+0", // Rey — Embracing Destiny
-  // Deployed leaders are units in the arena, so their Action button comes from this list too.
-  "LAW_015": "Play an Underworld unit", // Jabba the Hutt (Crime Boss), deployed
-  "HMW_009": "Attack with a unit (free, once a round)", // Chewbacca — Relentless Rebel, deployed
-  "LAW_084": "Discard 2: return to hand", // Krrsantan — Hit and Run
-  "HMW_001": "Attack with a unit (swap Raid/Restore)", // Asajj Ventress, deployed
-  "HMW_017": "Play a Villainy unit from resources", // Osha, deployed
-  "HMW_002": "Play a Fringe/Underworld unit (1 less)", // Maz Kanata, deployed
-  "SHD_017": "Smuggle a card for 2 less (once a round)", // Lando Calrissian, deployed
-};
-
-/** Actions a player may use on a unit they don't control: LAW_156 (anyone) and TS26_15 (opponents only). */
-const ENEMY_UNIT_ACTIONS: Record<string, string> = {
-  LAW_156: "Defeat a Credit: take control",
-  TS26_15: "Deal its power to a ground unit",
-};
-
-/** TWI_047 Satine Kryze grants every unit this Action. */
-const SATINE_ACTION = { abilityId: "TWI_047", label: "Discard half HP from their deck" };
-
-/** The Action buttons to render for a unit, normalising the single- and multi-Action shapes. */
-function unitActionsFor(cardId: string, upgradeCardIds: string[] = []): UnitAction[] {
-  const entry = UNITS_WITH_ACTION_ABILITY[cardId];
-  const own = !entry ? []
-    : typeof entry === "string" ? [{ abilityId: cardId, label: entry }] : entry;
-  // Two copies of the same upgrade grant one Action, not two.
-  const granted = [...new Set(upgradeCardIds)]
-    .filter(id => UPGRADE_GRANTED_UNIT_ACTIONS[id])
-    .map(id => ({ abilityId: id, label: UPGRADE_GRANTED_UNIT_ACTIONS[id] }));
-  return [...own, ...granted];
-}
-
-/** Whether a unit has any Action button at all, its own or granted by an upgrade. */
-function unitHasAnyAction(unit: { cardId: string; upgrades?: { cardId: string }[] }): boolean {
-  return unitActionsFor(unit.cardId, (unit.upgrades ?? []).map(u => u.cardId)).length > 0;
-}
-
-const BASES_WITH_EPIC_ACTION = new Set([
-  "LAW_023", // Great Pit of Carkoon
-  "LAW_026", // Shipbreaking Yard
-  "SOR_019", // Security Complex — Epic Action: Shield a non-leader unit
-  "SOR_022", "SOR_025", "SOR_028",
-  "LAW_029", // Citadel Research Center — Epic Action [1 resource]: cycle a friendly resource
-  // LAW "splash" bases — play a card from hand ignoring 1 non-side aspect penalty.
-  "LAW_020", "LAW_021", "LAW_022", "LAW_024",
-  "LAW_025", "LAW_027", "LAW_028", "LAW_030",
-]);
-
-/**
- * Bases whose ability is a plain repeatable "Action:" with a per-game cap, not a once-only Epic
- * Action. `epicActionUsed` says nothing about them, so the engine owns the remaining-use count and
- * simply rejects the dispatch once it runs out — the button stays clickable until then.
- * Mirrors BASE_LIMITED_ACTION_USES in dispatch-listener.ts.
- */
-const BASES_WITH_LIMITED_ACTION = new Set([
-  "LOF_028", // Tomb of Eilram — exhaust a unit for the Force
-  "LOF_022", // Mystic Monastery — "The Force is with you", 3 times each game
-]);
 
 function CardVisual({
   cardId,
@@ -592,6 +398,7 @@ function BaseSubcards({
   base,
   onPreviewStart,
   onPreviewEnd,
+  upgradeActions,
   onUseUpgradeAction,
   selectableUpgradePlayIds,
   onSelectUpgrade,
@@ -599,7 +406,8 @@ function BaseSubcards({
   base: { upgrades?: { cardId: string; playId: string }[]; captives?: { cardId: string; playId: string }[] };
   onPreviewStart: PreviewStart;
   onPreviewEnd: () => void;
-  /** Only passed for the local player's own base — the opponent's Fortify actions are not yours. */
+  /** Upgrades with a usable Action (upgrade playId → label). Only passed for your own base. */
+  upgradeActions?: Map<string, string>;
   onUseUpgradeAction?: (playId: string) => void;
   /** Base upgrades the current prompt lets the player pick (Vane's "defeat a friendly upgrade", Confiscate's "an upgrade"). */
   selectableUpgradePlayIds?: Set<string>;
@@ -665,12 +473,12 @@ function BaseSubcards({
                       square
                     />
                     <div className="mt-0.5 truncate text-center text-4xs text-white/60" title={title}>{title}</div>
-                    {onUseUpgradeAction && UPGRADES_WITH_ACTION_ABILITY[card.cardId] ? (
+                    {onUseUpgradeAction && upgradeActions?.has(card.playId) ? (
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); setOpen(null); onUseUpgradeAction(card.playId); }}
                         className="mt-0.5 w-full rounded border border-amber-300/40 bg-amber-300/15 px-1 py-0.5 text-4xs font-semibold text-amber-100 transition hover:bg-amber-300/30"
-                        title={UPGRADES_WITH_ACTION_ABILITY[card.cardId]}
+                        title={upgradeActions.get(card.playId)}
                       >
                         Action
                       </button>
@@ -796,6 +604,8 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
   const [mirrorMatch, setMirrorMatch] = React.useState<MirrorMatch | null>(null);
   const [gameLog, setGameLog] = React.useState<string[]>([]);
   const [resolutionNeeded, setResolutionNeeded] = React.useState<ResolutionRequest | null>(null);
+  // Everything clickable outside a prompt comes from this: the engine's list of what you may do.
+  const [legalMoves, setLegalMoves] = React.useState<LegalMove[]>([]);
   const [isResolving, setIsResolving] = React.useState(false);
   const [historyLength, setHistoryLength] = React.useState(0);
   const [lastActionMs, setLastActionMs] = React.useState<number | null>(null);
@@ -842,7 +652,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
   const [solvedPuzzleIds, setSolvedPuzzleIds] = React.useState<string[]>(initialSolvedPuzzleIds);
   const [showClosePuzzleConfirm, setShowClosePuzzleConfirm] = React.useState(false);
   const [leaderModalOpen, setLeaderModalOpen] = React.useState(false);
-  const [unitAbilityModal, setUnitAbilityModal] = React.useState<{ playId: string; cardId: string; upgrades: string[]; enemy?: boolean; satine?: boolean } | null>(null);
+  const [unitAbilityModal, setUnitAbilityModal] = React.useState<{ cardId: string; moves: LegalMove[] } | null>(null);
   const [discardModalPlayer, setDiscardModalPlayer] = React.useState<1 | 2 | null>(null);
   const gameLogRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -913,6 +723,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
 
       if (payload.context) roundTripCtxRef.current = payload.context;
       setResolutionNeeded(payload.response.resolutionNeeded ?? null);
+      setLegalMoves(payload.response.legalMoves ?? []);
       setMirrorMatch(payload.mirror ?? null);
       // Always update from currentGameState so UI reflects card placement during pending resolutions
       setGameState(payload.currentGameState ?? payload.response.newGameState ?? null);
@@ -976,52 +787,34 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
     }
   }, [isResolving, isMultiSelectTarget, resolutionNeeded, sendDispatch]);
 
+  const sendMove = React.useCallback((move: LegalMove) => {
+    void sendDispatch(createDispatch(move.dispatchType, move.dispatchData));
+  }, [sendDispatch]);
+
   const handleUnitClick = React.useCallback((playId: string) => {
     if (isResolving) return;
     if (resolutionNeeded?.type === "Target") {
       handleTargetClick(playId);
-    } else if (!resolutionNeeded && gameState) {
-      const unit =
-        [...gameState.player1.groundArena, ...gameState.player1.spaceArena].find(u => u.playId === playId);
-      const enemy =
-        [...gameState.player2.groundArena, ...gameState.player2.spaceArena].find(u => u.playId === playId);
-      if (enemy && ENEMY_UNIT_ACTIONS[enemy.cardId]) {
-        setUnitAbilityModal({ playId, cardId: enemy.cardId, upgrades: [], enemy: true });
-        return;
-      }
-      const satine = [...gameState.player1.groundArena, ...gameState.player2.groundArena].some(u => u.cardId === "TWI_047");
-      // Not gated on `ready`: an Action whose cost has no [Exhaust] (Jabba the Hutt's deployed
-      // side) is still usable by an exhausted unit, and the modal's Attack button is rejected by
-      // the engine anyway. Only units with no Action at all go straight to attacking.
-      if (unit && (unitHasAnyAction(unit) || satine)) {
-        setUnitAbilityModal({ playId, cardId: unit.cardId, upgrades: (unit.upgrades ?? []).map(u => u.cardId), satine });
-      } else {
-        void sendDispatch(createDispatch("initiate-attack", { playId }));
-      }
+    } else if (!resolutionNeeded) {
+      const moves = legalMoves.filter(m => m.player === PLAYER && m.source.zone === "unit" && m.source.playId === playId);
+      if (moves.length === 0) return;
+      // Attacking is the only thing it can do: no need to ask.
+      if (moves.length === 1 && moves[0].dispatchType === "initiate-attack") sendMove(moves[0]);
+      else setUnitAbilityModal({ cardId: moves[0].source.cardId!, moves });
     }
-  }, [isResolving, resolutionNeeded, gameState, sendDispatch, handleTargetClick]);
+  }, [isResolving, resolutionNeeded, legalMoves, sendMove, handleTargetClick]);
 
-  const handleUnitAttack = React.useCallback(() => {
-    if (!unitAbilityModal) return;
-    const { playId } = unitAbilityModal;
+  const handleUnitMove = React.useCallback((move: LegalMove) => {
     setUnitAbilityModal(null);
-    void sendDispatch(createDispatch("initiate-attack", { playId }));
-  }, [unitAbilityModal, sendDispatch]);
-
-  const handleUnitAbility = React.useCallback((abilityId: string) => {
-    if (!unitAbilityModal) return;
-    const { playId } = unitAbilityModal;
-    setUnitAbilityModal(null);
-    void sendDispatch(createDispatch("use-ability", { cardId: abilityId, playId }));
-  }, [unitAbilityModal, sendDispatch]);
+    sendMove(move);
+  }, [sendMove]);
 
   /** Fortify upgrades on your own base that print their own Action (HMW_037 Bacta Tank). */
   const handleUpgradeAction = React.useCallback((playId: string) => {
-    // Like every other action starter: not while a prompt is open (it would replace the pending
-    // choice, e.g. Bacta Tank's own heal / The Tarkin Doctrine's exhaust prompt on play).
     if (isResolving || resolutionNeeded) return;
-    void sendDispatch(createDispatch("use-ability", { playId }));
-  }, [isResolving, resolutionNeeded, sendDispatch]);
+    const move = legalMoves.find(m => m.source.zone === "baseUpgrade" && m.source.playId === playId);
+    if (move) sendMove(move);
+  }, [isResolving, resolutionNeeded, legalMoves, sendMove]);
 
   const handleBaseClick = React.useCallback((player: PlayerId) => {
     if (isResolving) return;
@@ -1032,12 +825,11 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
       // "Unit or base" abilities (Repair/JTL_075, Daring Raid) encode the base as a literal
       // playId inside fromPlayIds rather than via fromZones — match that form directly.
       void sendDispatch(createDispatch("choose-target", { targetPlayIds: [`player${player}.base`] }));
-    } else if (!resolutionNeeded && gameState
-        && (BASES_WITH_EPIC_ACTION.has(gameState.player1.base.cardId)
-          || BASES_WITH_LIMITED_ACTION.has(gameState.player1.base.cardId))) {
-      void sendDispatch(createDispatch("use-ability", { cardId: gameState.player1.base.cardId }));
+    } else if (!resolutionNeeded && player === PLAYER) {
+      const move = legalMoves.find(m => m.player === PLAYER && m.source.zone === "base");
+      if (move) sendMove(move);
     }
-  }, [isResolving, resolutionNeeded, gameState, sendDispatch]);
+  }, [isResolving, resolutionNeeded, legalMoves, sendMove, sendDispatch]);
 
   const handleHandClick = React.useCallback((index: number, cardId: string) => {
     if (isResolving) return;
@@ -1058,21 +850,10 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
     }
   }, [isResolving, isMultiSelectHand, resolutionNeeded, sendDispatch]);
 
-  const handleLeaderAbility = React.useCallback(() => {
-    if (!gameState) return;
+  const handleLeaderMove = React.useCallback((move: LegalMove) => {
     setLeaderModalOpen(false);
-    void sendDispatch(createDispatch("use-ability", { cardId: gameState.player1.leader.cardId }));
-  }, [gameState, sendDispatch]);
-
-  const handleLeaderDeploy = React.useCallback(() => {
-    if (!gameState) return;
-    setLeaderModalOpen(false);
-    void sendDispatch(createDispatch("use-ability", {
-      cardId: gameState.player1.leader.cardId,
-      epicAction: true,
-      deployLeader: true,
-    }));
-  }, [gameState, sendDispatch]);
+    sendMove(move);
+  }, [sendMove]);
 
   const handleSpreadIncrement = React.useCallback((playId: string) => {
     setSpreadDmgMap(prev => ({ ...prev, [playId]: (prev[playId] ?? 0) + 1 }));
@@ -1159,10 +940,12 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
         silencedPlayIds?: string[];
         unitBuffs?: Record<string, { power: number; hp: number }>;
         mirror?: MirrorMatch | null;
+        legalMoves?: LegalMove[];
         context?: EngineContext;
       };
 
       if (payload.context) roundTripCtxRef.current = payload.context;
+      setLegalMoves(payload.legalMoves ?? []);
       setGameState(payload.gameState);
       setSentinelPlayIds(payload.sentinelPlayIds ?? []);
       setSilencedPlayIds(payload.silencedPlayIds ?? []);
@@ -1188,7 +971,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
     try {
       const r = await fetch(`/api/puzzles?id=${encodeURIComponent(filename)}`);
       if (!r.ok) throw new Error(((await r.json()) as { error?: string }).error ?? "Load failed");
-      const { gameState: initialState, sentinelPlayIds: initialSentinelIds, silencedPlayIds: initialSilencedIds, unitBuffs: initialUnitBuffs, mirror: initialMirror } = await r.json() as { gameState: GameState; sentinelPlayIds: string[]; silencedPlayIds?: string[]; unitBuffs?: Record<string, { power: number; hp: number }>; mirror?: MirrorMatch | null };
+      const { gameState: initialState, sentinelPlayIds: initialSentinelIds, silencedPlayIds: initialSilencedIds, unitBuffs: initialUnitBuffs, mirror: initialMirror, legalMoves: initialMoves } = await r.json() as { gameState: GameState; sentinelPlayIds: string[]; silencedPlayIds?: string[]; unitBuffs?: Record<string, { power: number; hp: number }>; mirror?: MirrorMatch | null; legalMoves?: LegalMove[] };
 
       if (USE_HTTP_TRANSPORT) {
         // Round-trip mode: seed the initial context locally; no server registration needed
@@ -1222,6 +1005,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
       setMirrorMatch(initialMirror ?? null);
       setGameLog([`Puzzle loaded.`]);
       setResolutionNeeded(null);
+      setLegalMoves(initialMoves ?? []);
       setActionError(null);
       setHistoryLength(0);
       setOpenHints(new Set());
@@ -1355,14 +1139,13 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
   const status = puzzleOutcome(gameState, winCondition, !!resolutionNeeded, mirrorMatched);
   const isGameOver = status !== "playing";
 
+  const openMoves = !resolutionNeeded && !isGameOver ? legalMoves.filter(m => m.player === PLAYER) : [];
+  const movesFrom = (zone: LegalMove["source"]["zone"]) => openMoves.filter(m => m.source.zone === zone);
+  const canPass = openMoves.some(m => m.dispatchType === "pass-action");
+  const canClaimInitiative = openMoves.some(m => m.dispatchType === "claim-initiative");
   const selectablePlayIds = resolutionNeeded?.type === "Target"
     ? (resolutionNeeded.fromPlayIds ?? [])
-    : !resolutionNeeded && !isGameOver
-      ? [
-          ...player.groundArena.filter((u) => u.ready).map((u) => u.playId),
-          ...player.spaceArena.filter((u) => u.ready).map((u) => u.playId),
-        ]
-      : [];
+    : movesFrom("unit").map(m => m.source.playId!);
   const selectableUpgradePlayIds: Set<string> =
     resolutionNeeded?.type === "Target" && (resolutionNeeded.fromPlayIds ?? []).length > 0
       ? new Set(
@@ -1431,21 +1214,21 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
         ? (resolutionNeeded.baseTargetPlayers ?? [1, 2])
         : ([1, 2] as PlayerId[]).filter(p => resolutionNeeded.fromPlayIds?.includes(`player${p}.base`)))
     : [];
-  // Clickable if deploy is still available (even exhausted) OR ability is ready
-  const uiCanClickLeader = !resolutionNeeded && !isGameOver && !player.leader.deployed &&
-    (player.leader.ready || !player.leader.epicActionUsed);
-  const uiCanUseBaseUpgradeAction = !resolutionNeeded && !isGameOver;
-  const uiCanClickBase = !resolutionNeeded && !isGameOver &&
-    ((BASES_WITH_EPIC_ACTION.has(player.base.cardId) && !player.base.epicActionUsed)
-      || BASES_WITH_LIMITED_ACTION.has(player.base.cardId));
+  const leaderMoves = movesFrom("leader");
+  const uiCanClickLeader = leaderMoves.length > 0;
+  // A leader who can only deploy goes straight to it; anything else asks first.
+  const handleLeaderClick = () => {
+    const only = leaderMoves.length === 1 ? leaderMoves[0] : null;
+    if (only && (only.dispatchData as UseAbilityDispatchData).deployLeader) handleLeaderMove(only);
+    else setLeaderModalOpen(true);
+  };
+  const baseUpgradeActions = new Map(movesFrom("baseUpgrade").map(m => [m.source.playId!, m.label]));
+  const uiCanClickBase = movesFrom("base").length > 0;
+  const playableHandCards = new Set(movesFrom("hand").filter(m => m.dispatchType === "play-card").map(m => m.source.cardId));
   const selectableHandIndices: number[] = resolutionNeeded?.type === "Target" && resolutionNeeded.fromZones?.includes("Hand")
     ? (isOwnHandTarget(resolutionNeeded) ? (resolutionNeeded.fromIndices ?? player.hand.map((_, i) => i)) : [])
-    : !resolutionNeeded && !isGameOver
-      ? player.hand.map((_, i) => i).filter(i => CardIsPlayable(gameState, PLAYER, player.hand[i].cardId))
-      : [];
-  const smuggleablePlayIds: Set<string> = !resolutionNeeded && !isGameOver
-    ? new Set(player.resources.filter(r => ResourceIsSmuggleable(gameState, PLAYER, r)).map(r => r.playId))
-    : new Set();
+    : player.hand.map((_, i) => i).filter(i => playableHandCards.has(player.hand[i].cardId));
+  const smuggleablePlayIds: Set<string> = new Set(movesFrom("resource").map(m => m.source.playId!));
 
   const selectableDiscardPlayIds: Set<string> = resolutionNeeded?.type === "Target" && resolutionNeeded.fromZones?.includes("Discard")
     ? new Set(resolutionNeeded.fromPlayIds ?? [])
@@ -1464,9 +1247,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
   // Cards the player may play out of their OWN discard pile right now — a "for this phase" grant
   // (Second Chance, Cobb Vanth) or a discard-hosted Action (Brutal Traditions, Kylo's TIE
   // Silencer). Same gate as playable hand cards.
-  const discardPlayable: Map<string, number> = !resolutionNeeded && !isGameOver
-    ? new Map(DiscardPlayableCards(gameState, PLAYER).map(c => [c.playId, c.cost]))
-    : new Map();
+  const discardPlayable: Map<string, number> = new Map(movesFrom("discard").map(m => [m.source.playId!, m.cost ?? 0]));
 
   const latestEnemyDiscard = opponent.discard.length > 0 ? opponent.discard[0] : null;
   const latestPlayerDiscard = player.discard.length > 0 ? player.discard[0] : null;
@@ -1546,8 +1327,8 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
               <button type="button" onClick={() => setShowInfoModal(true)} className="rounded-lg border border-sky-400/30 bg-sky-500/15 px-2 py-1.5 text-left text-2xs font-semibold text-white transition hover:bg-sky-500/25">Puzzle Info</button>
             ) : null}
             <button type="button" onClick={() => void handleUndo()} disabled={isResolving || historyLength === 0} className="rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-left text-2xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Undo</button>
-            <button type="button" onClick={handlePass} disabled={isResolving || isGameOver || !!resolutionNeeded} className="rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-left text-2xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Pass</button>
-            <button type="button" onClick={handleClaimInitiative} disabled={isResolving || gameState.initiativeClaimed || isGameOver || !!resolutionNeeded} className="rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-left text-2xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Initiative</button>
+            <button type="button" onClick={handlePass} disabled={isResolving || !canPass} className="rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-left text-2xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Pass</button>
+            <button type="button" onClick={handleClaimInitiative} disabled={isResolving || !canClaimInitiative} className="rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-left text-2xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Initiative</button>
             {(puzzleMeta?.hints?.length ?? 0) > 0 ? (
               <button type="button" onClick={() => setShowHintsModal(true)} className="rounded-lg border border-amber-400/30 bg-amber-500/15 px-2 py-1.5 text-left text-2xs font-semibold text-white transition hover:bg-amber-500/25">Hints</button>
             ) : null}
@@ -1929,7 +1710,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
                     cardId={player.leader.cardId}
                     imageId={leaderFaceImageId(player.leader)}
                     selectable={uiCanClickLeader}
-                    onClick={uiCanClickLeader ? () => { if (LEADERS_WITH_ACTION_ABILITY.has(player.leader.cardId) && player.leader.ready) { setLeaderModalOpen(true); } else { handleLeaderDeploy(); } } : undefined}
+                    onClick={uiCanClickLeader ? handleLeaderClick : undefined}
                     onPreviewStart={handlePreviewStart}
                     onPreviewEnd={handlePreviewEnd}
                     exhausted={!player.leader.ready}
@@ -1951,7 +1732,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
                     epicUsed={player.base.epicActionUsed}
                     forceToken={player.supplemental.forceToken}
                   />{spreadBaseControls("player1.base")}
-                  <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} onUseUpgradeAction={uiCanUseBaseUpgradeAction ? handleUpgradeAction : undefined} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
+                  <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} upgradeActions={baseUpgradeActions} onUseUpgradeAction={handleUpgradeAction} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
                   </div>
                 </div>
               </div>
@@ -2111,7 +1892,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
                     cardId={player.leader.cardId}
                     imageId={leaderFaceImageId(player.leader)}
                     selectable={uiCanClickLeader}
-                    onClick={uiCanClickLeader ? () => { if (LEADERS_WITH_ACTION_ABILITY.has(player.leader.cardId) && player.leader.ready) { setLeaderModalOpen(true); } else { handleLeaderDeploy(); } } : undefined}
+                    onClick={uiCanClickLeader ? handleLeaderClick : undefined}
                     onPreviewStart={handlePreviewStart}
                     onPreviewEnd={handlePreviewEnd}
                     exhausted={!player.leader.ready}
@@ -2133,7 +1914,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
                     epicUsed={player.base.epicActionUsed}
                     forceToken={player.supplemental.forceToken}
                   />{spreadBaseControls("player1.base")}
-                  <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} onUseUpgradeAction={uiCanUseBaseUpgradeAction ? handleUpgradeAction : undefined} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
+                  <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} upgradeActions={baseUpgradeActions} onUseUpgradeAction={handleUpgradeAction} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
                   </div>
                 </div>
                 <div className="hidden xl:space-y-2 xl:block">
@@ -2151,13 +1932,13 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
                       forceToken={player.supplemental.forceToken}
                     />
                     {spreadBaseControls("player1.base")}
-                    <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} onUseUpgradeAction={uiCanUseBaseUpgradeAction ? handleUpgradeAction : undefined} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
+                    <BaseSubcards base={player.base} onPreviewStart={handlePreviewStart} onPreviewEnd={handlePreviewEnd} upgradeActions={baseUpgradeActions} onUseUpgradeAction={handleUpgradeAction} selectableUpgradePlayIds={selectableBaseUpgradePlayIds} onSelectUpgrade={handleSelectBaseUpgrade} />
                   </div>
                   {!player.leader.deployed ? <CardVisual
                     cardId={player.leader.cardId}
                     imageId={leaderFaceImageId(player.leader)}
                     selectable={uiCanClickLeader}
-                    onClick={uiCanClickLeader ? () => { if (LEADERS_WITH_ACTION_ABILITY.has(player.leader.cardId) && player.leader.ready) { setLeaderModalOpen(true); } else { handleLeaderDeploy(); } } : undefined}
+                    onClick={uiCanClickLeader ? handleLeaderClick : undefined}
                     onPreviewStart={handlePreviewStart}
                     onPreviewEnd={handlePreviewEnd}
                     exhausted={!player.leader.ready}
@@ -2871,18 +2652,13 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
       <div className="rounded-xl border border-white/20 bg-[rgba(8,12,26,0.97)] p-6 shadow-2xl">
         <h3 className="mb-4 text-sm font-semibold uppercase tracking-[0.2em] text-white/80">Leader Action</h3>
         <div className="flex flex-col gap-3">
-          {gameState.player1.leader.ready ? (
-          <button type="button" onClick={handleLeaderAbility}
-            className="rounded-lg border border-sky-400/40 bg-sky-500/20 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-500/35">
-            Use Leader Ability
-          </button>
-          ) : null}
-          {!gameState.player1.leader.epicActionUsed ? (
-            <button type="button" onClick={handleLeaderDeploy}
-              className="rounded-lg border border-amber-400/40 bg-amber-500/20 px-4 py-2 text-sm font-semibold text-white transition hover:bg-amber-500/35">
-              Deploy Leader
-            </button>
-          ) : null}
+          {leaderMoves.map((move) => {
+            const isDeploy = !!(move.dispatchData as UseAbilityDispatchData).deployLeader;
+            return <button key={move.label} type="button" onClick={() => handleLeaderMove(move)}
+              className={`rounded-lg border px-4 py-2 text-sm font-semibold text-white transition ${isDeploy ? "border-amber-400/40 bg-amber-500/20 hover:bg-amber-500/35" : "border-sky-400/40 bg-sky-500/20 hover:bg-sky-500/35"}`}>
+              {isDeploy ? "Deploy Leader" : "Use Leader Ability"}
+            </button>;
+          })}
           <button type="button" onClick={() => setLeaderModalOpen(false)}
             className="rounded-lg border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/20">
             Cancel
@@ -2896,19 +2672,13 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
         <h3 className="mb-1 text-sm font-semibold uppercase tracking-[0.2em] text-white/80">Unit Action</h3>
         <p className="mb-4 text-xs text-white/50">{CardTitle(unitAbilityModal.cardId)}</p>
         <div className="flex flex-col gap-3">
-          {unitAbilityModal.enemy ? null : <button type="button" onClick={handleUnitAttack}
-            className="rounded-lg border border-rose-400/40 bg-rose-500/20 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-500/35">
-            Attack
-          </button>}
-          {(unitAbilityModal.enemy
-            ? [{ abilityId: unitAbilityModal.cardId, label: ENEMY_UNIT_ACTIONS[unitAbilityModal.cardId] }]
-            : [...unitActionsFor(unitAbilityModal.cardId, unitAbilityModal.upgrades), ...(unitAbilityModal.satine ? [SATINE_ACTION] : [])]
-          ).map((action) => (
-            <button key={action.abilityId} type="button" onClick={() => handleUnitAbility(action.abilityId)}
-              className="rounded-lg border border-sky-400/40 bg-sky-500/20 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-500/35">
-              Action: {action.label}
-            </button>
-          ))}
+          {unitAbilityModal.moves.map((move) => {
+            const isAttack = move.dispatchType === "initiate-attack";
+            return <button key={move.label} type="button" onClick={() => handleUnitMove(move)}
+              className={`rounded-lg border px-4 py-2 text-sm font-semibold text-white transition ${isAttack ? "border-rose-400/40 bg-rose-500/20 hover:bg-rose-500/35" : "border-sky-400/40 bg-sky-500/20 hover:bg-sky-500/35"}`}>
+              {isAttack ? "Attack" : `Action: ${move.label}`}
+            </button>;
+          })}
           <button type="button" onClick={() => setUnitAbilityModal(null)}
             className="rounded-lg border border-white/15 bg-white/10 px-4 py-2 text-sm font-semibold text-white/70 transition hover:bg-white/20">
             Cancel
@@ -2962,8 +2732,8 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
             <button type="button" onClick={() => setShowInfoModal(true)} className="rounded-xl border border-sky-400/30 bg-sky-500/15 px-3 py-2 text-left text-sm font-semibold text-white transition hover:bg-sky-500/25">Puzzle Info</button>
           ) : null}
           <button type="button" onClick={() => void handleUndo()} disabled={isResolving || historyLength === 0} className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-left text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Undo</button>
-          <button type="button" onClick={handlePass} disabled={isResolving || isGameOver || !!resolutionNeeded} className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-left text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Pass to Regroup Draw</button>
-          <button type="button" onClick={handleClaimInitiative} disabled={isResolving || gameState.initiativeClaimed || isGameOver || !!resolutionNeeded} className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-left text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Take Initiative</button>
+          <button type="button" onClick={handlePass} disabled={isResolving || !canPass} className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-left text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Pass to Regroup Draw</button>
+          <button type="button" onClick={handleClaimInitiative} disabled={isResolving || !canClaimInitiative} className="rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-left text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40">Take Initiative</button>
           {(puzzleMeta?.hints?.length ?? 0) > 0 ? (
             <button type="button" onClick={() => setShowHintsModal(true)} className="rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2 text-left text-sm font-semibold text-white transition hover:bg-amber-500/25">Hints</button>
           ) : null}

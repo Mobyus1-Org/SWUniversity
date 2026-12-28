@@ -541,6 +541,7 @@ function resolveUpgradeOnAttack(
             };
             return ({
               type: "ability-option",
+              player: attacker.controller,
               cardId: "SHD_177",
               helperText: "Deal 3 damage divided among enemy ground units?",
               onYes: spreadPending,
@@ -1405,6 +1406,7 @@ function resolveInnateOnAttack(
       if (!GetHand(attacker.controller).some(c => CardType(c.cardId) === "Unit")) return continuation;
       return {
         type: "ability-option",
+        player: attacker.controller,
         cardId: "ASH_132",
         sourcePlayId: attacker.playId,
         helperText: "Reveal a unit from your hand to deal 3 damage to a unit with the same cost?",
@@ -2739,6 +2741,7 @@ function resolveInnateOnAttack(
       };
       return {
         type: "ability-option",
+        player: attacker.controller,
         cardId: attacker.cardId,
         helperText: `Discard ${spectreCount} card(s) from the defending player's deck and heal your base for each different aspect?`,
         onYes: millPending,
@@ -3114,6 +3117,7 @@ function resolveInnateOnAttack(
       const secondStep: PendingResolution = anotherMandalorianAttacked
         ? {
             type: "ability-option",
+            player: attacker.controller,
             cardId: "SHD_012_2",
             helperText: "You may deal 1 damage to a unit. (Another Mandalorian attacked this phase.)",
             onYes: {
@@ -3129,6 +3133,7 @@ function resolveInnateOnAttack(
 
       return {
         type: "ability-option",
+        player: attacker.controller,
         cardId: "SHD_012",
         helperText: "You may deal 1 damage to a unit.",
         onYes: {
@@ -3200,6 +3205,7 @@ function resolveInnateOnAttack(
       const allUnits006 = AllUnits();
       return {
         type: "ability-option",
+        player: attacker.controller,
         cardId: "SOR_006_OA",
         helperText: "You may defeat another friendly unit. If you do, deal 1 damage to a unit and draw a card.",
         onYes: {
@@ -3505,6 +3511,7 @@ function resolveInnateOnAttack(
       if (pState206.resources.filter(r => r.ready).length < 2) return continuation;
       return {
         type: "ability-option",
+        player: attacker.controller,
         cardId: attacker.cardId,
         sourcePlayId: attacker.playId,
         helperText: "Pay 2 resources to draw a card?",

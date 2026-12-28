@@ -63,8 +63,7 @@ describe("LAW_096 Rhydonium Detonation", () => {
 
     await g.playCardFromHandAsync(1, 0);
     // Krennic (a leader unit) is not a legal "return" choice and not defeated.
-    if (prompt(g)?.type === "Option") await g.chooseNoAsync(1);
-    if (prompt(g)?.type === "Option") await g.dispatchAsync(2, "choose-option", { option: "No" });
+    while (prompt(g)?.type === "Option") await g.chooseNoAsync(g.lastDispatchResponse!.resolutionNeeded!.player!);
 
     expect(g.state.player1.groundArena).toHaveLength(1);
     expect(g.state.player2.groundArena).toHaveLength(0);

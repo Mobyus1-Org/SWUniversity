@@ -76,12 +76,15 @@ describe("SHD_115 Cobb Vanth", () => {
     expect(g.state.roundState.discardPlayGrants).toEqual([]);
   });
 
-  it("only ONE card is discarded, even if more are sent", async () => {
+  it("only ONE card is discarded: choosing more is refused", async () => {
     const g = new GameTestAdapter();
     g.loadNewState(base().WithGroundUnitForPlayer(1, COBB).Build());
 
     await cobbDies(g);
-    await g.chooseDeckSearchAsync(1, searchChoices(g).map(c => c.tempId));
+    const offered = searchChoices(g).map(c => c.tempId);
+    await g.chooseDeckSearchAsync(1, offered);
+    expect(g.lastDispatchResponse?.invalidReason).toBe("Too many targets.");
+    await g.chooseDeckSearchAsync(1, offered.slice(0, 1));
 
     expect(g.state.player1.discard.filter(c => c.cardId !== COBB)).toHaveLength(1);
   });

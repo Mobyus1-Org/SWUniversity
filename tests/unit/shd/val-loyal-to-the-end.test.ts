@@ -23,7 +23,7 @@ const unit = (cardId: string, player: number, extra: Partial<RawUnit> = {}): Raw
 function newCtx(p2Space: RawUnit[]): EngineContext {
   const raw = {
     activePlayer: 1, gamePhase: "ActionPhase", nextPlayId: 1, currentRound: 1,
-    initiativePlayer: 1, initiativeClaimed: true,
+    initiativePlayer: 2, initiativeClaimed: true,
     player1: {
       base: { cardId: Cards.bases.common.green30HP, damage: 20, epicActionUsed: false },
       leader: { cardId: Cards.leaders.sor.lukeSkywalker, ready: false, deployed: false, epicActionUsed: false },

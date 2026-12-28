@@ -46,8 +46,8 @@ describe("SOR_062 Regional Governor", () => {
     );
 
     await g.dispatchAsync(1, "play-card", { cardId: Cards.units.sor.regionalGovernor, fromZone: "Hand" });
-    // Name "Strike True" by sending its card ID as the choose-target payload.
-    await g.dispatchAsync(1, "choose-target", { targetPlayIds: [Cards.events.sor.strikeTrue] });
+    // Cards are named by title, as the prompt offers them.
+    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ["Strike True"] });
 
     const governor = g.state.player1.groundArena[0];
     expect((governor as any).namedCardTitle).toBe("Strike True");

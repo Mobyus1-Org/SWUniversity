@@ -240,7 +240,6 @@ describe("HMW_060 Vice Admiral Rampart", () => {
         .WithUpgradesOnBaseForPlayer(1, [up(SHIELD_GEN, 1)])
         .WithCardInDeckForPlayer(1, MARINE)
         .WithCardInDeckForPlayer(1, MARINE)
-        .WithSpaceUnitForPlayer(2, BIG)
         .WithSpaceUnitForPlayer(2, BIG);
     }
 
@@ -270,7 +269,8 @@ describe("HMW_060 Vice Admiral Rampart", () => {
       await g.chooseYesAsync(1);
 
       await g.dispatchAsync(1, "pass-action", {});
-      await g.attackWithSpaceUnitAsync(2, 1);
+      g.state.player2.spaceArena[0].ready = true; // the same attacker again: BIG is unique
+      await g.attackWithSpaceUnitAsync(2, 0);
       await g.chooseBaseAsync(2, 1);
 
       expect(g.state.player1.base.damage).toBe(0);

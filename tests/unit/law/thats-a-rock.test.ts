@@ -95,7 +95,7 @@ describe("LAW_206 That's a Rock — discard reaction", () => {
     const g = handDiscardSetup();
     await g.playCardFromHandAsync(1, 0); // Black One
     await g.chooseYesAsync(1); // discard hand
-    await g.chooseOptionAsync(1, "Skip");
+    await g.chooseNoAsync(1); // "Skip" is the button's label, not an option
 
     expect(g.state.player2.groundArena[0].damage).toBe(0);
     expect(g.lastDispatchResponse?.resolutionNeeded).toBeUndefined();

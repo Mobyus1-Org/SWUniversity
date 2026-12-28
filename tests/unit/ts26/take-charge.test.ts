@@ -119,7 +119,7 @@ describe("TS26_60 Take Charge", () => {
       expect(xp(g.state.player1.groundArena[1])).toBe(0);
     });
 
-    it("caps at 3 even when more units are selected", async () => {
+    it("caps at 3: a larger selection is refused", async () => {
       const g = new GameTestAdapter();
       let b = base();
       for (let i = 0; i < 4; i++) b = b.WithGroundUnitForPlayer(1, Cards.units.sor.battlefieldMarine);
@@ -128,6 +128,10 @@ describe("TS26_60 Take Charge", () => {
       await g.playCardFromHandAsync(1, 0);
       await g.dispatchAsync(1, "choose-target", {
         targetPlayIds: g.state.player1.groundArena.map(u => u.playId),
+      });
+      expect(g.lastDispatchResponse?.invalidReason).toBe("Too many targets.");
+      await g.dispatchAsync(1, "choose-target", {
+        targetPlayIds: g.state.player1.groundArena.slice(0, 3).map(u => u.playId),
       });
 
       const total = g.state.player1.groundArena.reduce((s, u) => s + xp(u), 0);

@@ -181,7 +181,7 @@ describe("getResolutionActions", () => {
     expect((actions[0].dispatchData as { targetPlayIds: string[] }).targetPlayIds).toEqual([]);
   });
 
-  it("returns one dispatch per plot playId plus a pass-action", () => {
+  it("returns one dispatch per plot playId plus a decline", () => {
     const gs = new GameStateBuilder()
       .WithActivePlayer(1).WithGamePhase("ActionPhase")
       .MyBase("SOR_022", 0).MyLeader("SOR_014")
@@ -195,9 +195,9 @@ describe("getResolutionActions", () => {
 
     const actions = getResolutionActions(resolution, gs);
 
-    expect(actions).toHaveLength(3); // 2 targets + 1 pass
-    expect(actions.filter(a => a.dispatchType === "choose-target")).toHaveLength(2);
-    expect(actions.some(a => a.dispatchType === "pass-action")).toBe(true);
+    expect(actions).toHaveLength(3); // 2 targets + 1 decline
+    expect(actions.every(a => a.dispatchType === "choose-target")).toBe(true);
+    expect(actions.at(-1)?.dispatchData).toEqual({ targetPlayIds: [] });
   });
 
   it("returns one choose-player per player in fromPlayers", () => {

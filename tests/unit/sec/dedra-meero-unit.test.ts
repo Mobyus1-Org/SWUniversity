@@ -41,14 +41,14 @@ describe("SEC_087 Dedra Meero - With Verifiable Data", () => {
     g.loadNewState(
       base()
         .WithGroundUnitForPlayer(1, Cards.units.sec.dedraMeeroUnit)
-        .WithGroundUnitForPlayer(1, Cards.units.sec.dedraMeeroUnit)
         .Build(),
     );
 
     await g.attackWithGroundUnitAsync(1, 0);
     await g.chooseBaseAsync(1, 2);
     await g.dispatchAsync(2, "pass-action", {});
-    await g.attackWithGroundUnitAsync(1, 1);
+    g.state.player1.groundArena[0].ready = true; // the same attacker again: Dedra is unique
+    await g.attackWithGroundUnitAsync(1, 0);
     await g.chooseBaseAsync(1, 2);
 
     expect(spies(g)).toBe(2);

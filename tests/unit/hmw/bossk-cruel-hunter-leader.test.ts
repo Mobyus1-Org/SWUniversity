@@ -22,7 +22,7 @@ const CSF = Cards.units.sor.consularSecurityForce;        // 3/7 — survives 2 
 const WEAKNESS = Cards.units.token.weakness;
 const SHIELD = Cards.upgrades.token.shield;
 const EXPERIENCE = Cards.upgrades.token.experience;
-const NON_TOKEN = Cards.upgrades.sor.protector;
+const NON_TOKEN = Cards.upgrades.sor.resilient; // not Protector: it grants Sentinel
 const up = (cardId: string, owner: 1 | 2) => [GameStateBuilder.Upgrade(cardId, owner)];
 
 function setup(resources = 8) {

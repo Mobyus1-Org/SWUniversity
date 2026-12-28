@@ -22,7 +22,7 @@ describe("SEC_015 C-3PO (Human-Cyborg Relations)", () => {
     g.loadNewState(
       baseSetup()
         .WithGroundUnitForPlayer(1, Cards.units.sor.battlefieldMarine, false)          // an exhausted friendly unit (the condition)
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards)               // the target to exhaust (ready)
+        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards, true, 1)               // the target to exhaust (ready)
         .Build(),
     );
     const readyResBefore = g.state.player1.resources.filter(r => r.ready).length;
@@ -40,7 +40,7 @@ describe("SEC_015 C-3PO (Human-Cyborg Relations)", () => {
     g.loadNewState(
       baseSetup()
         .WithGroundUnitForPlayer(1, Cards.units.sor.battlefieldMarine)  // ready (not exhausted)
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards)
+        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards, true, 1)
         .Build(),
     );
 
@@ -59,7 +59,7 @@ describe("SEC_015 C-3PO (Human-Cyborg Relations)", () => {
         .MyLeader(Cards.leaders.sec.c3po, true, true) // deployed
         .WithGroundUnitForPlayer(1, Cards.leaders.sec.c3po)                     // the leader unit (attacker)
         .WithGroundUnitForPlayer(1, Cards.units.sor.battlefieldMarine, false) // another exhausted unit (condition)
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards)      // the target to exhaust
+        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards, true, 1)      // the target to exhaust
         .Build(),
     );
 

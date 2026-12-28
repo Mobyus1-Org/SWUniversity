@@ -8,7 +8,7 @@
  *   { withGameState?: GameState }
  *
  * Response body (200):
- *   { gameId: string }
+ *   { gameId: string; legalMoves: LegalMove[] }
  */
 
 import { randomUUID } from "crypto";
@@ -16,11 +16,14 @@ import type { NextApiRequest, NextApiResponse } from "next";
 
 import { methodNotAllowed } from "@/server/auth/http";
 import { setContext } from "@/server/engine/game-store";
+import { hydrateGame } from "@/server/engine/dispatch-listener";
+import { legalMoves } from "@/server/engine/legal-moves";
 import type { Game, GameState } from "@/lib/engine/game";
+import type { LegalMove } from "@/lib/engine/message-types";
 
 export default function handler(
   request: NextApiRequest,
-  response: NextApiResponse<{ gameId: string } | { error: string }>,
+  response: NextApiResponse<{ gameId: string; legalMoves: LegalMove[] } | { error: string }>,
 ) {
   if (request.method !== "POST") {
     return methodNotAllowed(response, "POST");
@@ -43,5 +46,9 @@ export default function handler(
 
   setContext(gameId, { game, pending: null });
 
-  return response.status(200).json({ gameId });
+  const loaded = structuredClone(game);
+  hydrateGame(loaded);
+  const state = loaded.currentGameState;
+
+  return response.status(200).json({ gameId, legalMoves: legalMoves(state, state.activePlayer) });
 }

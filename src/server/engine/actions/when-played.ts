@@ -1861,6 +1861,7 @@ export function resolveWhenPlayed(
       if (!pStateQueen.hand.some(c => CardType(c.cardId) === "Unit")) return null;
       return {
         type: "ability-option",
+        player: player,
         cardId: "ASH_132",
         sourcePlayId: playId,
         helperText: "Reveal a unit from your hand to deal 3 damage to a unit with the same cost?",
@@ -2292,6 +2293,7 @@ export function resolveWhenPlayed(
       if (readyFriendly.length === 0) return null;
       return {
         type: "ability-option",
+        player: player,
         cardId,
         sourcePlayId: playId,
         helperText: "Attack with a unit? Imperial units get +2/+0.",
@@ -2332,10 +2334,12 @@ export function resolveWhenPlayed(
       if (rebelPlayIds.length === 0) return null;
       return {
         type: "ability-target",
+        player: player,
         cardId,
         fromPlayIds: rebelPlayIds,
         continuation: {
           type: "ability-target",
+          player: player,
           cardId,
           fromPlayIds: rebelPlayIds,
           continuation: null,
@@ -2424,6 +2428,7 @@ export function resolveWhenPlayed(
     case "SOR_168": //Precision Fire "Attack with a unit. It gains Saboteur for this attack. If it's a Trooper, it also gets +2/+0 for this attack. (Ignore Sentinel and defeat the defender's Shields.)"
       return {
         type: "ability-target",
+        player: player,
         cardId,
         fromPlayIds: GetUnitsForPlayer(player, true).map((u) => u.playId),
         continuation: null,
@@ -2441,6 +2446,7 @@ export function resolveWhenPlayed(
     case "TWI_224": //Breaking In "Attack with a unit. It gets +2/+0 and gains Saboteur for this attack. (Ignore Sentinel and defeat the defender's Shields.)"
       return {
         type: "ability-target",
+        player: player,
         cardId,
         fromPlayIds: GetUnitsForPlayer(player, true).map((u) => u.playId),
         continuation: null,
@@ -2458,6 +2464,7 @@ export function resolveWhenPlayed(
     case "ASH_137": //Wipe Them Out "Attack with a unit. For this attack, you may deal its excess damage to another unit in the same arena."
       return {
         type: "ability-target",
+        player: player,
         cardId,
         fromPlayIds: GetUnitsForPlayer(player, true).map((u) => u.playId),
         continuation: null,
@@ -2469,6 +2476,7 @@ export function resolveWhenPlayed(
       if (vehiclePlayIds.length === 0) return null;
       return {
         type: "ability-target",
+        player: player,
         cardId,
         fromPlayIds: vehiclePlayIds,
         continuation: null,
@@ -2486,6 +2494,7 @@ export function resolveWhenPlayed(
       if (!playId && !player) return null;
       return {
         type: "ability-option",
+        player: player,
         cardId,
         sourcePlayId: playId,
         helperText: "Deal damage to a unit equal to the number of cards in your hand?",
@@ -2493,6 +2502,7 @@ export function resolveWhenPlayed(
         noLabel: "Skip",
         onYes: {
           type: "ability-target",
+          player: player,
           cardId,
           sourcePlayId: playId!,
           fromPlayIds: AllUnits().map(u => u.playId),
@@ -2507,6 +2517,7 @@ export function resolveWhenPlayed(
       if (allUnits102.length === 0) return null; // nothing to damage
       return {
         type: "ability-option",
+        player: player,
         cardId,
         sourcePlayId: playId,
         helperText: "Deal damage to a unit equal to the number of friendly space units?",
@@ -2514,6 +2525,7 @@ export function resolveWhenPlayed(
         noLabel: "Skip",
         onYes: {
           type: "ability-target",
+          player: player,
           cardId,
           sourcePlayId: playId,
           fromPlayIds: allUnits102.map(u => u.playId),
@@ -3986,6 +3998,7 @@ export function resolveWhenPlayed(
       if (allUnitsIsb.length === 0) return null;
       return {
         type: "ability-option",
+        player: player,
         cardId,
         sourcePlayId: playId,
         helperText: "Reveal an event from your hand to deal 1 damage to a unit?",
@@ -4016,6 +4029,7 @@ export function resolveWhenPlayed(
       if (!CanDisclose(player, ["Vigilance"])) return null;
       return {
         type: "ability-option",
+        player: player,
         cardId,
         sourcePlayId: playId,
         helperText: "Disclose Vigilance to draw a card?",
@@ -4050,6 +4064,7 @@ export function resolveWhenPlayed(
       if (!CanDisclose(player, ["Command"])) return null;
       return {
         type: "ability-option",
+        player: player,
         cardId,
         sourcePlayId: playId,
         helperText: "Disclose Command to give your next unit this phase Ambush?",
@@ -4224,6 +4239,7 @@ export function resolveWhenPlayed(
       if (!CanDisclose(player, ["Aggression"])) return null;
       return {
         type: "ability-option",
+        player: player,
         cardId,
         helperText: "Disclose Aggression to create another Spy token?",
         yesLabel: "Disclose",
@@ -4236,6 +4252,7 @@ export function resolveWhenPlayed(
       if (!CanDisclose(player, ["Aggression", "Aggression"])) return null;
       return {
         type: "ability-option",
+        player: player,
         cardId,
         helperText: "Disclose AggressionAggression to deal 5 damage to a unit?",
         yesLabel: "Disclose",
@@ -4352,6 +4369,7 @@ export function resolveWhenPlayed(
       if (!playId) return null;
       return {
         type: "ability-option",
+        player: player,
         cardId,
         sourcePlayId: playId,
         helperText: `Pay 2 resources to move ${CardTitle(cardId)} to the ground arena and give 2 Experience tokens?`,
@@ -5908,6 +5926,7 @@ export function resolveWhenPlayed(
       const allReadyUnits189 = [...GetUnitsForPlayer(1), ...GetUnitsForPlayer(2)].filter(u => u.ready);
       return {
         type: "ability-option",
+        player: player,
         cardId,
         sourcePlayId: playId,
         helperText: "Ready a resource (Yes) or exhaust a unit (No)?",
@@ -6726,6 +6745,7 @@ export function resolveWhenPlayed(
       if (readyFriendly240.length === 0) return null;
       return {
         type: "ability-option",
+        player: player,
         cardId,
         sourcePlayId: playId,
         helperText: "Attack with a unit? Rebel units get +2/+0.",
@@ -6748,6 +6768,7 @@ export function resolveWhenPlayed(
       if (!deckSearchCont193) return null;
       return {
         type: "ability-option",
+        player: player,
         cardId: "TWI_193",
         sourcePlayId: playId,
         helperText: "Discard a card from your hand to search the top 3 cards of your deck and draw a card?",

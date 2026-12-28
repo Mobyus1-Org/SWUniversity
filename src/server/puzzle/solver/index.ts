@@ -3,7 +3,7 @@ import { hydratePuzzleGame } from "@/server/puzzle/adapters/puzzle-runtime";
 import type { RawPuzzleGameState } from "@/server/puzzle/adapters/puzzle-runtime";
 import { processPuzzleDispatch } from "@/server/puzzle/puzzle-dispatch";
 import type { Game, GameState } from "@/lib/engine/game";
-import type { GameDispatch, ResolutionRequest } from "@/lib/engine/message-types";
+import type { GameDispatch, LegalMove, ResolutionRequest } from "@/lib/engine/message-types";
 import type { EngineContext } from "@/server/engine/pending-resolution";
 import { getTopLevelActions, getResolutionActions } from "./actions";
 import { formatStep } from "./format";
@@ -71,6 +71,8 @@ function dfs(
   deadline: number,
   depth: number,
   winCondition: PuzzleWinCondition,
+  /** The moves the last response listed, so they aren't worked out twice. */
+  moves?: LegalMove[],
 ): boolean {
   if (Date.now() > deadline) return false;
   if (depth > MAX_DISPATCHES) return false;
@@ -93,7 +95,7 @@ function dfs(
 
   const actions = resolution
     ? getResolutionActions(resolution, gs)
-    : getTopLevelActions(gs);
+    : getTopLevelActions(gs, moves);
 
   // NOTE: NeedsPlayer and NeedsTrigger resolutions are not yet implemented in the engine
   // (dispatch-listener.ts returns invalidAction for choose-player and choose-trigger).
@@ -127,6 +129,7 @@ function dfs(
         deadline,
         depth + 1,
         winCondition,
+        result.response.legalMoves,
       )
     ) {
       return true;

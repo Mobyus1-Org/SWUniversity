@@ -57,7 +57,7 @@ describe("ASH_205 Inspiring Veteran", () => {
     expect(advantageCount(g.state.player1.groundArena.find(u => u.playId === ids[1])!)).toBe(1);
   });
 
-  it("caps at 3 tokens even when more than 3 exhausted units are chosen", async () => {
+  it("caps at 3 tokens: a larger selection is refused", async () => {
     const g = new GameTestAdapter();
     g.loadNewState(
       base()
@@ -71,6 +71,8 @@ describe("ASH_205 Inspiring Veteran", () => {
 
     await g.playCardFromHandAsync(1, 0);
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: ids });
+    expect(g.lastDispatchResponse?.invalidReason).toBe("Too many targets.");
+    await g.dispatchAsync(1, "choose-target", { targetPlayIds: ids.slice(0, 3) });
 
     const rewarded = g.state.player2.groundArena.filter(u => advantageCount(u) > 0).length;
     expect(rewarded).toBe(3);

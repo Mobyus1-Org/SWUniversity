@@ -8,9 +8,6 @@ import { Cards } from "../../card-helpers";
 //
 // He has NO power (a "-" on the card), so he cannot attack usefully — the Action is the whole
 // card. Its cost is his own exhaust, which means it is once per readying and needs him ready.
-//
-// UI gate: a unit with an "Action [...]" needs its id in UNITS_WITH_ACTION_ABILITY or the button
-// never renders, and no engine test catches that.
 
 const GROGU = "SHD_196";
 const MARINE = Cards.units.sor.battlefieldMarine;

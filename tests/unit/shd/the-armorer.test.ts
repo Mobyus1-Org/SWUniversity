@@ -87,7 +87,7 @@ describe("SHD_047 The Armorer", () => {
     expect(shieldsOn(g.state.player1.groundArena.find(u => u.playId === self)!)).toBe(1);
   });
 
-  it("caps at three even when more are chosen", async () => {
+  it("caps at three: a larger selection is refused", async () => {
     const g = new GameTestAdapter();
     g.loadNewState(
       setup()
@@ -100,6 +100,8 @@ describe("SHD_047 The Armorer", () => {
     await g.playCardFromHandAsync(1, 0);
     const all = g.state.player1.groundArena.map(u => u.playId); // 4 Mandalorians
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: all });
+    expect(g.lastDispatchResponse?.invalidReason).toBe("Too many targets.");
+    await g.dispatchAsync(1, "choose-target", { targetPlayIds: all.slice(0, 3) });
 
     const shielded = g.state.player1.groundArena.filter(u => shieldsOn(u) > 0);
     expect(shielded).toHaveLength(3);

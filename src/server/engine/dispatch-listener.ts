@@ -1,3 +1,12 @@
+import { legalMoves } from "@/server/engine/legal-moves";
+import {
+  attackBlocker, baseActionBlocker, baseUpgradeActionBlocker, claimInitiativeBlocker, isLimitedActionBase,
+  LeaderEpicDeployCondition, leaderActionBlocker, leaderDeployBlocker, SPLASH_BASES, turnBlocker,
+  friendlyTokenPlayIds, unitAbilityId, unitActionBlocker,
+} from "@/server/engine/move-checks";
+import { validateAnswer } from "@/server/engine/validate-answer";
+import { attackPromptTargets, computeAttackTargets } from "@/server/engine/attack-targets";
+import { decisionOwner, indirectAssigner } from "@/server/engine/decision-owner";
 import { LiveBaseUpgrades, NameBlanked, NAMED_THIS_PHASE, UpgradeBlanked } from "@/server/engine/named-cards";
 import { repeatTokenCreation, takeJerjerrodRecord } from "@/server/engine/token-helpers";
 import { ACTED_THIS_PHASE, READY_TAX, SurvivesNoHp, UpgradeProtectedFromEnemies } from "@/server/engine/core-functions";
@@ -38,7 +47,6 @@ import {
 import { HasKeyword } from "@/server/engine/card-db/dictionaries";
 import { HasOverwhelm } from "@/server/engine/card-db/keyword-dictionaries.ts/overwhelm";
 import { HasSentinel } from "@/server/engine/card-db/keyword-dictionaries.ts/sentinel";
-import { HasHidden } from "@/server/engine/card-db/keyword-dictionaries.ts/hidden";
 import { CardKeywords, SharesKeyword } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
 import { VigilIncrease, AbilityDamageReplacement, SetDamageSources, VehicleUpgradeDestinations, UsableCreditTokens, mandatoryUnitTarget, ExhaustUnitByAbility, CheapUpgradeBounceOffer, EliteSquadOffer, QueueEliteSquadReaction, BaylanTargets, LOF_211_UNATTACKABLE, RecordIndirectDealt, RAZOR_CREST_DEFEAT_BATCH, RazorCrestActive, WhenDefeatedAbilitiesSuppressed, buildActOfAggressionBuff, optionalPayResource, GetAllUnits, ApplyDamagePrevention, CardIsLeader, DuplicateUniqueCopies, InPlayCopiesControlled, FindUpgradeByPlayId, IsLeaderUnit, CardsCanDisclose, CanDisclose, DealDamageToUnit, DrawCardForPlayer, GetGame, GetUnitsForPlayer, HasOnAttack, GetOtherPlayer, GetPlayer, SetGame, TraitContains, UnitAttackedThisPhase, UnitWasDefeatedThisPhase, UnitsDefeatedThisPhaseCount, CardWasPlayedThisPhase, GetUnitByPlayId, AllGroundUnits, AllSpaceUnits, PlayerHasUnitWithTraitInPlay, PlayerHasUnitWithAspectInPlay, CreateForceToken, UseTheForce, HasTheForce, GetLeaderForPlayer, HealBaseForPlayer, DiscardRandomCardFromHand, ResourceTopCardOfDeck, GiveStatModForPhase, GivePowerMod, GrantKeywordForPhase, buildCaptainRexSentinel, DistinctAspectCount, DistinctAspectsAmongUnits, CanDiscloseAnyOf, SEC_004_ASPECTS, UnitsNotSharingAspectWith, QueueJangoDamageReaction, AttackedThisPhasePlayIds, AllCaptives, QueueFriendlyDamagedSurvivesReactions, JABBA_USED_THIS_ROUND, QueueSelfDamagedSurvivesReaction, QueueLograyReaction, QueueHeavyDamageReaction, MarkUnitDamaged, GetHand, GiveHpMod, ReadyUnit, ReadyUnitByPlayId, MoveUpgradeDestinations, DefeatableUpgradePlayIds, RemoveResourcePreservingReady, DealDamageToBase, DamageIsUnpreventable, UnitsEnterPlayReady, EffectiveRestore, SWAP_TO_RAID, SWAP_TO_RESTORE, DrawCardsForPlayer, PlayerHasLost, buildMultiAttack, parseMultiAttack, MarkPlayerLost, QueueMigsMayfeldReaction, UnitRemainingHp, DefeatableNonLeaderUnitsAtOrBelowHp, DiscardFromTopOfDeck, DiscardCardFromDeck, FriendlyTokenCardIds, buildHanDamage, buildHanCreditCount, MaulCanEmpower, buildMaulChoice, RevealFromHand, PlayedFromResources, FriendlyUnitsEnteredPlayThisPhase, OtherFriendlyUnitsThatEnteredPlayThisPhase, NumberOfUnitsInArena, EnemyNonLeadersThatAttackedBase, GrantPlayFromDiscardThisPhase, UpgradesYouControl, FriendlyUnitsAloneInArena, HealUnit, buildInvisibleHandOffer, buildBadFeelingShield, buildLeiaDrawAndReturn, UnitArenaOf, MoveUnitToArena, SuppressTraitForPlayer, AmbushMayAttackBases, UpgradeLeavesPlay, BaseUpgradeHolder, BaseUpgradeDefeatReplacer, RemoveUpgradeFromBase, CanUnitReady, BASE_NEXT_HIT_PREVENTED } from "@/server/engine/core-functions";
 import { Unit, ProjectsEnemyStatAura } from "@/server/engine/unit";
@@ -64,7 +72,7 @@ import type {
   ResolutionRequest,
   UseAbilityDispatchData,
 } from "@/lib/engine/message-types";
-import { NEXT_UNDERWORLD_DISCOUNT, aspectPenalty, KyloUpgradeFromDiscardOffer, VALUED_NEXT_UNIT_DISCOUNTS, NEXT_RESISTANCE_DISCOUNT, FriendlyDamageDiscountRange, DefeatedThisPhaseDiscardUnitsAtDiscount, ArmNextEventDiscount, NEXT_EVENT_DISCOUNT, ArmNextCardDiscount, NEXT_CARD_DISCOUNT, CardIsPlayable, PlayableUnitHandIndices, discountedPlayCost, JumpToLightspeedMarkerIndex, JUMP_TO_LIGHTSPEED_FREE, effectiveSmuggleCost, spendableFor, playCost, palpatinesReturnCost, pilotPlayCost, uncoveredAspects, regionalGovernorBlocks, onlyHopeCost, omegaWaivesAspectPenalty, HostDependentUpgradeCost, DiscardPlayPermission, DiscardPlayCost, costIgnoringAspectPenalties, ResourceDefeatDiscount, ResourceDefeatRange } from "@/server/engine/card-playability";
+import { NEXT_UNDERWORLD_DISCOUNT, aspectPenalty, KyloUpgradeFromDiscardOffer, VALUED_NEXT_UNIT_DISCOUNTS, NEXT_RESISTANCE_DISCOUNT, FriendlyDamageDiscountRange, DefeatedThisPhaseDiscardUnitsAtDiscount, ArmNextEventDiscount, NEXT_EVENT_DISCOUNT, ArmNextCardDiscount, NEXT_CARD_DISCOUNT, CardIsPlayable, PlayableUnitHandIndices, discountedPlayCost, JumpToLightspeedMarkerIndex, JUMP_TO_LIGHTSPEED_FREE, effectiveSmuggleCost, spendableFor, playCost, palpatinesReturnCost, pilotPlayCost, uncoveredAspects, regionalGovernorBlocks, onlyHopeCost, omegaWaivesAspectPenalty, HostDependentUpgradeCost, DiscardPlayPermission, DiscardPlayCost, costIgnoringAspectPenalties, ResourceDefeatDiscount, ResourceDefeatRange, playHandBlocker, playDiscardBlocker, smuggleBlocker } from "@/server/engine/card-playability";
 import type { Game, GameState } from "@/lib/engine/game";
 import type { Zones, CardInPlay, CurrentEffect, DiscardedCard, PlayerId, Unit as UnitInterface } from "@/lib/engine/core-models";
 import type { DealtHeavyDamageContext } from "@/lib/engine/trigger-types";
@@ -124,7 +132,7 @@ import { HasSaboteur } from "@/server/engine/card-db/keyword-dictionaries.ts/sab
 import { HasShielded } from "@/server/engine/card-db/keyword-dictionaries.ts/shielded";
 import { HasAmbush } from "@/server/engine/card-db/keyword-dictionaries.ts/ambush";
 import { AttackAbilityCardIds, HasSupport, SupportGrantEffectCardId } from "@/server/engine/card-db/keyword-dictionaries.ts/support";
-import { ActionAbilities, KrennicPlayableHandIndices, ActionAbilityCost, ActionAbilityExhausts, ActionAbilityCardId, WeakerThanAFriendlyUnitPlayIds, UpgradeHostsOwnAction, UpgradeActionAvailable, BactaTankTargets, HEAVY_ION_CANNON_USED, UpgradeGrantsHostAction, ArmorerResourceUpgrades, ArmorerAttachTargets, ArmorerFriendlyAttachTargets, OshaResourceVillainyUnits, FriendlyHeroismUnitDefeatedThisPhase, MazKanataPlayableHandIndices, MAZ_KANATA_DISCOUNT } from "@/server/engine/actions/action-ability";
+import { KrennicPlayableHandIndices, ActionAbilityCost, ActionAbilityExhausts, WeakerThanAFriendlyUnitPlayIds, UpgradeHostsOwnAction, BactaTankTargets, HEAVY_ION_CANNON_USED, ArmorerResourceUpgrades, ArmorerAttachTargets, ArmorerFriendlyAttachTargets, OshaResourceVillainyUnits, FriendlyHeroismUnitDefeatedThisPhase, MazKanataPlayableHandIndices, MAZ_KANATA_DISCOUNT } from "@/server/engine/actions/action-ability";
 import { ExploitAmount } from "@/server/engine/card-db/keyword-dictionaries.ts/exploit";
 import { PilotingCost } from "@/server/engine/card-db/keyword-dictionaries.ts/piloting";
 import { IsTokenUpgrade, PilotingEligibleVehicles, PilotlessVehiclePlayIds, IsPilotUpgrade } from "@/server/engine/card-db/upgrade-attach-restrictions";
@@ -138,7 +146,7 @@ import { QueueUnitEnteredPlayReaction, AfterNonCombatUnitDamage, buildJarJarDama
 import { SHIELD_TOKEN, CreateBeast, GiveTokenUpgrade, RecordEnteredPlay, PlayerGaveTokenUpgradeThisPhase, GiveWeaknessToken, UnitsWithoutWeaknessToken, WEAKNESS_TOKEN } from "@/server/engine/token-helpers";
 import { CreateSpy, CreateCreditToken, CreateCloneTrooper, CreateBattleDroid, CreateTieFighter, CreateXWing, CreateMandalorianToken, DefeatAdvantageTokensAfterCombat, GiveAdvantageTokens, GiveExperienceTokens, DefeatCreditTokens } from "@/server/engine/token-helpers";
 import { UpgradeHpOf, UpgradePowerOf } from "@/server/engine/card-db/upgrade-stats";
-import { DamageProtectors, DamagePreventionArmed, ArmAmidalaPrevention, type DamageProtector, InitiativePlayer, MarkCardDrawn, CardsDrawnThisPhase, UnitImmuneToEnemyCapture, UnitImmuneToEnemyBounce, UnitImmuneToEnemyDefeat, PlayerAssignsOwnIndirectDamage, UnitAssignsOwnIndirectDamage, buildIndirectDamage, LeaderAbilitiesIgnored, CanUnitAttack, DefeatResource, optionalTarget, searchDeck, AllUnits, FriendlyLeaderUnitCount, FriendlyLeaderUnits, QueueWhenDrawnTrigger, QueueOpponentDrewReaction, QueueWhenDiscardedTrigger, repeatTargetPrompt, repeatOptionalTargetPrompt, LeaderHasUnitSide, LeaderSideTitle, LeaderSideAspects, UnitWithAspectWasDefeatedThisPhase, CardWithAspectWasPlayedThisPhase, PlayerControlsCardWithTitle, mandatoryTarget, SpendMandoShield, ArenasWhereYouControlTheMostUnits, FriendlyUnitsWithTrait, ReadyUnitThenDealDamage, DefeatableNonLeadersWithPowerAtMost, ReadyableUnitsWithPowerAtMost, UpgradesOnEnemyUnits, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, DistinctCostsInDiscard, QueueCombatDamageSurvivesReactions, MALEVOLENCE_NO_ATTACK , KEYWORDS_REMOVED } from "@/server/engine/core-functions";
+import { DamageProtectors, DamagePreventionArmed, ArmAmidalaPrevention, type DamageProtector, InitiativePlayer, MarkCardDrawn, CardsDrawnThisPhase, UnitImmuneToEnemyCapture, UnitImmuneToEnemyBounce, UnitImmuneToEnemyDefeat, buildIndirectDamage, LeaderAbilitiesIgnored, CanUnitAttack, DefeatResource, optionalTarget, searchDeck, AllUnits, FriendlyLeaderUnitCount, FriendlyLeaderUnits, QueueWhenDrawnTrigger, QueueOpponentDrewReaction, QueueWhenDiscardedTrigger, repeatTargetPrompt, repeatOptionalTargetPrompt, LeaderSideTitle, LeaderSideAspects, UnitWithAspectWasDefeatedThisPhase, CardWithAspectWasPlayedThisPhase, PlayerControlsCardWithTitle, mandatoryTarget, SpendMandoShield, ArenasWhereYouControlTheMostUnits, FriendlyUnitsWithTrait, ReadyUnitThenDealDamage, DefeatableNonLeadersWithPowerAtMost, ReadyableUnitsWithPowerAtMost, UpgradesOnEnemyUnits, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, DistinctCostsInDiscard, QueueCombatDamageSurvivesReactions, MALEVOLENCE_NO_ATTACK , KEYWORDS_REMOVED } from "@/server/engine/core-functions";
 
 // ---------------------------------------------------------------------------
 // Helpers: hydration (plain objects → Unit class instances)
@@ -1362,21 +1370,6 @@ function sweepDeadUnits(gs: GameState, log: string[], continuation: PendingResol
 // Helpers: resources & cost
 // ---------------------------------------------------------------------------
 
-/**
- * The 8 common LAW "splash" bases — "Epic Action: Play a card from your hand, ignoring 1 of its
- * Vigilance, Command, Aggression, or Cunning aspect penalties."
- */
-const SPLASH_BASES = new Set([
-  "LAW_020", //Daimyo's Palace
-  "LAW_021", //Coaxium Mine
-  "LAW_022", //Aldhani Garrison
-  "LAW_024", //Imperial Command Complex
-  "LAW_025", //Contested Caverns
-  "LAW_027", //Stygeon Spire
-  "LAW_028", //Canto Bight
-  "LAW_030", //Partisan Hideout
-]);
-
 /** The four non-side aspects. Heroism/Villainy penalties can never be splashed away. */
 const SPLASHABLE_ASPECTS = ["Vigilance", "Command", "Aggression", "Cunning"];
 
@@ -1989,16 +1982,10 @@ function playFromDiscard(
   const card = pState.discard[idx];
   const fromOwnerPile = pState !== GetPlayer(game, player);
 
-  const permission = DiscardPlayPermission(game, player, playId);
-  if (regionalGovernorBlocks(game, player, card.cardId))
-    return { response: invalidResponse(`${CardTitle(card.cardId)} can't be played.`), pending: null, stateChanged: false };
-  if (!permission) {
-    return { response: invalidResponse(`${CardTitle(card.cardId)}: its condition is not met.`), pending: null, stateChanged: false };
-  }
+  const blocked = playDiscardBlocker(game, player, playId);
+  if (blocked) return { response: invalidResponse(blocked), pending: null, stateChanged: false };
+  const permission = DiscardPlayPermission(game, player, playId)!;
   const cost = DiscardPlayCost(game, player, card.cardId, permission);
-  if (spendableFor(game, player) < cost) {
-    return { response: invalidResponse(`Not enough resources to play ${CardTitle(card.cardId)}.`), pending: null, stateChanged: false };
-  }
 
   if (cost > 0) payResources(game, player, cost, log, card.cardId);
   pState.discard.splice(idx, 1);
@@ -2343,12 +2330,8 @@ function activateBaseUpgradeAction(
     const upgrade = (base.upgrades ?? []).find(u => u.playId === playId);
     if (!upgrade) continue;
     if (!UpgradeHostsOwnAction(upgrade.cardId)) return null;
-    if (upgrade.controller !== player) {
-      return { response: invalidResponse("That upgrade is not yours."), pending: null, stateChanged: false };
-    }
-    if (!UpgradeActionAvailable(upgrade.cardId, player, upgrade.playId)) {
-      return { response: invalidResponse(`${CardTitle(upgrade.cardId)} can't be used right now.`), pending: null, stateChanged: false };
-    }
+    const blocked = baseUpgradeActionBlocker(game, player, playId);
+    if (blocked) return { response: invalidResponse(blocked), pending: null, stateChanged: false };
 
     const pending = payBaseUpgradeActionCost(game, log, player, upgrade);
     if (pending) {
@@ -3355,6 +3338,7 @@ function processSingleTrigger(trigger: TriggerEntry, game: GameState, log: strin
     if (unitPlayIds.length === 0 && !base053) return null; // nothing to hit — fizzle
     return {
       type: "ability-option",
+      player: unit.controller,
       cardId: trigger.cardId,
       helperText: `${CardTitle(trigger.cardId)} has Ambush — attack immediately?`,
       yesLabel: "Attack",
@@ -4213,6 +4197,7 @@ function processSingleTrigger(trigger: TriggerEntry, game: GameState, log: strin
         if (friendlyPlayIds.length === 0) return null;
         return {
           type: "ability-option",
+          player: trigger.fromPlayer,
           cardId: "SHD_008",
           helperText: "Exhaust Boba Fett — give a friendly unit +1/+0 for this phase?",
           yesLabel: "Exhaust",
@@ -4585,6 +4570,7 @@ function defeatUnit(
     if (eligible.length > 0) {
       return {
         type: "ability-option",
+        player: unit.controller,
         cardId: "JTL_049",
         sourcePlayId: unit.playId,
         helperText: "Attach L3-37 as an upgrade to a friendly Vehicle without a Pilot instead of being defeated?",
@@ -4906,65 +4892,6 @@ function boardWipeDefeat(
 }
 
 /**
- * Units that PRINT "this unit can't attack bases". Kept separate from the granted effects below
- * because a printed restriction has no moment at which to attach one: a unit placed straight onto
- * the board by a puzzle never runs the play-a-card path, and would otherwise be free to attack
- * bases with nothing to catch it.
- */
-function UnitPrintsCantAttackBases(cardId: string): boolean {
-  switch (cardId) {
-    case "ASH_034": // Wicket — Yub Nub!
-      return true;
-    default:
-      return false;
-  }
-}
-
-/**
- * True while this unit cannot attack bases, whether printed on it or granted. Granted effects are
- * registered by convention as a `<cardId>_no_base` current effect on the attacker — JTL_206 Fly
- * Casual (for the phase), LOF_124 Niman Strike (for the attack).
- */
-function UnitCantAttackBases(game: GameState, attackerPlayId: string, attackerCardId?: string): boolean {
-  if (attackerCardId !== undefined && UnitPrintsCantAttackBases(attackerCardId)) {
-    // A printed restriction is an ability, so it goes away with the unit's abilities.
-    const unit = GetUnitByPlayId(game, attackerPlayId);
-    if (!unit || !Unit.FromInterface(unit).LostAbilities()) return true;
-  }
-  return game.currentEffects.some(
-    e => e.cardId.endsWith("_no_base") && e.targetPlayId === attackerPlayId,
-  );
-}
-
-/**
- * Whether an enemy unit may be chosen as an attack target at all, before Sentinel narrows the
- * list. Shared by the same-arena and the cross-arena (Strafing Gunship, Red Leader) branches so a
- * "can't be attacked" rule can never be skipped by attacking from the other arena.
- *   - Hidden: units that entered play this phase (not rescued ones) — unless they have Sentinel.
- *   - SOR_142 Explosives Artist: while 3+ distinct aspects among other friendly units.
- *   - ASH_035 Tatooine Repulsor Train: while its controller has 2+ exhausted units (itself included).
- * Every one of them is overridden by the unit having Sentinel.
- */
-function unitCanBeAttacked(game: GameState, u: Unit, enteredThisPhase: Set<string>): boolean {
-  // LOF_211 Dooku — "can't be attacked for this phase" outranks even Sentinel.
-  if (game.currentEffects.some(e => e.cardId === LOF_211_UNATTACKABLE && e.targetPlayId === u.playId)) return false;
-  // TWI_195 Sabine Wren — "While this unit is exhausted, she can't be attacked."
-  if (u.cardId === "TWI_195" && !u.ready && !Unit.FromInterface(u).LostAbilities()) return false;
-  // SEC_135 Muckraker Crab Droid — "While this unit is ready, it can't be attacked."
-  if (u.cardId === "SEC_135" && u.ready && !Unit.FromInterface(u).LostAbilities()) return false;
-  if (HasSentinel(u.cardId, u.playId, u.controller)) return true;
-  if (HasHidden(u.cardId, u.playId, u.controller) && enteredThisPhase.has(u.playId)) return false;
-  if (Unit.FromInterface(u).LostAbilities()) return true;
-  const friends = [...GetPlayer(game, u.controller).groundArena, ...GetPlayer(game, u.controller).spaceArena];
-  if (u.cardId === "SOR_142") {
-    const otherFriendlyAspects = new Set(friends.filter(f => f.playId !== u.playId).flatMap(f => CardAspects(f.cardId)));
-    if (otherFriendlyAspects.size >= 3) return false;
-  }
-  if (u.cardId === "ASH_035" && friends.filter(f => !f.ready).length >= 2) return false;
-  return true;
-}
-
-/**
  * SEC_103 Mon Mothma — the next "attack with another unit" pick: a friendly unit other than Mon that has not
  * attacked through her yet, can attack, and has an enemy UNIT to attack (bases are off limits). Exhausted
  * units qualify. Null-safe: with nobody left it hands back `continuation`.
@@ -4975,68 +4902,6 @@ function monMothmaNextAttack(game: GameState, player: PlayerId, monPlayId: strin
     && computeAttackTargets(game, u as Unit).unitPlayIds.length > 0);
   if (eligible.length === 0) return continuation;
   return optionalTarget("SEC_103", player, eligible.map(u => u.playId), "Attack with another unit (even exhausted; not a base)?", { yesLabel: "Attack", noLabel: "Done", sourcePlayId: monPlayId, continuation });
-}
-
-function computeAttackTargets(
-  game: GameState,
-  attacker: Unit,
-  /**
-   * An ability source the attacker is ABOUT to gain but hasn't yet — used when offering Support:
-   * eligibility is computed before the grant exists, and the supporter may be what gives the unit
-   * a legal target at all (ASH_037 Red Leader's "may attack units in either arena").
-   */
-  pendingAbilityCardId?: string,
-): { unitPlayIds: string[]; includesBase: boolean } {
-  const inGround =
-    game.player1.groundArena.some(u => u.playId === attacker.playId) ||
-    game.player2.groundArena.some(u => u.playId === attacker.playId);
-  const arena = inGround ? "Ground" : "Space";
-  const defenderPlayer = GetOtherPlayer(attacker.controller);
-  const p = GetPlayer(game, defenderPlayer);
-  const opposing = (arena === "Ground" ? p.groundArena : p.spaceArena) as Unit[];
-
-  // Hidden: exclude units played/deployed/created this phase. Rescued units (returned-to-play)
-  // do not regain Hidden protection — only the original play/deploy/create triggers it.
-  const enteredThisPhase = new Set(
-    game.roundState.cardsEnteredPlayThisPhase
-      .filter(e => e.reason !== "returned-to-play")
-      .map(e => e.playId)
-  );
-  const visible = opposing.filter(u => unitCanBeAttacked(game, u, enteredThisPhase));
-
-  // Attackers that reach outside their own arena. Strafing Gunship (SOR_212) is a space unit that
-  // can also hit enemy ground units; Red Leader (ASH_037) "may attack units in either arena", and
-  // Support can hand that reach to a unit in either arena — hence the ability-source scan.
-  const otherArena = (arena === "Ground" ? p.spaceArena : p.groundArena) as Unit[];
-  const abilitySources = [
-    ...AttackAbilityCardIds(Unit.FromInterface(attacker)),
-    ...(pendingAbilityCardId ? [pendingAbilityCardId] : []),
-  ];
-  const reachesOtherArena =
-    (attacker.cardId === "SOR_212" && arena === "Space" && !Unit.FromInterface(attacker).LostAbilities())
-    || (attacker.cardId === "JTL_259" && arena === "Ground" && !Unit.FromInterface(attacker).LostAbilities()) // Retrofitted Airspeeder
-    || abilitySources.includes("ASH_037");
-
-  let finalVisible = visible;
-  if (reachesOtherArena) {
-    const visibleOther = otherArena.filter(u => unitCanBeAttacked(game, u, enteredThisPhase));
-    finalVisible = [...visible, ...visibleOther];
-  }
-
-  const sentinels = finalVisible.filter((u) => {
-    try {
-      return HasSentinel(u.cardId, u.playId, u.controller);
-    } catch {
-      return false;
-    }
-  });
-
-  if (sentinels.length > 0 && !HasSaboteur(attacker.cardId, attacker.playId, attacker.controller)) {
-    return { unitPlayIds: sentinels.map((u) => u.playId), includesBase: false };
-  }
-  const entrenchedUnit = attacker.upgrades.some(u => u.cardId === "SOR_072");
-  const cantAttackBase = UnitCantAttackBases(game, attacker.playId, attacker.cardId);
-  return { unitPlayIds: finalVisible.map((u) => u.playId), includesBase: !entrenchedUnit && !cantAttackBase };
 }
 
 // ---------------------------------------------------------------------------
@@ -6669,6 +6534,7 @@ function innateWhenAttackEnds(
       game.currentEffects.push({ cardId: "SOR_088_excess", duration: "Phase", affectedPlayer: attacker.controller, value: excessDamage });
       return {
         type: "ability-option",
+        player: attacker.controller,
         cardId: attacker.cardId,
         helperText: `Deal ${excessDamage} excess damage to an enemy ground unit?`,
         yesLabel: `Deal ${excessDamage}`,
@@ -6730,12 +6596,14 @@ function innateWhenAttackEnds(
       if (rebelUnits.length === 0) return continuation;
       return {
         type: "ability-option",
+        player: attacker.controller,
         cardId: "SOR_009",
         helperText: "Attack with another Rebel unit?",
         yesLabel: "Attack",
         noLabel: "Skip",
         onYes: {
           type: "ability-target",
+          player: attacker.controller,
           cardId: "SOR_009",
           fromPlayIds: rebelUnits.map(u => u.playId),
           continuation,
@@ -6792,6 +6660,11 @@ function resolutionResponse(resolution: ResolutionRequest): DispatchResponse {
 // ---------------------------------------------------------------------------
 
 function pendingToResolution(pending: PendingResolution, game: GameState): ResolutionRequest {
+  const request = buildResolutionRequest(pending, game);
+  return { ...request, player: decisionOwner(pending, game) };
+}
+
+function buildResolutionRequest(pending: PendingResolution, game: GameState): ResolutionRequest {
   // A queued multi-attack pick is stale by the time it surfaces: it was built while the PREVIOUS
   // attack was still pending, so its list still contains the unit that has since attacked (and may
   // list units that have since died). Rebuild it against the live board here — the one place every
@@ -6805,9 +6678,7 @@ function pendingToResolution(pending: PendingResolution, game: GameState): Resol
     case "attack-target": {
       const attacker = GetUnitByPlayId(game, pending.attackerPlayId);
       if (!attacker) return { type: "Target" } satisfies NeedsTarget;
-      const { unitPlayIds, includesBase } = computeAttackTargets(game, attacker);
-      const allowBase = includesBase && pending.source !== "SOR_110"
-        && (pending.source !== "ambush" || AmbushMayAttackBases(attacker.controller));
+      const { unitPlayIds, includesBase: allowBase } = attackPromptTargets(game, pending);
       // A unit can only attack the ENEMY base, never its own — restrict the base target so the UI
       // doesn't offer both. ("A base" ability targets leave baseTargetPlayers undefined = either.)
       const enemyOfAttacker: PlayerId = attacker.controller === 1 ? 2 : 1;
@@ -6942,6 +6813,8 @@ function pendingToResolution(pending: PendingResolution, game: GameState): Resol
         fromPlayIds: pending.fromPlayIds.length > 0 ? pending.fromPlayIds : undefined,
         maxTargets: pending.exploitAmount,
         needsMultiple: pending.exploitAmount > 1,
+        // Exploit is "up to": naming no unit is always an answer, even with none to name.
+        optional: true,
       } satisfies NeedsTarget;
     case "piloting-option":
       return {
@@ -7010,6 +6883,8 @@ function pendingToResolution(pending: PendingResolution, game: GameState): Resol
         fromPlayIds: pending.eligiblePlayIds,
         maxTargets: pending.maxCount,
         needsMultiple: pending.maxCount > 1,
+        // "For each upgrade …, give an Experience token to a friendly unit": one unit may take several.
+        ...(pending.cardId === "SHD_039" && { allowRepeats: true }),
       } satisfies NeedsTarget;
     case "spread-damage":
       return {
@@ -7052,15 +6927,7 @@ function pendingToResolution(pending: PendingResolution, game: GameState): Resol
         // unassignable — and with too little unit HP to soak the total, unconfirmable.
         eligiblePlayIds: [...pending.eligibleUnitPlayIds, `player${pending.targetPlayer}.base`],
         includesBase: true,
-        // The victim assigns indirect damage — unless the dealer overrides that, either
-        // player-wide (JTL_143 Devastator) or for one unit (JTL_171 Targeting Computer). Neither
-        // applies to damage a player aims at themselves; there is nothing to take over.
-        assigningPlayer:
-          pending.targetPlayer !== pending.sourcePlayer
-          && (PlayerAssignsOwnIndirectDamage(pending.sourcePlayer)
-              || UnitAssignsOwnIndirectDamage(pending.sourcePlayId, pending.sourcePlayer))
-            ? pending.sourcePlayer
-            : pending.targetPlayer,
+        assigningPlayer: indirectAssigner(pending),
       } satisfies NeedsSpreadDamage;
     case "on-attack-order":
       return {
@@ -8760,8 +8627,8 @@ function playCardFromHand(
   if (idx === -1)
     return { response: invalidResponse(`Card ${cardId} not found in Player ${player}'s hand.`), pending: null, stateChanged: false };
 
-  if (regionalGovernorBlocks(game, player, cardId))
-    return { response: invalidResponse(`Regional Governor prevents playing ${CardTitle(cardId) ?? cardId}.`), pending: null, stateChanged: false };
+  const blocked = playHandBlocker(game, player, cardId, costDelta);
+  if (blocked) return { response: invalidResponse(blocked), pending: null, stateChanged: false };
 
   const fullCost = Math.max(0, playCost(game, player, cardId) - costDelta);
   const exploitAmt = ExploitAmount(cardId, "hand", player, true); // report mode: peek without consuming
@@ -9118,21 +8985,11 @@ function performSmugglePlay(
   if (!resource)
     return { response: invalidResponse(`Resource ${playId} not found for player ${player}.`), pending: null, stateChanged: false };
 
-  const baseCost = effectiveSmuggleCost(game, player, resource);
-  if (baseCost === null)
-    return { response: invalidResponse(`Resource ${playId} (${resource.cardId}) cannot be Smuggled.`), pending: null, stateChanged: false };
-  const cost = Math.max(0, baseCost - discount);
-
-  const readyCount = spendableFor(game, player);
-  if (readyCount < cost)
-    return { response: invalidResponse(`Player ${player} cannot afford Smuggle cost of ${cost}.`), pending: null, stateChanged: false };
-  // SHD_036 First Light — "deal 4 damage to a friendly unit" is part of its Smuggle cost.
-  if (resource.cardId === "SHD_036" && GetUnitsForPlayer(player).length === 0)
-    return { response: invalidResponse(`${CardTitle("SHD_036")} needs a friendly unit to damage.`), pending: null, stateChanged: false };
+  const blocked = smuggleBlocker(game, player, playId, discount);
+  if (blocked) return { response: invalidResponse(blocked), pending: null, stateChanged: false };
 
   const { cardId } = resource;
-  if (regionalGovernorBlocks(game, player, cardId))
-    return { response: invalidResponse(`${CardTitle(cardId)} can't be played.`), pending: null, stateChanged: false };
+  const cost = Math.max(0, effectiveSmuggleCost(game, player, resource)! - discount);
   const wasReady = resource.ready;
 
   const idx = p.resources.findIndex(r => r.playId === playId);
@@ -9198,15 +9055,9 @@ function handleInitiateAttack(
   const { playId } = dispatch.dispatchData as InitiateAttackDispatchData;
   const player = dispatch.fromPlayer;
 
-  const attacker = GetUnitByPlayId(game, playId);
-  if (!attacker)
-    return { response: invalidResponse(`No unit with playId ${playId}.`), pending: null, stateChanged: false };
-  if (attacker.controller !== player)
-    return { response: invalidResponse(`Unit ${playId} is not controlled by Player ${player}.`), pending: null, stateChanged: false };
-  if (!attacker.ready)
-    return { response: invalidResponse(`Unit ${playId} is exhausted.`), pending: null, stateChanged: false };
-  if (!CanUnitAttack(attacker))
-    return { response: invalidResponse(`${CardTitle(attacker.cardId)} can't attack.`), pending: null, stateChanged: false };
+  const blocked = attackBlocker(game, player, playId);
+  if (blocked) return { response: invalidResponse(blocked), pending: null, stateChanged: false };
+  const attacker = GetUnitByPlayId(game, playId)!;
 
   if (HasOnAttack(attacker.cardId, attacker.controller, attacker.playId)) {
     game.triggerBag.push({ triggerType: "on-attack", cardId: attacker.cardId, fromPlayer: player });
@@ -9218,16 +9069,8 @@ function handleInitiateAttack(
     attackerPlayId: playId,
     source: "normal-attack",
   };
-  const { unitPlayIds, includesBase } = computeAttackTargets(game, attacker);
-  // A unit can only attack the ENEMY base — restrict the base target so the UI doesn't offer both.
-  const enemyOfAttacker: PlayerId = attacker.controller === 1 ? 2 : 1;
   return {
-    response: resolutionResponse({
-      type: "Target",
-      fromPlayIds: unitPlayIds.length > 0 ? unitPlayIds : undefined,
-      fromZones: includesBase ? ["Base"] : undefined,
-      baseTargetPlayers: includesBase ? [enemyOfAttacker] : undefined,
-    }),
+    response: resolutionResponse(pendingToResolution(attackPending, game)),
     pending: attackPending,
     stateChanged: false,
   };
@@ -9258,17 +9101,9 @@ function handleUseAbility(
     }
 
     // Use leader ability
-    if (!leader.ready)
-      return { response: invalidResponse("Leader is exhausted."), pending: null, stateChanged: false };
-
-    const abilities = ActionAbilities(leader.cardId, player);
-    if (!abilities.includes(leader.cardId))
-      return { response: invalidResponse("Leader has no available ability."), pending: null, stateChanged: false };
-
+    const blocked = leaderActionBlocker(game, player);
+    if (blocked) return { response: invalidResponse(blocked), pending: null, stateChanged: false };
     const abilityCost = ActionAbilityCost(leader.cardId);
-    const readyResources = spendableFor(game, player);
-    if (readyResources < abilityCost)
-      return { response: invalidResponse("Not enough resources to use leader ability."), pending: null, stateChanged: false };
 
     leader.ready = false;
     payResources(game, player, abilityCost, log, leader.cardId);
@@ -9293,31 +9128,11 @@ function handleUseAbility(
       if (fromDiscard) return fromDiscard;
       return { response: invalidResponse(`No unit with playId ${data.playId}.`), pending: null, stateChanged: false };
     }
-    // LAW_156 may be used by any player, TS26_15 only by its controller's opponents.
-    if (unit.controller !== player && unit.cardId !== "LAW_156" && unit.cardId !== "TS26_15")
-      return { response: invalidResponse(`Unit ${data.playId} is not controlled by Player ${player}.`), pending: null, stateChanged: false };
-    const unitAbilities = ActionAbilities(unit.cardId, player, data.playId);
-    // A unit with more than one Action gets suffixed ability ids (`SHD_087-1`); the client names
-    // the one it wants in data.cardId. Single-Action units keep sending the bare cardId.
-    // An upgrade can grant its host an Action ("Attached unit gains: …"), in which case the
-    // ability id is the UPGRADE's cardId and will never match the unit's.
-    const grantedByUpgrade = data.cardId
-      && unit.upgrades.some(u => u.cardId === data.cardId)
-      && UpgradeGrantsHostAction(data.cardId);
-    const abilityId = grantedByUpgrade || data.cardId === "TWI_047"
-      ? data.cardId!
-      : (data.cardId && ActionAbilityCardId(data.cardId) === unit.cardId ? data.cardId : unit.cardId);
+    const abilityId = unitAbilityId(unit, data.cardId);
+    const blocked = unitActionBlocker(game, player, data.playId, abilityId);
+    if (blocked) return { response: invalidResponse(blocked), pending: null, stateChanged: false };
     const abilityExhausts = ActionAbilityExhausts(abilityId);
-    // Only an Action that costs "[Exhaust]" requires a ready unit; one without it (Crosshair's
-    // resource-only Action) is usable regardless.
-    if (abilityExhausts && !unit.ready)
-      return { response: invalidResponse(`${CardTitle(unit.cardId)} is exhausted.`), pending: null, stateChanged: false };
-    if (!unitAbilities.includes(abilityId))
-      return { response: invalidResponse(`${CardTitle(unit.cardId)} has no available action ability.`), pending: null, stateChanged: false };
     const unitAbilityCost = ActionAbilityCost(abilityId);
-    const readyResourceCount = spendableFor(game, player);
-    if (readyResourceCount < unitAbilityCost)
-      return { response: invalidResponse(`Not enough resources to use ${CardTitle(unit.cardId)}'s ability.`), pending: null, stateChanged: false };
 
     // SOR_110 Frontline Shuttle: cost is defeating the unit, not exhausting it.
     if (unit.cardId === "SOR_110") {
@@ -9349,38 +9164,14 @@ function handleUseAbility(
   return { response: invalidResponse("use-ability requires a leader cardId or a unit playId."), pending: null, stateChanged: false };
 }
 
-/**
- * Bases whose printed ability is a plain "Action:" with a per-GAME use limit rather than a
- * once-only "Epic Action:". These do not touch `epicActionUsed` — the count lives in a Permanent
- * effect, which is what makes the limit survive the round rolling over.
- */
-const BASE_LIMITED_ACTION_USES: Record<string, number> = {
-  LOF_028: Number.MAX_SAFE_INTEGER, // Tomb of Eilram — no limit
-  LOF_022: 3, // Mystic Monastery — "Use this ability no more than 3 times each game."
-};
-
-function baseLimitedActionUses(game: GameState, player: PlayerId, baseCardId: string): number {
-  return game.currentEffects.find(
-    e => e.cardId === `${baseCardId}_uses` && e.affectedPlayer === player,
-  )?.value ?? 0;
-}
-
 function handleBaseLimitedAction(game: GameState, log: string[], player: PlayerId): HandlerResult {
   const base = GetPlayer(game, player).base;
-  const limit = BASE_LIMITED_ACTION_USES[base.cardId];
-  if (game.gamePhase !== "ActionPhase")
-    return { response: invalidResponse("Base ability can only be used during the action phase."), pending: null, stateChanged: false };
-  const used = baseLimitedActionUses(game, player, base.cardId);
-  if (used >= limit)
-    return { response: invalidResponse(`${CardTitle(base.cardId)}: this ability has already been used ${limit} times this game.`), pending: null, stateChanged: false };
-
   switch (base.cardId) {
     case "LOF_022": // Mystic Monastery — "Action: The Force is with you."
       CreateForceToken(player, log, "LOF_022");
       break;
     case "LOF_028": { // Tomb of Eilram — "Action [exhaust a friendly unit]: The Force is with you."
       const ready = GetUnitsForPlayer(player, true);
-      if (ready.length === 0) return { response: invalidResponse("Tomb of Eilram: no ready unit to exhaust."), pending: null, stateChanged: false };
       const pick = mandatoryTarget("LOF_028", player, ready.map(u => u.playId));
       return { response: resolutionResponse(pendingToResolution(pick, game)), pending: pick, stateChanged: true };
     }
@@ -9400,23 +9191,15 @@ function handleBaseLimitedAction(game: GameState, log: string[], player: PlayerI
 
 function handleBaseEpicAction(game: GameState, log: string[], player: PlayerId): HandlerResult {
   const base = GetPlayer(game, player).base;
-  if (NameBlanked(game, base.cardId, player))
-    return { response: invalidResponse(`${CardTitle(base.cardId)} has lost its abilities.`), pending: null, stateChanged: false };
-  if (BASE_LIMITED_ACTION_USES[base.cardId] !== undefined) {
-    return handleBaseLimitedAction(game, log, player);
-  }
-  if (base.epicActionUsed)
-    return { response: invalidResponse("Base epic action already used this round."), pending: null, stateChanged: false };
-  if (game.gamePhase !== "ActionPhase")
-    return { response: invalidResponse("Base epic action can only be used during the action phase."), pending: null, stateChanged: false };
+  const blocked = baseActionBlocker(game, player);
+  if (blocked) return { response: invalidResponse(blocked), pending: null, stateChanged: false };
+  if (isLimitedActionBase(base.cardId)) return handleBaseLimitedAction(game, log, player);
 
   if (SPLASH_BASES.has(base.cardId)) return resolveSplashEpicAction(game, log, player);
 
   switch (base.cardId) {
     case "SOR_019": { // Security Complex — a Shield token to a non-leader unit.
       const eligible = GetAllUnits(game).filter(u => !IsLeaderUnit(u));
-      if (eligible.length === 0)
-        return { response: invalidResponse("Security Complex: no non-leader unit to target."), pending: null, stateChanged: false };
       base.epicActionUsed = true;
       log.push(`Player ${player} used ${CardTitle("SOR_019")}.`);
       const shield = mandatoryTarget("SOR_019", player, eligible.map(u => u.playId));
@@ -9430,8 +9213,6 @@ function handleBaseEpicAction(game: GameState, log: string[], player: PlayerId):
     }
     case "LAW_023": { // Great Pit of Carkoon — "[discard a unit from your hand]" is the cost.
       const units023 = GetPlayer(game, player).hand.map((c, i) => [c, i] as const).filter(([c]) => CardType(c.cardId) === "Unit").map(([, i]) => i);
-      if (units023.length === 0)
-        return { response: invalidResponse("Great Pit of Carkoon: no unit in hand to discard."), pending: null, stateChanged: false };
       base.epicActionUsed = true;
       log.push(`Player ${player} used ${CardTitle("LAW_023")}.`);
       const cost023: PlayFromHandPending = { type: "play-from-hand", cardId: "LAW_023", player, eligibleHandIndices: units023 };
@@ -9492,24 +9273,6 @@ function splashCardIsAffordable(game: GameState, player: PlayerId, cardId: strin
 }
 
 /**
- * LAW_019 Alliance Outpost — "Epic Action [defeat a friendly token]: Give an Experience or Shield
- * token to a unit, or create a Credit token."
- * Step 1 is the COST: pick a friendly token to defeat. A "token" is either a token unit
- * (Battle Droid, X-Wing, Spy…) or a token upgrade (Experience, Shield, Advantage).
- */
-function friendlyTokenPlayIds(game: GameState, player: PlayerId): string[] {
-  const pState = GetPlayer(game, player);
-  const units = [...pState.groundArena, ...pState.spaceArena] as Unit[];
-  const tokenUnits = units.filter(u => Unit.FromInterface(u).IsTokenUnit()).map(u => u.playId);
-  // A token upgrade the player controls, wherever it is attached.
-  const tokenUpgrades = GetAllUnits(game)
-    .flatMap(u => u.upgrades)
-    .filter(upg => IsTokenUpgrade(upg.cardId) && upg.controller === player)
-    .map(upg => upg.playId);
-  return [...tokenUnits, ...tokenUpgrades];
-}
-
-/**
  * TS26_09 First Battle Memorial — "Epic Action: For each friendly leader unit, give an
  * Experience token to a unit."
  *
@@ -9542,9 +9305,6 @@ function resolveFirstBattleMemorialEpicAction(game: GameState, log: string[], pl
  */
 function resolveDookusPalaceEpicAction(game: GameState, log: string[], player: PlayerId): HandlerResult {
   const base = GetPlayer(game, player).base;
-  if (!GetPlayer(game, player).hand.some(c => CardType(c.cardId) === "Unit")) {
-    return { response: invalidResponse("Dooku's Palace: no unit in hand to play."), pending: null, stateChanged: false };
-  }
   base.epicActionUsed = true;
   log.push(`Player ${player} used ${CardTitle(base.cardId)}.`);
   const pending: PlayFromHandPending = { type: "play-from-hand", cardId: "TS26_10", player };
@@ -9661,8 +9421,6 @@ function resolveSundariPalaceEpicAction(game: GameState, log: string[], player: 
  */
 function resolveCitadelResearchCenterEpicAction(game: GameState, log: string[], player: PlayerId): HandlerResult {
   const mine = GetPlayer(game, player);
-  if (mine.resources.length === 0 || spendableFor(game, player) < 1)
-    return { response: invalidResponse("Citadel Research Center: you can't pay 1 resource."), pending: null, stateChanged: false };
   mine.base.epicActionUsed = true;
   payResources(game, player, 1, log, "LAW_029");
   log.push(`Player ${player} used ${CardTitle("LAW_029")}.`);
@@ -9672,10 +9430,6 @@ function resolveCitadelResearchCenterEpicAction(game: GameState, log: string[], 
 
 function resolveAllianceOutpostEpicAction(game: GameState, log: string[], player: PlayerId): HandlerResult {
   const tokens = friendlyTokenPlayIds(game, player);
-  if (tokens.length === 0) {
-    return { response: invalidResponse("Alliance Outpost: you control no token to defeat."), pending: null, stateChanged: false };
-  }
-
   GetPlayer(game, player).base.epicActionUsed = true;
   log.push(`Player ${player} used ${CardTitle("LAW_019")}.`);
   const pending: AbilityTargetPending = {
@@ -9691,11 +9445,6 @@ function resolveAllianceOutpostEpicAction(game: GameState, log: string[], player
 /** SOR_025 Tarkintown — "Epic Action: Deal 3 damage to a damaged non-leader unit." */
 function resolveTarkintownEpicAction(game: GameState, log: string[], player: PlayerId): HandlerResult {
   const eligible = GetAllUnits(game).filter(u => u.damage > 0 && !IsLeaderUnit(u));
-  if (eligible.length === 0) {
-    log.push(`${CardTitle("SOR_025")}: no damaged non-leader unit — soft pass.`);
-    return { response: invalidResponse("Tarkintown: no damaged non-leader unit to damage."), pending: null, stateChanged: false };
-  }
-
   GetPlayer(game, player).base.epicActionUsed = true;
   log.push(`Player ${player} used ${CardTitle("SOR_025")}.`);
   const pending: AbilityTargetPending = {
@@ -9711,11 +9460,6 @@ function resolveTarkintownEpicAction(game: GameState, log: string[], player: Pla
 /** SOR_028 Jedha City — "Epic Action: Give a non-leader unit -4/-0 for this phase." */
 function resolveJedhaCityEpicAction(game: GameState, log: string[], player: PlayerId): HandlerResult {
   const eligible = GetAllUnits(game).filter(u => !IsLeaderUnit(u));
-  if (eligible.length === 0) {
-    log.push(`${CardTitle("SOR_028")}: no non-leader unit — soft pass.`);
-    return { response: invalidResponse("Jedha City: no non-leader unit to target."), pending: null, stateChanged: false };
-  }
-
   GetPlayer(game, player).base.epicActionUsed = true;
   log.push(`Player ${player} used ${CardTitle("SOR_028")}.`);
   const pending: AbilityTargetPending = {
@@ -10438,6 +10182,7 @@ function attachChosenUpgrade(
       if (groundUnits136.length > 0) {
         const vadersLightsaberPending: AbilityOptionPending = {
           type: "ability-option",
+          player: pending.player,
           cardId: "SOR_136",
           helperText: "Deal 4 damage to a ground unit?",
           yesLabel: "Deal 4",
@@ -10505,6 +10250,7 @@ function attachChosenUpgrade(
     if (targetUnit.ready && CanUnitAttack(targetUnit)) {
       const snapPending: AbilityOptionPending = {
         type: "ability-option",
+        player: pending.player,
         cardId: pending.upgradeCardId,
         helperText: `Attack with ${CardTitle(targetUnit.cardId)}?`,
         yesLabel: "Attack",
@@ -10556,17 +10302,14 @@ function handleChooseTarget(
     let attacker: Unit | null = null;
 
     if (data.targetZones?.includes("Base")) {
-      if (pending.source === "SOR_110") {
-        return { response: invalidResponse("Frontline Shuttle action: cannot attack a base."), pending, stateChanged: false };
-      }
       attacker = GetUnitByPlayId(game, pending.attackerPlayId);
       if (!attacker)
         return { response: invalidResponse("Attacker no longer in play."), pending: null, stateChanged: false };
-      // "Can't attack bases" effects (JTL_206 Fly Casual, LOF_124 Niman Strike) are enforced here
-      // as well as in computeAttackTargets — offering no Base zone isn't enough on its own, since
-      // a client can still dispatch one.
-      if (UnitCantAttackBases(game, attacker.playId, attacker.cardId))
-        return { response: invalidResponse(`${CardTitle(attacker.cardId)} can't attack a base.`), pending, stateChanged: false };
+      // Offering no Base zone isn't enough on its own, since a client can still send one.
+      if (!attackPromptTargets(game, pending).includesBase)
+        return { response: invalidResponse(pending.source === "SOR_110"
+          ? "Frontline Shuttle action: cannot attack a base."
+          : `${CardTitle(attacker.cardId)} can't attack a base.`), pending, stateChanged: false };
       target = { type: "base", player: GetOtherPlayer(attacker.controller) };
     } else if (data.targetPlayIds?.[0]) {
       const chosen = data.targetPlayIds[0];
@@ -14156,6 +13899,7 @@ function processSingleOnAttackTrigger(
       };
       return {
         type: "ability-option",
+        player: attacker.controller,
         cardId: "SHD_177",
         helperText: "Deal 3 damage divided among enemy ground units?",
         yesLabel: "Deal Damage",
@@ -14174,12 +13918,14 @@ function processSingleOnAttackTrigger(
       if (arenaUnits121.length === 0) return cont;
       return {
         type: "ability-option",
+        player: attacker.controller,
         cardId: "SOR_121",
         helperText: "Deal 2 damage to a unit in the defender's arena?",
         yesLabel: "Deal Damage",
         noLabel: "Skip",
         onYes: {
           type: "ability-target",
+          player: attacker.controller,
           cardId: "SOR_121",
           fromPlayIds: arenaUnits121.map(u => u.playId),
           continuation: cont,
@@ -16310,6 +16056,7 @@ function handleChooseOption(
         };
         const vfOption = {
           type: "ability-option" as const,
+          player: attacker.controller,
           cardId: "SHD_177",
           helperText: "Deal 3 damage divided among enemy ground units?",
           onYes: spreadPending,
@@ -17589,8 +17336,8 @@ function handlePassAction(game: GameState, log: string[], dispatch: GameDispatch
 }
 
 function handleClaimInitiative(game: GameState, log: string[], dispatch: GameDispatch): HandlerResult {
-  if (game.initiativeClaimed)
-    return { response: invalidResponse("Initiative has already been claimed this round."), pending: null, stateChanged: false };
+  const blocked = claimInitiativeBlocker(game);
+  if (blocked) return { response: invalidResponse(blocked), pending: null, stateChanged: false };
   game.initiativeClaimed = true;
   game.initiativePlayer = dispatch.fromPlayer;
   log.push(`Player ${dispatch.fromPlayer} claimed initiative.`);
@@ -17912,164 +17659,30 @@ function leaderHasWhenDeployed(cardId: string): boolean {
   }
 }
 
+/**
+ * Whether the chain starting at `p` already ends in this attack. A follow-up built with the attack
+ * behind it must not be given it again, or the unit would attack twice. Compared by what it does:
+ * the two copies are different objects once the context has been sent over the network.
+ */
+function alreadyQueuesAttack(p: PendingResolution, attack: ResolveAttackPending): boolean {
+  for (let step: PendingResolution | null = p; step; step = ("continuation" in step ? step.continuation : null) ?? null) {
+    if (step.type === "resolve-attack" && step.attackerPlayId === attack.attackerPlayId
+        && JSON.stringify(step.target) === JSON.stringify(attack.target)) return true;
+  }
+  return false;
+}
+
 function injectContinuation(
   p: PendingResolution,
   cont: PendingResolution | null,
 ): PendingResolution {
   if (cont === null) return p;
+  if (cont.type === "resolve-attack" && alreadyQueuesAttack(p, cont)) return p;
   if ("continuation" in p && p.continuation !== undefined) {
     if (p.continuation === null) return { ...p, continuation: cont } as PendingResolution;
     return { ...p, continuation: injectContinuation(p.continuation, cont) } as PendingResolution;
   }
   return p;
-}
-
-/**
- * Leaders whose Epic Action deploys "If you control N resources…" (or a related count)
- * rather than by paying their deploy cost. Returns whether the condition is met, or null
- * if the leader deploys normally (by paying).
- */
-function LeaderEpicDeployCondition(game: GameState, player: PlayerId, cardId: string): boolean | null {
-  const p = GetPlayer(game, player);
-  switch (cardId) {
-    case "LOF_003": // Ahsoka Tano — If you control 6 or more resources.
-      return p.resources.length >= 6;
-    case "TWI_004": // Yoda — If you control 7 or more resources.
-      return p.resources.length >= 7;
-    case "JTL_002": // Grand Admiral Thrawn (JTL) — If you control 6 or more resources.
-      return p.resources.length >= 6;
-    case "ASH_004": // Grand Admiral Thrawn (ASH) — If you control 8 or more resources.
-      return p.resources.length >= 8;
-    case "ASH_005": // Luke Skywalker (I Can Save Him) — If you control 7 or more resources.
-    case "IC27_001": // Darth Vader (No One to Stop Us) — If you control 7 or more resources.
-    case "ASH_015": // Emperor Palpatine — If you control 7 or more resources.
-    case "ASH_008": // Moff Gideon — If you control 7 or more resources.
-      return p.resources.length >= 7;
-    case "ASH_010": { // Bo-Katan Kryze — "If the number of resources you control PLUS the number
-                      // of friendly Mandalorian units is 10 or more." The only deploy condition
-                      // that counts anything other than resources, so she can deploy well below 10.
-      const mandalorians = [...p.groundArena, ...p.spaceArena].filter(
-        u => TraitContains(u.cardId, "Mandalorian", player, u.playId),
-      ).length;
-      return p.resources.length + mandalorians >= 10;
-    }
-    case "ASH_016": // Shin Hati (Eager Adversary) — If you control 6 or more resources.
-    case "ASH_011": // Cad Bane (Still Faster than You) — If you control 6 or more resources.
-    case "ASH_017": // Greef Karga — If you control 6 or more resources.
-      return p.resources.length >= 6;
-    case "ASH_003": // Baylan Skoll — If you control 5 or more resources.
-    case "ASH_012": // Vane — If you control 5 or more resources.
-    case "ASH_006": // Sabine Wren (Bargaining on Belief) — If you control 5 or more resources.
-    case "ASH_007": // Grand Admiral Sloane — If you control 5 or more resources.
-    case "ASH_013": // Ezra Bridger (It's Now or Never) — If you control 5 or more resources.
-      return p.resources.length >= 5;
-    case "SEC_009": // Mon Mothma — If you control 5 or more resources.
-    case "ASH_001": // The Armorer — If you control 5 or more resources.
-    case "HMW_001": // Asajj Ventress — If you control 5 or more resources.
-    case "LOF_017": // Darth Revan — If you control 5 or more resources.
-    case "TWI_018": // Quinlan Vos — If you control 5 or more resources.
-      return p.resources.length >= 5;
-    case "JTL_018": // Kazuda Xiono — If you control 4 or more resources.
-      return p.resources.length >= 4;
-    case "JTL_004": // Rose Tico — If you control 5 or more resources.
-    case "JTL_005": // Admiral Piett — If you control 5 or more resources.
-    case "JTL_010": // Captain Phasma — If you control 5 or more resources.
-    case "LOF_005": // Morgan Elsbeth — If you control 5 or more resources.
-    case "LOF_014": // Grand Inquisitor — If you control 5 or more resources.
-    case "IBH_001": // Leia Organa — If you control 5 or more resources.
-      return p.resources.length >= 5;
-    case "LOF_015": // Cal Kestis — If you control 4 or more resources.
-      return p.resources.length >= 4;
-    case "LOF_009": // Darth Maul — If you control 6 or more resources.
-    case "LOF_016": // Qui-Gon Jinn — If you control 6 or more resources.
-    case "IBH_053": // Darth Vader — If you control 6 or more resources.
-      return p.resources.length >= 6;
-    case "LOF_012": // Rey — If you control 7 or more resources.
-      return p.resources.length >= 7;
-    case "HMW_013": // Cham Syndulla (Hammer of Ryloth) — If you control 6 or more resources.
-    case "HMW_005": // Jar Jar Binks — If you control 6 or more resources.
-    case "HMW_007": // Darth Vader (Might of the Empire) — If you control 6 or more resources.
-      return p.resources.length >= 6;
-    case "HMW_008": // General Grievous (Separatist Warlord) — If you control 5 or more resources.
-      return p.resources.length >= 5;
-    case "HMW_018": // The Warrior (Deft Duelist) — If you control 5 or more resources.
-      return p.resources.length >= 5;
-    case "HMW_002": // Maz Kanata (Eclectic Pirate Queen) — If you control 6 or more resources.
-      return p.resources.length >= 6;
-    case "HMW_006": // Omega (Close Your Eyes and Focus) — If you control 5 or more resources.
-    case "HMW_012": // Poggle the Lesser (Let the Executions Begin) — If you control 5 or more resources.
-    case "HMW_015": // Bossk (Cruel Hunter) — If you control 5 or more resources.
-      return p.resources.length >= 5;
-    case "HMW_017": // Osha (Haunted By Her Past) — If you control 6 or more resources.
-      return p.resources.length >= 6;
-    case "HMW_016": // Maul (Old Master) — If you control 7 or more resources.
-      return p.resources.length >= 7;
-    case "HMW_014": // Wicket (Few Greater Battles to Fight) — If you control 4 or more resources.
-      // Same number as his printed deploy cost, so the gate looks identical today — but it is a
-      // CONDITION, not a payment, and so stays at 4 no matter what modifies his cost.
-      return p.resources.length >= 4;
-    case "HMW_004": // Grand Moff Tarkin — If you control 9 or more resources.
-      return p.resources.length >= 9;
-    case "LAW_004": // Aurra Sing — If you control 7 or more resources.
-    case "TS26_01": // Count Dooku (Offering Aid) — If you control 7 or more resources.
-    case "TS26_03": // Maul (Collective Ambition) — If you control 7 or more resources.
-      return p.resources.length >= 7;
-    case "LAW_001": // Saw Gerrera — If you control 6 or more resources.
-    case "LAW_006": // Vel Sartha — If you control 6 or more resources.
-    case "SEC_003": // Lama Su — If you control 6 or more resources.
-    case "SEC_008": // Bail Organa — "Action [Exhaust, discard 2 cards from your hand]: If you control 4
-                    // or more resources, deploy this leader." See deployLeader for the cost.
-      return p.resources.length >= 4;
-    case "LAW_018": // Lando Calrissian — If you control 6 or more resources.
-    case "SEC_016": // Padmé Amidala (What Do You Have to Hide?) — If you control 6 or more resources.
-    case "SEC_018": // DJ (Need a Lift?) — If you control 6 or more resources.
-    case "TS26_04": // Padmé Amidala (Follow My Lead) — If you control 6 or more resources.
-    case "TS26_06": // Rex (No Other Option) — If you control 6 or more resources.
-      return p.resources.length >= 6;
-    case "LAW_016": // The Client — If you control 5 or more resources.
-    case "LAW_005": // Jyn Erso — If you control 5 or more resources.
-    case "LAW_007": // Boba Fett (Krayt's Claw Commander) — If you control 5 or more resources.
-    case "LAW_014": // Enfys Nest (Until We Can Go No Higher) — If you control 5 or more resources.
-    case "LAW_009": // Hera Syndulla (Not Fighting Alone) — If you control 5 or more resources.
-    case "LAW_017": // Han Solo (I Got a Really Good Feeling) — If you control 5 or more resources.
-    case "SEC_002": // Jabba the Hutt (Wonderful Human Being) — If you control 5 or more resources.
-    case "SEC_013": // Luthen Rael — If you control 5 or more resources.
-    case "SEC_017": // Sabé — If you control 5 or more resources.
-    case "TS26_02": // Anakin Skywalker (Protect Her At All Costs) — If you control 5 or more resources.
-    case "TS26_07": // Asajj Ventress (Ambitious Apprentice) — If you control 5 or more resources.
-    case "TS26_08": // Ahsoka Tano (I Have an Idea) — If you control 5 or more resources.
-      return p.resources.length >= 5;
-    case "LAW_012": // Sebulba — If you control 4 or more resources.
-      return p.resources.length >= 4;
-    case "JTL_014": // Admiral Trench — Action [3 resources, Exhaust]: If you control 6 or more resources.
-      return p.resources.length >= 6;
-    case "SHD_014": // Cad Bane — If you control 6 or more resources.
-    case "SHD_018": // The Mandalorian — If you control 6 or more resources.
-      return p.resources.length >= 6;
-    case "LOF_007": // Avar Kriss — If resources + times Used the Force this phase >= 9.
-      return p.resources.length + game.roundState.forceUsedThisPhase >= 9;
-    case "TWI_001": // Nala Se — If you control 4 or more resources.
-    case "TWI_014": // Asajj Ventress — If you control 4 or more resources.
-      return p.resources.length >= 4;
-    case "IC27_002": // Rey (In Balance) — If you control 5 or more resources.
-    case "IC27_003": // Kylo Ren (Supreme Leader) — If you control 5 or more resources.
-    case "IC27_005": // Darth Maul (Mechanism of Menace) — If you control 5 or more resources.
-    case "SOR_015": // Boba Fett — If you control 5 or more resources.
-    case "SHD_015": // Doctor Aphra — If you control 5 or more resources.
-    case "TWI_006": // Wat Tambor — If you control 5 or more resources.
-    case "TWI_016": // Jango Fett — If you control 5 or more resources.
-      return p.resources.length >= 5;
-    case "SOR_008": // Hera Syndulla — If you control 6 or more resources.
-    case "IC27_004": // Mace Windu (Here With Backup) — If you control 6 or more resources.
-    case "IC27_006": // Luke Skywalker (I Have to Face Him) — If you control 6 or more resources.
-    case "IC27_007": // Asajj Ventress (Bald and Beautiful) — If you control 6 or more resources.
-    case "IC27_008": // Princess Leia (On a Diplomatic Mission) — If you control 6 or more resources.
-    case "SHD_001": // Gar Saxon — If you control 6 or more resources.
-    case "TWI_002": // Nute Gunray — If you control 6 or more resources.
-      return p.resources.length >= 6;
-    default:
-      return null;
-  }
 }
 
 /**
@@ -18115,55 +17728,22 @@ function onLeaderDeployed(game: GameState, log: string[], player: PlayerId): voi
 }
 function deployLeader(game: GameState, log: string[], player: PlayerId, opts: { costPaid?: boolean; viaTrigger?: boolean } = {}): HandlerResult {
   const leader = GetPlayer(game, player).leader;
-  const bailDeploy = leader.cardId === "SEC_008";
-  // ASH_018 Grogu has no Epic Action: he deploys only from his own triggered ability, which asks for
-  // no payment and says nothing about the once-per-round Epic Action.
-  const triggerOnlyDeploy = leader.cardId === "ASH_018";
-  if (triggerOnlyDeploy && !opts.viaTrigger && !leader.deployed)
-    return { response: invalidResponse(`${CardTitle("ASH_018")} deploys only when you play a unique unit that costs 4 or more.`), pending: null, stateChanged: false };
-  const viaTrigger = triggerOnlyDeploy && opts.viaTrigger === true;
-  if (leader.deployed)
-    return { response: invalidResponse("Leader is already deployed."), pending: null, stateChanged: false };
-  if (leader.epicActionUsed && !bailDeploy && !viaTrigger)
-    return { response: invalidResponse("Leader epic action already used this round."), pending: null, stateChanged: false };
-  if (bailDeploy && !opts.costPaid) {
-    if (!leader.ready)
-      return { response: invalidResponse(`${CardTitle("SEC_008")} is exhausted.`), pending: null, stateChanged: false };
-    if (GetPlayer(game, player).hand.length < 2)
-      return { response: invalidResponse(`${CardTitle("SEC_008")}: discard 2 cards from your hand to deploy him.`), pending: null, stateChanged: false };
-    if (!LeaderEpicDeployCondition(game, player, leader.cardId))
-      return { response: invalidResponse("Deploy condition not met."), pending: null, stateChanged: false };
+  const blocked = leaderDeployBlocker(game, player, opts);
+  if (blocked) return { response: invalidResponse(blocked), pending: null, stateChanged: false };
+
+  if (leader.cardId === "SEC_008" && !opts.costPaid) {
     leader.ready = false;
     log.push(`Player ${player} exhausted ${CardTitle("SEC_008")} to deploy him.`);
     const discard008: DiscardFromHandPending = { type: "discard-from-hand", targetPlayer: player, count: 2, thenDeployLeader: player, continuation: null };
     return { response: resolutionResponse(pendingToResolution(discard008, game)), pending: discard008, stateChanged: true };
   }
 
-  // A double-sided leader (TWI_017) has no unit side at all — no cost, power or HP — so it can
-  // never deploy. Without this it falls through to the generic path below, where a missing cost
-  // reads as 0 and it deploys for free as a phantom 0/0 unit.
-  if (!LeaderHasUnitSide(leader.cardId))
-    return { response: invalidResponse(`${CardTitle(leader.cardId)} has no unit side and cannot be deployed.`), pending: null, stateChanged: false };
-
-  // Some LOF/ASH leaders deploy via a condition ("If you control N resources…") instead of
-  // paying their deploy cost. For those, gate on the condition and pay nothing.
+  // A conditional deploy pays nothing, except Admiral Trench's 3; the rest pay their cost.
+  const viaTrigger = leader.cardId === "ASH_018" && opts.viaTrigger === true;
   const epicCondition = viaTrigger ? true : LeaderEpicDeployCondition(game, player, leader.cardId);
   let deployCost = 0;
-  if (epicCondition !== null) {
-    if (!epicCondition)
-      return { response: invalidResponse("Epic Action deploy condition not met."), pending: null, stateChanged: false };
-    // JTL_014 Admiral Trench deploys via "Action [3 resources, Exhaust]" — pay 3 on top of the
-    // 6-resource condition (the only conditional-deploy leader that also has a resource cost).
-    if (leader.cardId === "JTL_014") {
-      if (spendableFor(game, player) < 3)
-        return { response: invalidResponse("Not enough resources to deploy Admiral Trench."), pending: null, stateChanged: false };
-      payResources(game, player, 3, log, leader.cardId);
-    }
-  } else {
-    deployCost = playCost(game, player, leader.cardId);
-    if (GetPlayer(game, player).resources.length < deployCost)
-      return { response: invalidResponse("Not enough resources to deploy leader."), pending: null, stateChanged: false };
-  }
+  if (epicCondition === null) deployCost = playCost(game, player, leader.cardId);
+  else if (leader.cardId === "JTL_014") payResources(game, player, 3, log, leader.cardId);
 
   // Check if this leader can also deploy as a pilot upgrade on a Vehicle
   const pilotThreshold = LeaderDeployPilotThreshold(leader.cardId);
@@ -18186,7 +17766,7 @@ function deployLeader(game: GameState, log: string[], player: PlayerId, opts: { 
 
   // Normal deploy path
   leader.deployed = true;
-  if (!bailDeploy && !viaTrigger) leader.epicActionUsed = true;
+  if (leader.cardId !== "SEC_008" && !viaTrigger) leader.epicActionUsed = true;
   const unit = addToArena(game, player, leader.cardId, true);
   leader.deployedPlayId = unit.playId;
   recordLeaderUnitEnteredPlay(game, player, unit, log);
@@ -23123,6 +22703,7 @@ function applyAbilityEffect(
       }
       return {
         type: "ability-option",
+        player: pending.player!,
         cardId: pending.cardId,
         helperText: `Attack with ${CardTitle(target055.cardId)}?`,
         yesLabel: "Attack",
@@ -23596,6 +23177,7 @@ function applyAbilityEffect(
       if ((target076.captives ?? []).length === 0) return pending.continuation ?? null;
       return {
         type: "ability-option",
+        player: pending.player!,
         cardId: "SHD_076_rescue",
         sourcePlayId: target076.playId,
         helperText: `Rescue a captured card guarded by ${CardTitle(target076.cardId)}?`,
@@ -24087,6 +23669,7 @@ function applyAbilityEffect(
       if (target109.ready && CanUnitAttack(target109)) {
         return {
           type: "ability-option",
+          player: pending.player!,
           cardId: "ASH_109",
           helperText: `Attack with ${CardTitle(target109.cardId)}?`,
           yesLabel: "Attack",
@@ -30558,6 +30141,39 @@ function enforceUniqueness(game: GameState, actingPlayer: PlayerId, result: Hand
   return result;
 }
 
+/**
+ * The hand indices a "play a card from your hand" prompt would accept, found by answering it with
+ * each card on a copy of the game. The handler is the only complete statement of what an ability
+ * may play, so it is asked rather than restated.
+ */
+function acceptedHandPicks(gs: GameState, pending: PlayFromHandPending): number[] {
+  const ambient = GetGame();
+  const [decisions, paymentIndex] = [creditDecisions, creditPaymentIndex];
+  try {
+    return GetPlayer(gs, pending.player).hand.map((_, i) => i).filter(index => {
+      const trial: Game = { id: "", currentGameState: structuredClone(gs), gameStateHistory: [], gameLog: [] };
+      hydrateGame(trial);
+      SetGame(trial);
+      [creditDecisions, creditPaymentIndex] = [[], 0];
+      try {
+        const tried = handleChooseTarget(trial.currentGameState, trial.gameLog, {
+          dispatchId: "", dispatchType: "choose-target", fromPlayer: pending.player,
+          dispatchData: { targetZones: ["Hand"], targetPlayers: [pending.player], targetIndices: [index] },
+        }, structuredClone(pending));
+        // A play that only asks where to put an upgrade with nowhere to go is no play at all.
+        return !tried.response.invalidAction
+          && !(tried.pending?.type === "upgrade-target" && tried.pending.fromPlayIds.length === 0);
+      } catch (err) {
+        if (err instanceof NeedsCreditDecision) return true; // payable, once the player says how
+        throw err;
+      }
+    });
+  } finally {
+    SetGame(ambient);
+    [creditDecisions, creditPaymentIndex] = [decisions, paymentIndex];
+  }
+}
+
 function skipUnsatisfiableDiscards(game: GameState, log: string[], result: HandlerResult): HandlerResult {
   let current = result;
 
@@ -30581,19 +30197,49 @@ function skipUnsatisfiableDiscards(game: GameState, log: string[], result: Handl
       return `${CardTitle("HMW_008")}: no unit left to play.`;
     if (p?.type === "thrawn-replay" && !thrawnOfferStillPayable(game, p))
       return `${CardTitle("JTL_002")}: ${p.deployed ? "already used this round" : "leader is exhausted"} — no replay offered.`;
+    if (p?.type === "attack-target") {
+      const { unitPlayIds, includesBase } = attackPromptTargets(game, p);
+      if (unitPlayIds.length === 0 && !includesBase) {
+        // Whatever was lent for this attack goes with it.
+        game.currentEffects = game.currentEffects.filter(e => !(e.duration === "ForAttack" && e.targetPlayId === p.attackerPlayId));
+        const attacker = GetUnitByPlayId(game, p.attackerPlayId);
+        return `${attacker ? CardTitle(attacker.cardId) : "The attacker"}: no legal attack target.`;
+      }
+    }
     pruneLeftPlay(p);
+    const abilityName = (cardId: string) => CardTitle(cardId.match(/^[A-Z0-9]+_\d+/)?.[0] ?? cardId);
     if (p?.type === "ability-target" && p.unitsInPlay && p.fromPlayIds.length === 0)
-      return `${CardTitle(p.cardId.match(/^[A-Z0-9]+_\d+/)?.[0] ?? p.cardId)}: no unit left to choose.`;
+      return `${abilityName(p.cardId)}: no unit left to choose.`;
+    // "Attack with a unit", "defeat a unit" … with no unit to name: nothing is offered at all.
+    if (p?.type === "ability-target" && p.fromPlayIds.length === 0 && !p.fromChoices?.length && !p.fromZones?.length
+        && !p.needsMultiple && !p.resourceDefeatPlay)
+      return `${abilityName(p.cardId)}: nothing to choose.`;
+    // Offer only the cards that can actually be played; with none, the ability does nothing.
+    if (p?.type === "play-from-hand") {
+      p.eligibleHandIndices = acceptedHandPicks(game, p);
+      if (p.eligibleHandIndices.length === 0 && !p.optional) return `${abilityName(p.cardId)}: nothing in hand can be played.`;
+    }
     return null;
   };
-  for (let why = unsatisfiable(current.pending); why; why = unsatisfiable(current.pending)) {
+  for (;;) {
+    // A finished set-up can hand back the attack itself, which is run, never shown.
+    if (current.pending?.type === "resolve-attack") {
+      const attackerId = current.pending.attackerPlayId;
+      // Never twice: a spent attacker that has already attacked is holding a leftover copy.
+      const spent = GetUnitByPlayId(game, attackerId)?.ready === false
+        && game.roundState.unitsAttackedThisPhase.some(e => e.playId === attackerId);
+      current = spent ? resumeOrFinish(game, log, current.pending.continuation) : handleResolveAttack(game, log, current.pending);
+      continue;
+    }
+    const why = unsatisfiable(current.pending);
+    if (!why) break;
     log.push(why);
 
     // Every shape that reaches here carries an optional continuation.
-    const skipped = current.pending as DiscardFromHandPending | PlayFromHandPending | AbilityTargetPending | ThrawnReplayPending | HandToDeckPending;
+    const skipped = current.pending as DiscardFromHandPending | PlayFromHandPending | AbilityTargetPending | ThrawnReplayPending | HandToDeckPending | AttackTargetPending;
     const next = skipped.continuation ?? null;
     if (next) {
-      current = { response: resolutionResponse(pendingToResolution(next, game)), pending: next, stateChanged: current.stateChanged };
+      current = resumeWith(game, log, next);
       continue;
     }
 
@@ -30607,8 +30253,8 @@ function skipUnsatisfiableDiscards(game: GameState, log: string[], result: Handl
     current = { response: stateResponse(game), pending: null, stateChanged: true };
   }
 
-  // The prompt survived, but pruning may have shortened its list after the response was built.
-  if (current.pending?.type === "ability-target" && current.pending.unitsInPlay) {
+  // The prompt survived, but its list may have been shortened after the response was built.
+  if (current.pending?.type === "play-from-hand" || (current.pending?.type === "ability-target" && current.pending.unitsInPlay)) {
     current = { ...current, response: resolutionResponse(pendingToResolution(current.pending, game)) };
   }
 
@@ -30661,14 +30307,34 @@ function runDispatch(
       return { response: invalidResponse("The game is over."), context };
     }
 
+    // A refused dispatch changes nothing: the caller gets its own context back, and the open prompt
+    // restated so a frontend that redraws from the response doesn't lose it.
+    const refused = (response: DispatchResponse) => ({
+      response: context.pending
+        ? { ...response, resolutionNeeded: pendingToResolution(structuredClone(context.pending), gs) }
+        : { ...response, legalMoves: legalMoves(gs, gs.activePlayer) },
+      context,
+    });
+
+    // With a prompt open, the only move is answering it, and only the player it asks may.
+    if (pending) {
+      if (!dispatch.dispatchType.startsWith("choose-"))
+        return refused(invalidResponse("Answer the open prompt first."));
+      if (dispatch.fromPlayer !== decisionOwner(pending, gs))
+        return refused(invalidResponse("It's not your decision."));
+      const unfit = validateAnswer(pendingToResolution(structuredClone(pending), gs), dispatch, gs);
+      if (unfit) return refused(invalidResponse(unfit));
+    }
+
     const ACTION_STARTERS = [
       "play-card", "play-smuggle", "initiate-attack", "use-ability", "pass-action", "claim-initiative",
     ] as const;
     const isTopLevelAction = (ACTION_STARTERS as readonly string[]).includes(dispatch.dispatchType);
 
-    // Enforce turn order: only the active player may take top-level actions.
-    if (isTopLevelAction && dispatch.fromPlayer !== gs.activePlayer) {
-      result = { response: invalidResponse("It is not your turn."), pending, stateChanged: false };
+    // Only the active player may take top-level actions, and only in the action phase.
+    const outOfTurn = isTopLevelAction ? turnBlocker(gs, dispatch.fromPlayer) : null;
+    if (outOfTurn) {
+      result = { response: invalidResponse(outOfTurn), pending, stateChanged: false };
     } else {
       // Remember whose action this is. advanceTurn flips activePlayer as soon as this handler
       // returns — before the action's pendings are answered — so anything resolved later needs
@@ -30809,13 +30475,13 @@ function runDispatch(
       }
     }
 
+    if (result.response.invalidAction) return refused(result.response);
+
     // Snapshot the pre-dispatch state before top-level actions (play-card, initiate-attack,
     // use-ability, pass-action, claim-initiative). Resolution steps (choose-target, choose-option,
     // etc.) are part of the same logical action and must NOT add extra snapshots — doing so would
     // cause multi-step actions like Precision Fire to require multiple undos.
-    const shouldSnapshot =
-      isTopLevelAction &&
-      !result.response.invalidAction;
+    const shouldSnapshot = isTopLevelAction;
 
     const updatedGame: Game = {
       id: game.id,
@@ -30827,7 +30493,7 @@ function runDispatch(
     };
 
     return {
-      response: result.response,
+      response: result.pending ? result.response : { ...result.response, legalMoves: legalMoves(gs, gs.activePlayer) },
       context: { game: updatedGame, pending: result.pending },
     };
   } catch (err) {

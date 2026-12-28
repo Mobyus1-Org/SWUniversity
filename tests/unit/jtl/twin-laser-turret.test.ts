@@ -133,6 +133,8 @@ describe("JTL_172 Twin Laser Turret", () => {
     await g.chooseBaseAsync(1, 2);
     const [shielded, plain] = g.state.player2.spaceArena.map(u => u.playId);
     await g.dispatchAsync(1, "choose-target", { targetPlayIds: [plain, plain] });
+    expect(g.lastDispatchResponse?.invalidReason).toBe("Duplicate target.");
+    await g.dispatchAsync(1, "choose-target", { targetPlayIds: [plain] });
 
     expect(g.state.player2.spaceArena[1].damage).toBe(1);
     expect(g.state.player2.spaceArena[0].upgrades).toHaveLength(1);

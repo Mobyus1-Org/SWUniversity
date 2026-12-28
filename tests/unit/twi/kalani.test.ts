@@ -64,7 +64,7 @@ describe("TWI_085 Kalani — Analytical General", () => {
     expect(statsOf(g, 1, 2)).toEqual({ power: 5, hp: 5 });
   });
 
-  it("without the initiative, a second pick is ignored — the cap is 1", async () => {
+  it("without the initiative the cap is 1: two picks are refused", async () => {
     const g = new GameTestAdapter();
     g.loadNewState(setup(2).Build());
 
@@ -73,6 +73,8 @@ describe("TWI_085 Kalani — Analytical General", () => {
     await g.dispatchAsync(1, "choose-target", {
       targetPlayIds: [g.state.player1.groundArena[1].playId, g.state.player1.groundArena[2].playId],
     });
+    expect(g.lastDispatchResponse?.invalidReason).toBe("Too many targets.");
+    await g.dispatchAsync(1, "choose-target", { targetPlayIds: [g.state.player1.groundArena[1].playId] });
 
     const buffed = [statsOf(g, 1, 1), statsOf(g, 1, 2)].filter(s => s.power === 5);
     expect(buffed).toHaveLength(1);

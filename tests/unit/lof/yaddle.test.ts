@@ -73,7 +73,7 @@ describe("LOF_045 Yaddle", () => {
       baseSetup()
         .WithGroundUnitForPlayer(1, Cards.units.lof.yaddle)
         .WithGroundUnitForPlayer(1, Cards.units.sor.obiWanKenobi) // friendly Jedi
-        .WithGroundUnitForPlayer(2, Cards.units.sor.obiWanKenobi) // ENEMY Jedi
+        .WithGroundUnitForPlayer(2, Cards.units.lof.gungi) // ENEMY Jedi (no Sentinel, so the base is open)
         .Build(),
     );
 

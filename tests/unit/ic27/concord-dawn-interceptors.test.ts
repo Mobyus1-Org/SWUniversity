@@ -56,7 +56,9 @@ describe("IC27_036 Concord Dawn Interceptors", () => {
 
   it("attacking a base deals its printed power (no defending bonus)", async () => {
     const g = new GameTestAdapter();
-    g.loadNewState(setup().Build());
+    const state = setup().Build();
+    state.player2.spaceArena = []; // the Patrol Craft is a Sentinel
+    g.loadNewState(state);
 
     await g.attackWithSpaceUnitAsync(1, 0);
     await g.chooseBaseAsync(1, 2);

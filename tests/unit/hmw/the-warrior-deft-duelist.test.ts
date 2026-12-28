@@ -104,7 +104,7 @@ describe("HMW_018 The Warrior — front Action", () => {
     expect(inArena(g, POWER_4)).toBe(false);
     expect(g.state.player1.hand).toHaveLength(2);     // nothing left hand
     expect(readyResources(g)).toBe(before - 1);        // only the ability's own resource went
-    expect(g.lastDispatchResponse?.invalidReason ?? "").toMatch(/more than 3 power/);
+    expect(g.lastDispatchResponse?.invalidReason ?? "").toBe("That isn't one of the choices.");
   });
 
   it("the Ambush grant lasts the phase but belongs to the played unit alone", async () => {

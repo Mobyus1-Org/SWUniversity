@@ -21,7 +21,7 @@ describe("ASH_056 Huyang", () => {
     g.loadNewState(
       base()
         .WithGroundUnitForPlayer(1, Cards.units.ash.huyang)
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards) // 4 power
+        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards, true, 1) // 4 power
         .WithUpgradesOnGroundUnitForPlayer(2, 0, [
           GameStateBuilder.Upgrade(Cards.upgrades.token.experience, 2),
           GameStateBuilder.Upgrade(Cards.upgrades.token.experience, 2),
@@ -42,7 +42,7 @@ describe("ASH_056 Huyang", () => {
     g.loadNewState(
       base()
         .WithGroundUnitForPlayer(1, Cards.units.ash.huyang)
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards)
+        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards, true, 1)
         .WithUpgradesOnGroundUnitForPlayer(2, 0, [
           GameStateBuilder.Upgrade(Cards.upgrades.token.experience, 2),
           GameStateBuilder.Upgrade(Cards.upgrades.token.experience, 2),
@@ -62,7 +62,7 @@ describe("ASH_056 Huyang", () => {
     g.loadNewState(
       base()
         .WithGroundUnitForPlayer(1, Cards.units.ash.huyang)
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards) // not upgraded
+        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards, true, 1) // not upgraded
         .Build(),
     );
 

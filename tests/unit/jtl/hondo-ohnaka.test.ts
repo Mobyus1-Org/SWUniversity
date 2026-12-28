@@ -47,7 +47,7 @@ describe("JTL_056 Hondo Ohnaka — On Attack", () => {
       .WithUpgradesOnGroundUnitForPlayer(1, 1, [
         GameStateBuilder.Upgrade(Cards.upgrades.sor.traitorous, 1),
       ])
-      .WithGroundUnitForPlayer(2, Cards.units.sor.echoBaseDefender)      // eligible unit to steal instead
+      .WithGroundUnitForPlayer(2, Cards.units.sor.deathStarStormtrooper)      // eligible unit to steal instead
       .WithActivePlayer(1)
       .Build();
     // The stolen marine is owned by player 2 but controlled by player 1.
@@ -58,16 +58,16 @@ describe("JTL_056 Hondo Ohnaka — On Attack", () => {
     await g.chooseBaseAsync(1, 2);           // ...the enemy base
     await g.chooseYesAsync(1);               // trigger On Attack
     await g.chooseUpgradeOnGroundUnitAsync(1, 1, 1, 0); // pick Traitorous on the marine
-    await g.chooseGroundUnitAsync(2, 0);     // move it onto the echo base defender
+    await g.chooseGroundUnitAsync(2, 0);     // move it onto the stormtrooper
 
     const allUnits = [...g.state.player1.groundArena, ...g.state.player2.groundArena];
-    const defender = allUnits.find(u => u.cardId === Cards.units.sor.echoBaseDefender)!;
+    const defender = allUnits.find(u => u.cardId === Cards.units.sor.deathStarStormtrooper)!;
     const marine = allUnits.find(u => u.cardId === Cards.units.sor.battlefieldMarine)!;
 
-    // Traitorous now on the echo base defender, which player 1 controls.
+    // Traitorous now on the stormtrooper, which player 1 controls.
     expect(defender.upgrades.map(u => u.cardId)).toContain(Cards.upgrades.sor.traitorous);
     expect(defender.controller).toBe(1);
-    expect(g.state.player1.groundArena.some(u => u.cardId === Cards.units.sor.echoBaseDefender)).toBe(true);
+    expect(g.state.player1.groundArena.some(u => u.cardId === Cards.units.sor.deathStarStormtrooper)).toBe(true);
 
     // The marine lost Traitorous and reverted to its owner, player 2.
     expect(marine.upgrades).toHaveLength(0);

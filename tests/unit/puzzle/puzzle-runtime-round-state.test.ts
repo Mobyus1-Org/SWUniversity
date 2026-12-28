@@ -25,7 +25,7 @@ function rawPuzzle(overrides: Record<string, unknown> = {}): RawPuzzleGameState 
   });
   return {
     activePlayer: 1,
-    gamePhase: 1,
+    gamePhase: 0, // ActionPhase (the loader reads a phase index)
     currentRound: 1,
     initiativePlayer: 1,
     initiativeClaimed: true,

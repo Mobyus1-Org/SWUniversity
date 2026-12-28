@@ -93,7 +93,6 @@ describe("HMW_081 Alliance Shield Generator", () => {
     g.loadNewState(
       setup()
         .WithSpaceUnitForPlayer(2, BIG)
-        .WithSpaceUnitForPlayer(2, BIG)
         .Build(),
     );
 
@@ -102,7 +101,8 @@ describe("HMW_081 Alliance Shield Generator", () => {
     expect(g.state.player1.base.damage).toBe(0);
 
     await g.dispatchAsync(1, "pass-action", {});
-    await g.attackWithSpaceUnitAsync(2, 1);
+    g.state.player2.spaceArena[0].ready = true;
+    await g.attackWithSpaceUnitAsync(2, 0);
     await g.chooseBaseAsync(2, 1);
 
     expect(g.state.player1.base.damage).toBe(7); // nothing left to prevent it

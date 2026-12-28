@@ -55,7 +55,7 @@ describe("LAW_079 K-2SO", () => {
     g.loadNewState(
       base()
         .WithGroundUnitForPlayer(1, Cards.units.law.k2so)
-        .WithGroundUnitForPlayer(2, Cards.units.sor.vigilantHonorGuards) // undamaged
+        .WithGroundUnitForPlayer(2, Cards.units.sor.consularSecurityForce) // undamaged
         .Build(),
     );
 

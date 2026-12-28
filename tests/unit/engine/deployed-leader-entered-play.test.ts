@@ -58,6 +58,7 @@ describe("Deployed leaders enter play", () => {
     g.loadNewState(setup(WARRIOR).Build());
 
     await g.deployLeaderAsync(1);
+    await g.chooseNoAsync(1); // The Warrior's Ambush
     await g.attackWithGroundUnitAsync(2, 0);
 
     const target = g.lastDispatchResponse!.resolutionNeeded as NeedsTarget;

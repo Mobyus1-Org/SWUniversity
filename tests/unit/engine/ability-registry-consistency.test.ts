@@ -5,7 +5,7 @@ import { CardTitle, CardType, CardLeaderUnitText } from "@/server/engine/card-db
 
 // Guard against half-wired abilities — the failure mode behind the Luke Skywalker (SOR_005) bug
 // report. A card can be listed in the registries that make an ability *appear* (the action-ability
-// availability list, the Puzzles UI button set, HasOnAttack) while having no code that makes it
+// availability list, HasOnAttack) while having no code that makes it
 // *happen*. Nothing links those registries, so the card looks implemented from every angle except
 // actually using it — and for an Action ability the cost is still paid, so it silently eats a
 // resource and exhausts the leader.
@@ -44,7 +44,6 @@ const dispatch = read("src/server/engine/dispatch-listener.ts");
 const coreFns = read("src/server/engine/core-functions.ts");
 const actionAb = read("src/server/engine/actions/action-ability.ts");
 const onAttackSrc = read("src/server/engine/actions/on-attack.ts");
-const puzzleUI = read("src/containers/PuzzlesPage.tsx");
 
 /**
  * Cards the engine OFFERS as an activatable Action.
@@ -74,10 +73,6 @@ const executes = new Set([
   // DiscardHostsAction (with a condition in DiscardPlayPermission) IS the implementation.
   ...caseIds(funcBody(actionAb, /export function DiscardHostsAction\(/)),
 ]);
-/** Leaders the Puzzles UI renders an action button for. */
-const uiButtons = new Set(
-  quotedIds((puzzleUI.match(/LEADERS_WITH_ACTION_ABILITY = new Set\(\[[\s\S]*?\]\)/) ?? [""])[0]),
-);
 /** Every way a card can be recognised as having an On Attack trigger. */
 const onAttackRegistered = new Set([
   ...caseIds(funcBody(coreFns, /export function HasOnAttack\(/)),
@@ -94,14 +89,11 @@ const label = (id: string) => `${id} (${CardTitle(id) ?? "?"})`;
 const report = (ids: string[]) => ids.sort().map(label).join("\n  ");
 
 // Cards still awaiting implementation. Each entry is a known bug — shrink, never grow.
-const KNOWN_GAPS: Record<"noExecution" | "noUiButton" | "deployedOnAttackUnregistered" | "onAttackNoHandler", string[]> = {
+const KNOWN_GAPS: Record<"noExecution" | "deployedOnAttackUnregistered" | "onAttackNoHandler", string[]> = {
   // Leader Actions that still pay their cost and do nothing.
   noExecution: [
     "SOR_009", // Leia Organa — attack with a Rebel unit, then optionally another
   ],
-  // Implemented in the engine but with no button in the Puzzles UI. Each is blocked on its
-  // execution case above — adding a button first would just surface a no-op.
-  noUiButton: [] as string[],
   // Deployed leader sides whose On Attack never fires.
   deployedOnAttackUnregistered: [
     "ASH_004", // Grand Admiral Thrawn — may defeat an enemy unit if you control more units
@@ -122,16 +114,9 @@ describe("ability registry consistency", () => {
     expect(broken, `These pay their cost and then do nothing:\n  ${report(broken)}\n`).toEqual([]);
   });
 
-  it("every leader Action the engine offers has a button in the Puzzles UI", () => {
-    const allowed = new Set(KNOWN_GAPS.noUiButton);
-    const broken = [...offered]
-      .filter(id => CardType(id) === "Leader" && !uiButtons.has(id) && !allowed.has(id));
-    expect(broken, `Implemented but unreachable in-game:\n  ${report(broken)}\n`).toEqual([]);
-  });
-
   it("every leader whose deployed side has an On Attack is registered in HasOnAttack", () => {
     const allowed = new Set(KNOWN_GAPS.deployedOnAttackUnregistered);
-    const supported = [...new Set([...offered, ...uiButtons])].filter(id => CardType(id) === "Leader");
+    const supported = [...offered].filter(id => CardType(id) === "Leader");
     const broken = supported.filter(
       id => (CardLeaderUnitText(id) ?? "").includes("On Attack")
         && !onAttackRegistered.has(id)
@@ -147,7 +132,7 @@ describe("ability registry consistency", () => {
   });
 
   it("no execution case exists for an ability that is never offered (dead code)", () => {
-    const dead = [...executes].filter(id => !offered.has(id) && !uiButtons.has(id));
+    const dead = [...executes].filter(id => !offered.has(id));
     expect(dead, `Unreachable execution cases:\n  ${report(dead)}\n`).toEqual([]);
   });
 
@@ -155,7 +140,6 @@ describe("ability registry consistency", () => {
     // Stops the allowlist from rotting: once a card is fixed its entry must be removed.
     const stale = [
       ...KNOWN_GAPS.noExecution.filter(id => executes.has(id)),
-      ...KNOWN_GAPS.noUiButton.filter(id => uiButtons.has(id)),
       ...KNOWN_GAPS.deployedOnAttackUnregistered.filter(id => onAttackRegistered.has(id)),
       ...KNOWN_GAPS.onAttackNoHandler.filter(id => onAttackHandled.has(id)),
     ];

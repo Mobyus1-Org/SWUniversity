@@ -28,6 +28,9 @@ export class GameTestAdapter {
   }
 
   loadNewState(gameState: GameState): void {
+    // A reused adapter must not carry the previous state's open prompt into this one.
+    this.connectToEngine();
+    this._lastDispatchResponse = null;
     this._game.currentGameState = gameState;
     this._game.gameStateHistory = [];
     this._game.gameLog = ["Loaded new game state."];
@@ -89,16 +92,24 @@ export class GameTestAdapter {
     return this.dispatchAsync(player, "initiate-attack", { playId: currentPlayId });
   }
 
+  /**
+   * The player the open prompt asks. In chooseGround/SpaceUnitAsync the `player` argument says
+   * whose arena the unit is in, which is not always who chooses it.
+   */
+  private answerer(fallback: PlayerId): PlayerId {
+    return this._lastDispatchResponse?.resolutionNeeded?.player ?? fallback;
+  }
+
   async chooseGroundUnitAsync(player: PlayerId, unitIndex: number): Promise<GameTestAdapter> {
     const playerState = player === 1 ? this.state.player1 : this.state.player2;
     const targetPlayId = playerState.groundArena[unitIndex].playId;
-    return this.dispatchAsync(player, "choose-target", { targetPlayIds: [targetPlayId] });
+    return this.dispatchAsync(this.answerer(player), "choose-target", { targetPlayIds: [targetPlayId] });
   }
 
   async chooseSpaceUnitAsync(player: PlayerId, unitIndex: number): Promise<GameTestAdapter> {
     const playerState = player === 1 ? this.state.player1 : this.state.player2;
     const targetPlayId = playerState.spaceArena[unitIndex].playId;
-    return this.dispatchAsync(player, "choose-target", { targetPlayIds: [targetPlayId] });
+    return this.dispatchAsync(this.answerer(player), "choose-target", { targetPlayIds: [targetPlayId] });
   }
 
   async chooseLeaderAsync(player: PlayerId): Promise<GameTestAdapter> {

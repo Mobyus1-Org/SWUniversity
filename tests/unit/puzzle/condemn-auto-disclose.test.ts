@@ -13,7 +13,7 @@ import { Cards } from "../../card-helpers";
 function newCtx(p2Hand: string[]): EngineContext {
   const raw = {
     activePlayer: 1, gamePhase: "ActionPhase", nextPlayId: 1, currentRound: 1,
-    initiativePlayer: 1, initiativeClaimed: true,
+    initiativePlayer: 2, initiativeClaimed: true,
     player1: {
       base: { cardId: Cards.bases.common.green30HP, damage: 0, epicActionUsed: false },
       leader: { cardId: Cards.leaders.sor.sabineWren, ready: true, deployed: false, epicActionUsed: false },

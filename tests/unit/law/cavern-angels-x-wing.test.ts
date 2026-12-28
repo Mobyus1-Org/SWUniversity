@@ -78,7 +78,7 @@ describe("LAW_189 Cavern Angels X-Wing", () => {
     );
 
     await g.attackWithSpaceUnitAsync(1, 0);
-    await g.chooseBaseAsync(2, 2); // attack the enemy base — nothing hits back
+    await g.chooseBaseAsync(1, 2); // attack the enemy base — nothing hits back
 
     expect(g.state.player1.spaceArena.length).toBe(1); // survived
     // Only the X-Wing's own 2 combat damage; the When Defeated never fired and never prompted.
