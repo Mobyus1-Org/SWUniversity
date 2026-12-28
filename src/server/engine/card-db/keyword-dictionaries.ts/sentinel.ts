@@ -358,6 +358,10 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
     case "HMW_226"://Gungan Battle Wagon
     case "JTL_258"://Corellian Freighter
     case "SEC_060"://Defense Fleet X-Wing
+    case "ASH_219"://Jod Na Nawood
+    case "LAW_237"://Qui-Gon Jinn
+    case "TS26_26"://Mother Talzin
+    case "TS26_34"://Fives
     case "TS26_44"://Arena Reek - Lumbering Beast
       return true;
   }

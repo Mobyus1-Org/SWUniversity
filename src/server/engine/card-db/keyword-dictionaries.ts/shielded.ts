@@ -125,6 +125,7 @@ export function HasShielded(cardId: string, playId?: string, player?: PlayerId, 
     case "HMW_066"://Carrion Spike - Harbinger of Tyranny
     case "IC27_040"://Rose Tico - In the Fight
     case "HMW_213"://Tribubble Bongo Sub
+    case "ASH_212"://Peli Motto
     case "HMW_254"://Captain Tarpals - Grand Army Captain
     case "IC27_041"://Captain Rex - Staunch Advocate
     case "IC27_163"://Bo-Katan Kryze - Right Place, Right Time

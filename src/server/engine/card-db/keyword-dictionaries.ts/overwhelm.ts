@@ -259,6 +259,8 @@ export function HasOverwhelm(cardId: string,
     case "LOF_164"://Wampa
     case "SEC_113"://Daro Commando
     case "SEC_173"://Republic War Walker
+    case "ASH_039"://Baylan Skoll
+    case "HMW_188"://Giant Gorax
     case "TS26_21"://Gar Saxon - Sundari Pillager
     case "IC27_058"://General Veers - Prepared
     case "IC27_059": // reprint of LOF_080

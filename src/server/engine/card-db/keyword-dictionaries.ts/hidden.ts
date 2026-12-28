@@ -67,6 +67,11 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
   }
 
   switch(cardId) {
+    case "ASH_118"://8D8
+    case "ASH_160"://Kachirho Militia
+    case "ASH_177"://Onyx Cinder
+    case "LAW_216"://Jabba's Rancor
+    case "SEC_187"://General Grievous
     case "ASH_125": // Stolen Eta Shuttle
     case "ASH_178": // Knobby White Ice Spider
     case "TS26_19"://Coleman Trebor

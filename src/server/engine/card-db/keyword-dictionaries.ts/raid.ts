@@ -312,6 +312,7 @@ export function RaidAmount(cardId: string, playId?: string, player?: PlayerId, i
     case "SEC_151": amount += 2; break; //Kazuda Xiono
     case "LAW_234": amount += 2; break; //Kage Elite
     case "ASH_154": amount += 1; break; //Honorable Nite Owl
+    case "SEC_242": amount += 1; break; //Elia Kane
     case "ASH_237": amount += 1; break; //Mouse Droid
     case "IC27_065": amount += 3; break; //Darth Maul - Mindful Apprentice
     case "IC27_153": amount += 3; break; //Greef Karga - I Celebrate Your Success

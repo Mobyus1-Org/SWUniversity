@@ -112,6 +112,8 @@ export function HasGrit(cardId: string, playId?: string, player?: PlayerId, isRe
     case "SHD_171"://Covetous Rivals
     case "SHD_061"://Wroshyr Tree Tender
     case "SHD_033"://Synara San - Loyal to Kragan
+    case "ASH_060"://Cobb Vanth
+    case "HMW_078"://Qui-Gon Jinn
     case "SHD_036"://First Light (Headquarters of the Crimson Dawn)
     case "SHD_002"://Qi'Ra Leader Unit
     case "SHD_249"://Wookiee Warrior

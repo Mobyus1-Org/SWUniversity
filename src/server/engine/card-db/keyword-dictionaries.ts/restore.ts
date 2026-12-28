@@ -214,6 +214,11 @@ export function RestoreAmount(cardId: string, playId?: string, player?: PlayerId
     case "HMW_132": amount += 1; break; //Tibidee Mate
     case "HMW_269": amount += 2; break; //Friendly Eopie
     case "SEC_066": amount += 3; break; //Alderaanian Envoys
+    case "ASH_042": amount += 2; break; //Jabba the Hutt
+    case "ASH_063": amount += 1; break; //Bo-Katan's Gauntlet
+    case "ASH_077": amount += 1; break; //Ryder Azadi
+    case "HMW_041": amount += 2; break; //Keeper of Skara Nal
+    case "HMW_084": amount += 1; break; //Gunga City Guard
     case "SEC_259": amount += 1; break; //ASP Laborer
     case "TS26_17": amount += 2; break; //Rush Clovis - Trapped by Authority
     case "TS26_21": amount += 2; break; //Gar Saxon - Sundari Pillager

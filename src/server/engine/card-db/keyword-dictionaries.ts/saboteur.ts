@@ -182,6 +182,7 @@ export function HasSaboteur(cardId: string, playId?: string, player?: PlayerId, 
     case "IC27_007"://Asajj Ventress (Bald and Beautiful) Leader Unit
     case "LAW_017"://Han Solo (I Got a Really Good Feeling) Leader Unit
     case "SEC_018"://DJ (Need a Lift?) Leader Unit
+    case "SEC_174"://Saw Gerrera's U-Wing
     case "ASH_255"://Anakin Skywalker - You Were Right About Me
     case "IC27_155"://Han Solo - Gamblin' Man
       return true;
