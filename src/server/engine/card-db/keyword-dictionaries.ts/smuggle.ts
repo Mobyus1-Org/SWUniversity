@@ -1,6 +1,7 @@
 export function SmuggleCost(cardId: string): number {
   switch (cardId) {
     case "SHD_065": return 7;
+    case "SHD_036": return 7;
     case "SHD_252": return 3;
     case "SHD_149": return 5;
     case "SHD_113": return 6;
@@ -36,6 +37,7 @@ export function SmuggleCost(cardId: string): number {
 
 const smuggleAspectsByCardId: Record<string, string[]> = {
   "SHD_032": ["Vigilance", "Villainy"],
+  "SHD_036": ["Vigilance", "Villainy"],
   "SHD_050": ["Aggression", "Heroism"],
   "SHD_052": ["Vigilance"],
   "SHD_065": ["Vigilance"],

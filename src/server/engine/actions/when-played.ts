@@ -1,3 +1,5 @@
+import { BASE_HEALED_THIS_PHASE, UnitsThatAttackedBase } from "@/server/engine/core-functions";
+import { buildLookThreeDiscard } from "@/server/engine/actions/deck-look";
 import { CardKeywords } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
 import { ResourceTopCardOfDeck, GrantKeywordForPhase, UpgradesYouControl, InitiativePlayer } from "@/server/engine/core-functions";
 import { UpgradeEligibleTargets } from "@/server/engine/card-db/upgrade-attach-restrictions";
@@ -596,6 +598,72 @@ export function resolveWhenPlayed(
   if (!game) throw new Error("Game not found in resolveWhenPlayedAbility");
   if (WhenPlayedLostWithWhenDefeated(cardId)) return null; // IC27_172 Razor Crest
   switch (cardId) {
+    case "ASH_219": // Jod Na Nawood — "You may pay 4 resources. If you do, choose an arena. Exhaust each unit in that arena."
+      return spendableFor(game.currentGameState, player) < 4 ? null : {
+        type: "ability-option", cardId, player, helperText: "Pay 4 resources to exhaust each unit in an arena?", yesLabel: "Pay 4", noLabel: "Skip",
+        onYes: { type: "choose-one", cardId, player, options: [{ id: "ground", label: "Ground" }, { id: "space", label: "Space" }], continuation: null },
+        continuation: null,
+      } satisfies AbilityOptionPending;
+    case "ASH_107": { // Clan Wren Loyalist — search 5 for a card that shares a Trait with a unit you control.
+      const traits107 = [...new Set(GetUnitsForPlayer(player).flatMap(u => UnitTraits(u)))];
+      return traits107.length === 0 ? null : searchDeck(cardId, player, 5, "draw", { filter: { anyTrait: traits107 }, maxChoices: 1 });
+    }
+    case "LAW_229": // The Master Codebreaker
+      return searchDeck(cardId, player, 8, "draw", { filter: { trait: "Gambit" }, maxChoices: 1 });
+    case "LOF_103": // Following the Path — up to 2 Force units, on top in any order; the rest go to the bottom.
+      return searchDeck(cardId, player, 8, "scry", { filter: { type: "Unit", trait: "Force" }, maxChoices: 2 });
+    case "LOF_115": // Dagoyan Master
+      return HasTheForce(player) ? { type: "ability-option", cardId, player, helperText: "Use the Force to search for a Force unit?",
+        yesLabel: "Use the Force", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending : null;
+    case "LAW_237": // Qui-Gon Jinn
+      return buildLookThreeDiscard(game.currentGameState, player, null);
+    case "TS26_38": // Dooku's Solar Sailer
+      return solarSailerXp(player, playId, null);
+    case "SEC_112": // Orn Free Taa
+      return searchDeck(cardId, player, 10, "draw", { filter: { trait: "Law" }, maxChoices: 1 });
+    case "SEC_212": { // Libertine — an enemy unit captures a non-leader friendly unit.
+      const foes212 = GetUnitsForPlayer(GetOtherPlayer(player));
+      const mine212 = GetUnitsForPlayer(player).filter(u => !IsLeaderUnit(u));
+      return foes212.length === 0 || mine212.length === 0 ? null : mandatoryTarget(cardId, player, foes212.map(u => u.playId));
+    }
+    case "SEC_223": // Duchess's Investigators
+      return CanDisclose(player, ["Cunning"]) && GetPlayer(game.currentGameState, GetOtherPlayer(player)).hand.length > 0
+        ? discloseOffer(cardId, player, ["Cunning"], "Disclose Cunning to make the opponent discard a random card?") : null;
+    case "SEC_230": // Charged with Espionage
+      return CanDisclose(player, ["Cunning", "Cunning"])
+        ? discloseOffer(cardId, player, ["Cunning", "Cunning"], "Disclose CunningCunning to look at the opponent's hand?") : null;
+    case "SEC_211": // Faith in Your Friends — the disclose follows the draw (see the deck-search handler).
+      return searchDeck(cardId, player, 3, "draw", { maxChoices: 1, dontReveal: true }) ?? faithInYourFriendsOffer(player);
+    case "TS26_27": { // Fortune and Glory — this unit captures a non-leader unit.
+      const prey27 = AllUnits().filter(u => u.playId !== playId && !IsLeaderUnit(u));
+      return prey27.length === 0 ? null : { ...mandatoryTarget(cardId, player, prey27.map(u => u.playId)), sourcePlayId: playId };
+    }
+    case "TS26_46": { // Secret Marriage — a Shield token to each of up to 2 non-Vehicle units.
+      const units46 = AllUnits().filter(u => !TraitContains(u.cardId, "Vehicle", u.controller, u.playId));
+      return units46.length === 0 ? null : { ...mandatoryTarget(cardId, player, units46.map(u => u.playId)), needsMultiple: true, maxTargets: 2 };
+    }
+    case "TS26_61": { // Encircle — a friendly unit captures an enemy non-leader unit in the same arena.
+      const captors61 = GetUnitsForPlayer(player).filter(u => prisonerCaptorHasVictim(u));
+      return captors61.length === 0 ? null : mandatoryTarget(cardId, player, captors61.map(u => u.playId));
+    }
+    case "HMW_078": { // Qui-Gon Jinn — may defeat a unit that attacked your base this phase.
+      const attackers78 = [...new Set(UnitsThatAttackedBase(player).map(a => a.playId))]
+        .filter(id => id !== playId && GetUnitByPlayId(game.currentGameState, id));
+      return attackers78.length === 0 ? null
+        : optionalTarget(cardId, player, attackers78, "Defeat a unit that attacked your base this phase?", { yesLabel: "Defeat", sourcePlayId: playId });
+    }
+    case "HMW_253": { // Forced Pacification — defeat any number of friendly units.
+      const mine253 = GetUnitsForPlayer(player);
+      return mine253.length === 0 ? null : { ...mandatoryTarget(cardId, player, mine253.map(u => u.playId)), needsMultiple: true, maxTargets: mine253.length };
+    }
+    case "SHD_243": { // Altering the Deal — discard a captured card guarded by a friendly unit.
+      const captives243 = GetUnitsForPlayer(player).flatMap(u => u.captives ?? []);
+      return captives243.length === 0 ? null : mandatoryTarget(cardId, player, captives243.map(c => c.playId));
+    }
+    case "ASH_162": { // Rash Action — attack with a unit, +1/+0.
+      const attackers162 = (GetUnitsForPlayer(player, true) as Unit[]).filter(u => CanUnitAttack(u));
+      return attackers162.length === 0 ? null : mandatoryTarget(cardId, player, attackers162.map(u => u.playId));
+    }
     case "ASH_260": // Mos Espa Watermonger — "You may draw a card. If you do, discard a card."
       return { type: "ability-option", cardId, player, helperText: "Draw a card, then discard a card?", yesLabel: "Draw", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
     case "HMW_217": { // Don't Touch Anything — "Deal 3 damage to a random enemy unit."
@@ -7075,4 +7143,32 @@ export function law185Offer(player: PlayerId, selfPlayId: string | undefined, co
   const others = GetUnitsForPlayer(player).filter(u => u.playId !== selfPlayId);
   if (others.length === 0) return continuation;
   return mandatoryUnitTarget("LAW_185", player, others.map(u => u.playId), continuation);
+}
+
+function discloseOffer(cardId: string, player: PlayerId, needs: string[], helperText: string): AbilityOptionPending {
+  return {
+    type: "ability-option", cardId, player, helperText, yesLabel: "Disclose", noLabel: "Skip",
+    onYes: { type: "play-from-hand", cardId, player, discloseNeeds: needs, continuation: null }, continuation: null,
+  };
+}
+
+/** SEC_211 Faith in Your Friends — "Then, you may disclose CunningCunningCunningHeroismHeroism." */
+export function faithInYourFriendsOffer(player: PlayerId): AbilityOptionPending | null {
+  const needs = ["Cunning", "Cunning", "Cunning", "Heroism", "Heroism"];
+  return CanDisclose(player, needs) ? discloseOffer("SEC_211", player, needs, "Disclose to create 2 Spy tokens?") : null;
+}
+
+/** TS26_38 Dooku's Solar Sailer — "If a base was healed this phase, give an Experience token to another Separatist unit." */
+export function solarSailerXp(player: PlayerId, selfPlayId: string | undefined, continuation: PendingResolution | null): PendingResolution | null {
+  const game = GetGame();
+  if (!game?.currentGameState.currentEffects.some(e => e.cardId === BASE_HEALED_THIS_PHASE)) return continuation;
+  const targets = AllUnits().filter(u => u.playId !== selfPlayId && TraitContains(u.cardId, "Separatist", u.controller, u.playId));
+  return targets.length === 0 ? continuation : mandatoryTarget("TS26_38", player, targets.map(u => u.playId), continuation);
+}
+
+/** TS26_61 Encircle — whether `captor` has an enemy non-leader unit in its arena to capture. */
+function prisonerCaptorHasVictim(captor: Unit): boolean {
+  const game = GetGame()!.currentGameState;
+  const arena = UnitArenaOf(game, captor.playId);
+  return GetUnitsForPlayer(GetOtherPlayer(captor.controller)).some(u => !IsLeaderUnit(u) && UnitArenaOf(game, u.playId) === arena);
 }

@@ -176,6 +176,8 @@ const UPGRADE_GRANTED_UNIT_ACTIONS: Record<string, string> = {
 
 const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
   "ASH_217": "Exhaust",
+  ASH_119: "Create a Mandalorian", // Greef Karga
+  ASH_118: "Deal 1 damage", // 8D8
   LOF_098: "Move to ground", // Leia Organa
   SEC_216: "Exhaust a resource", // Regulations Bureaucrat
   LAW_235: "Create a Credit", // Lady Proxima
@@ -244,6 +246,8 @@ function unitHasAnyAction(unit: { cardId: string; upgrades?: { cardId: string }[
 }
 
 const BASES_WITH_EPIC_ACTION = new Set([
+  "LAW_023", // Great Pit of Carkoon
+  "LAW_026", // Shipbreaking Yard
   "SOR_019", // Security Complex — Epic Action: Shield a non-leader unit
   "SOR_022", "SOR_025", "SOR_028",
   "LAW_029", // Citadel Research Center — Epic Action [1 resource]: cycle a friendly resource

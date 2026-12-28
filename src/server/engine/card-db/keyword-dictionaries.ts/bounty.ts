@@ -23,6 +23,7 @@ export function CountBounties(cardId: string, playId?: string, player?: PlayerId
 
   switch (cardId) {
     case "SHD_125"://Price on Your Head
+    case "TS26_27"://Fortune and Glory
     case "SHD_173"://Guild Target
     case "SHD_221"://Wanted
     case "SHD_071"://Top Target

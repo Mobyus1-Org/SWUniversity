@@ -1,3 +1,7 @@
+import { EnemyNonLeadersThatAttackedBase } from "@/server/engine/core-functions";
+import { CardTraits } from "@/server/engine/card-db/generated";
+import { buildDiscardThreeReturn, buildLookThreeDiscard } from "@/server/engine/actions/deck-look";
+import { solarSailerXp } from "@/server/engine/actions/when-played";
 import { PlayerId } from "@/lib/engine/core-models";
 import { Unit } from "@/server/engine/unit";
 import { ChooseOnePending, ReturnFromDiscardPending, ChooseIndirectTargetPending, OnAttackOrderPending, OnAttackTriggerEntry, PendingResolution, ResolveAttackPending, SpreadDamagePending, GiveXpMultiplePending, SpreadHealPending, MillPending, AbilityTargetPending, AbilityOptionPending, DiscardFromHandPending } from "@/server/engine/pending-resolution";
@@ -747,6 +751,43 @@ function resolveInnateOnAttack(
   continuation: ResolveAttackPending,
 ): PendingResolution | null {
   switch (sourceCardId) {
+    case "LAW_152": { // C-3PO — "another non-leader unit that shares a Trait with a friendly leader."
+      const game152 = GetGame();
+      if (!game152) return continuation;
+      const pState = attacker.controller === 1 ? game152.currentGameState.player1 : game152.currentGameState.player2;
+      const leaderTraits = new Set([...CardTraits(pState.leader.cardId),
+        ...GetUnitsForPlayer(attacker.controller).filter(u => IsLeaderUnit(u)).flatMap(u => UnitTraits(u))]);
+      const eligible = AllUnits().filter(u => u.playId !== attacker.playId && !IsLeaderUnit(u) && UnitTraits(u).some(t => leaderTraits.has(t)));
+      return eligible.length === 0 ? continuation : optionalTarget("LAW_152", attacker.controller, eligible.map(u => u.playId),
+        "Give an Experience token to a unit sharing a Trait with your leader?", { yesLabel: "Give XP", continuation });
+    }
+    case "HMW_041": { // Keeper of Skara Nal
+      const keepers = GetHand(attacker.controller).filter(c => CardTitle(c.cardId) === CardTitle("HMW_041")).length;
+      return keepers < 2 ? continuation : { type: "ability-option", cardId: "HMW_041", player: attacker.controller, sourcePlayId: attacker.playId,
+        helperText: "Discard 2 Keepers of Skara Nal for +15/+0 and Overwhelm?", yesLabel: "Discard 2", noLabel: "Skip", onYes: null, continuation };
+    }
+    case "SHD_088": { // Ephant Mon — "Choose an enemy non-leader unit that attacked your base this phase."
+      const game088 = GetGame();
+      if (!game088) return continuation;
+      const gs = game088.currentGameState;
+      const mine = GetUnitsForPlayer(attacker.controller);
+      const prey = EnemyNonLeadersThatAttackedBase(attacker.controller)
+        .filter(p => mine.some(u => UnitArenaOf(gs, u.playId) === UnitArenaOf(gs, p.playId)));
+      return prey.length === 0 ? continuation : mandatoryTarget("SHD_088", attacker.controller, prey.map(u => u.playId), continuation);
+    }
+    case "LOF_068": // Luthen Rael — "On Attack: Search the top 5 cards of your deck for an Item upgrade, reveal it, and draw it."
+      return searchDeck("LOF_068", attacker.controller, 5, "draw",
+        { filter: { type: "Upgrade", trait: "Item" }, maxChoices: 1, continuation }) ?? continuation;
+    case "LAW_194": { // Doctor Aphra
+      const game194 = GetGame();
+      return game194 ? buildDiscardThreeReturn(game194.currentGameState, game194.gameLog, attacker.controller, "LAW_194", continuation) : continuation;
+    }
+    case "LAW_237": { // Qui-Gon Jinn — shared with his When Played.
+      const game237 = GetGame();
+      return game237 ? buildLookThreeDiscard(game237.currentGameState, attacker.controller, continuation) : continuation;
+    }
+    case "TS26_38": // Dooku's Solar Sailer — shared with its When Played.
+      return solarSailerXp(attacker.controller, attacker.playId, continuation);
     case "IC27_081": { // Mace Windu (Dropping By) — "On Attack: Give an Experience token to this unit."
                        // Lands before damage, so the token's +1/+1 counts in this attack.
       const game081 = GetGame();

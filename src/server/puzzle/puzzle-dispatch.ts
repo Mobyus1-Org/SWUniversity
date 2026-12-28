@@ -1041,6 +1041,28 @@ function resolveAutoOption(
       : NOTHING_TO_DO;
   }
 
+  // P2's own "may" abilities from the 2026-12-28 batch that the solver can set off. LOF_115, SEC_153,
+  // SEC_159 and HMW_044 are declined: none of them can change a single action phase enough to be worth
+  // answering their follow-up prompts.
+  if (pending.type === "ability-option" && pending.player === 2
+      && ["LOF_115", "SEC_153", "SEC_159", "HMW_044"].includes(pending.cardId)) {
+    return { dispatchType: "choose-option", dispatchData: { option: "No" } };
+  }
+  // JTL_073 Grim Valor on a P2 unit: exhaust the solver's best ready unit.
+  if (pending.type === "ability-option" && pending.cardId === "JTL_073" && pending.player === 2) {
+    return { dispatchType: "choose-option", dispatchData: { option: solverHasAnyUnit(gameState) ? "Yes" : "No" } };
+  }
+  // TS26_27 Fortune and Glory's Bounty, collected by P2: their sturdiest unit captures the solver's best one.
+  if (pending.type === "ability-target" && pending.player === 2 && pending.cardId === "TS26_27_captor") {
+    const captor = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "soak") ?? pending.fromPlayIds[0];
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [captor] } };
+  }
+  if (pending.type === "ability-target" && pending.player === 2
+      && (pending.cardId === "JTL_073" || pending.cardId === "TS26_27_victim")) {
+    const target = pickOpponentTargetAmongMyUnits(pending.fromPlayIds, gameState) ?? pending.fromPlayIds[0];
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } };
+  }
+
   // JTL_104 Raddus controlled by the opponent (P2): its When Defeated deals damage equal to its
   // power to one of the solver's units. Auto-pick the worst-case target — ready units first, then
   // highest current power (see pickOpponentTargetAmongMyUnits).

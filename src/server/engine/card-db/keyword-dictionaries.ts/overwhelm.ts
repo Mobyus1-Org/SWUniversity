@@ -84,6 +84,7 @@ export function HasOverwhelm(cardId: string,
         case "LOF_114"://Kaadu
         case "LOF_126"://Overpower
         case "ASH_007_overwhelm"://Grand Admiral Sloane leader Action — for this phase
+        case "HMW_041"://Keeper of Skara Nal — Overwhelm for this attack
         case "LAW_001"://Saw Gerrera — Overwhelm for this attack
         case "IC27_077"://Mon Mothma — Overwhelm for this attack
         case "IC27_127"://Act of Aggression — Overwhelm for this phase

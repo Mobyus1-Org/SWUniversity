@@ -1,4 +1,4 @@
-import { GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitsForPlayer, LeaderAbilitiesIgnored, PlayerHasUnitWithAspectInPlay, TraitContains , ImperialUnitInDiscardHasKeyword, KeywordsRemoved } from "@/server/engine/core-functions";
+import {BaseHasTrait, GetCurrentEffectsForPlayer, GetPlayIdForUniqueUnitInPlay, GetUnitsForPlayer, ImperialUnitInDiscardHasKeyword, KeywordsRemoved, LeaderAbilitiesIgnored, PlayerHasUnitWithAspectInPlay, TraitContains} from "@/server/engine/core-functions";
 import { PlayerId } from "@/lib/engine/core-models";
 
 export function HasShielded(cardId: string, playId?: string, player?: PlayerId, isRecursion = false): boolean
@@ -36,6 +36,13 @@ export function HasShielded(cardId: string, playId?: string, player?: PlayerId, 
         }
       break;
     }
+  }
+
+  // HMW_084 Gunga City Guard — "While you control another Gungan unit or a Naboo base, this unit gains Shielded."
+  if (cardId === "HMW_084" && player
+      && (BaseHasTrait(player, "Naboo")
+        || GetUnitsForPlayer(player).some(u => u.playId !== playId && TraitContains(u.cardId, "Gungan", player, u.playId)))) {
+    return true;
   }
 
   switch(cardId)

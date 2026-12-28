@@ -679,6 +679,12 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
       case "ASH_217": // Mayor's Majordomo — Action [Exhaust, discard a card]: Exhaust a unit.
         if (GetHand(player).length > 0) abilities.push(cardId);
         break;
+      case "ASH_119": // Greef Karga — Action [1 resource, Exhaust]. (Soft-passes if your base wasn't attacked.)
+        abilities.push(cardId);
+        break;
+      case "ASH_118": // 8D8 — Action [Exhaust]: deal 1 damage to another friendly unit.
+        if (GetUnitsForPlayer(player).some(u => u.playId !== playId)) abilities.push(cardId);
+        break;
       case "IC27_070": // C-3PO (Impulse Buy) — Action [Exhaust]: Give an Experience token to another
                        // unit, either side.
         if (AllUnits().some(u => u.playId !== playId)) abilities.push(cardId);
@@ -1063,6 +1069,8 @@ export function ActionAbilityCost(cardId: string): number {
       return 2;
     case "SHD_087-1"://Crosshair
       return 2;
+    case "ASH_119"://Greef Karga
+      return 1;
     case "IC27_120"://Rey (Embracing Destiny) — plus a discard, paid in resolveActionAbility
       return 1;
       case "SHD_256"://Mercenary Gunship

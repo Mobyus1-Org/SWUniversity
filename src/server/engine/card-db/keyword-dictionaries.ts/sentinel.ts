@@ -125,6 +125,8 @@ export function HasSentinel(cardId: string, playId?: string, player?: PlayerId, 
       //Spark of Rebellion
       case "LAW_105"://Sentinel while this unit is upgraded (a token counts)
         return unit.upgrades.length > 0;
+      case "TS26_50": // General Grievous — "While this unit is undamaged, he gains Sentinel."
+        return unit.damage === 0;
       case "TS26_20": // 501st Veteran — while undamaged
         return unit.damage === 0;
       case "SOR_211"://Gamorrean Guards

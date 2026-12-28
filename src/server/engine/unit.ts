@@ -1,3 +1,4 @@
+import { CardKeywords } from "@/server/engine/card-db/keyword-dictionaries.ts/all-keywords";
 import { CardInPlay, CONDEMN_BLANK, HP_MOD, PHASE_STAT_MOD, POWER_MOD, PlayerId, Unit as UnitInterface } from "@/lib/engine/core-models";
 import { IsLeaderUnit, BD1GrantActive, PlayerControlsCardWithTitle, GetCurrentEffectsForPlayer, EffectiveRaid, GetHand, GetUnitsForPlayer, GetLeaderForPlayer, GetResources, GetBaseDamage, LeaderAbilitiesIgnored, TraitContains, CardIsLeader, IsCoordinateActive, InitiativePlayer, HasTheForce, DistinctCostsInDiscard, UnitArenaOf, GetGame, UnitHasNoAbilities, TokenUnitAttackedThisPhase, UpgradeEntriesYouControl, UNIT_HEALED } from "@/server/engine/core-functions";
 import { CardArena, CardAspects, CardCost, CardHp, CardPower, CardTitle, CardType } from "@/server/engine/card-db/generated";
@@ -169,6 +170,14 @@ export class Unit implements UnitInterface {
           power += this.damage > 0 ? 1 : 0;
           break;
       }
+    }
+
+    // SEC_212 Libertine — +1/+0 for each captured card it's guarding.
+    // SEC_112 Orn Free Taa — +1/+0 for each Law card in your discard pile.
+    if (this.cardId === "SEC_212" && !this.LostAbilities()) power += this.captives.length;
+    if (this.cardId === "SEC_112" && !this.LostAbilities()) {
+      const gs = GetGame()?.currentGameState;
+      if (gs) power += (this.controller === 1 ? gs.player1 : gs.player2).discard.filter(c => TraitContains(c.cardId, "Law", this.controller)).length;
     }
 
     // Check for other units that buff power
@@ -777,6 +786,11 @@ function selfStatBonus(unit: Unit): number {
   if (unit.LostAbilities()) return 0;
   switch (unit.cardId) {
     // TWI_090 Echo — "Coordinate — This unit gets +2/+2." Coordinate turns on at 3+ friendly units.
+    // TS26_50 General Grievous — "This unit gets +1/+1 for each resource you control."
+    case "TS26_50": {
+      const gs = GetGame()?.currentGameState;
+      return gs ? (unit.controller === 1 ? gs.player1 : gs.player2).resources.length : 0;
+    }
     case "TWI_090":
       return IsCoordinateActive(unit.controller) ? 2 : 0;
     // TWI_240 332nd Stalwart — "Coordinate — This unit gets +1/+1."
@@ -911,6 +925,10 @@ function friendlyAuraBonus(unit: Unit): number {
   const friendly = GetUnitsForPlayer(unit.controller);
   const active = (u: UnitInterface) => !Unit.FromInterface(u).LostAbilities();
   let bonus = 0;
+
+  // ASH_100 Gallius Rax — "Other friendly units with 2 or more different keywords get +2/+2."
+  const raxes = friendly.filter(u => u.cardId === "ASH_100" && u.playId !== unit.playId && active(u)).length;
+  if (raxes > 0 && CardKeywords(unit.cardId, unit.controller, unit.playId).size >= 2) bonus += raxes * 2;
 
   // Victor Leader: other friendly SPACE units only.
   if (isSpaceUnit(unit)) {

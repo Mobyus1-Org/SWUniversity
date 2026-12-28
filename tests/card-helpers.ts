@@ -530,6 +530,7 @@ export const Cards = {
       firstLight: "SHD_036",
       embo: "SHD_059",
       kraganGorr: "SHD_241",
+      ephantMon: "SHD_088",
     },
     jtl: {
       radiantViiAmbassadorsArrival: "JTL_226",   // -1/-0 per damage on enemies; 5 indirect
@@ -772,6 +773,8 @@ export const Cards = {
       tauntaun: "LOF_064",
       saeseeTiin: "LOF_167",
       t6Shuttle1974: "LOF_047",
+      luthenRael: "LOF_068",
+      dagoyanMaster: "LOF_115",
     },
     twi: {
       sabineWren: "TWI_195",
@@ -995,6 +998,14 @@ export const Cards = {
       theGalleon: "SEC_141",
       regulationsBureaucrat: "SEC_216",
       screechingTieFighter: "SEC_185",
+      talaDurith: "SEC_203",
+      sawGerrerasUWing: "SEC_174",
+      ornFreeTaa: "SEC_112",
+      luthensHaulcraft: "SEC_153",
+      duchesssInvestigators: "SEC_223",
+      ahsokaTano: "SEC_096",
+      chairmanPapanoida: "SEC_159",
+      libertine: "SEC_212",
     },
     law: {
       sebulbasPodracer: "LAW_176",
@@ -1124,6 +1135,12 @@ export const Cards = {
       criminalContact: "LAW_258",
       brokenHorn: "LAW_083",
       midRimSharpshooter: "LAW_193",
+      houndsTooth: "LAW_033",
+      boontaEveFlagbearer: "LAW_112",
+      c3PO: "LAW_152",
+      theMasterCodebreaker: "LAW_229",
+      quiGonJinn: "LAW_237",
+      doctorAphra: "LAW_194",
     },
     ash: {
       wookieeChieftain: "ASH_175",   // 4/6 Ground Wookiee, not unique — a Wookiee fixture that never trips the unique rule
@@ -1260,6 +1277,18 @@ export const Cards = {
       outcast: "ASH_041",
       mosEspaWatermonger: "ASH_260",
       reanimatedNightTrooper: "ASH_045",
+      garSaxon: "ASH_047",
+      cobbVanth: "ASH_060",
+      grogu: "ASH_155",
+      onyxCinder: "ASH_177",
+      galliusRax: "ASH_100",
+      axeWoves: "ASH_169",
+      greefKarga: "ASH_119",
+      jodNaNawood: "ASH_219",
+      kachirhoMilitia: "ASH_160",
+      clanWrenLoyalist: "ASH_107",
+      boKatansGauntlet: "ASH_063",
+      the8d8: "ASH_118",
     },
     ts26: {
       jendirianValley_18: "TS26_18",
@@ -1301,6 +1330,10 @@ export const Cards = {
       jangoFett: "TS26_75",
       barrissOffee: "TS26_78",
       separatistCouncil: "TS26_49",
+      fortuneAndGlory: "TS26_27",
+      dookusSolarSailer: "TS26_38",
+      generalGrievous: "TS26_50",
+      boKatanKryze: "TS26_65",
     },
     ibh: {
       lukeSkywalker: "IBH_020", // Do You Read Me? — Restore 2; WP: may deal 3 to a ground unit
@@ -1473,6 +1506,10 @@ export const Cards = {
       dookusSolarSailer: "HMW_154",
       talzinsShuttle: "HMW_040",
       ezraBridgerFear: "HMW_168",
+      gungaCityGuard: "HMW_084",
+      keeperOfSkaraNal: "HMW_041",
+      imaGunDi: "HMW_044",
+      quiGonJinn: "HMW_078",
     },
     ic27: {
       morganElsbethTalesBasedOnTruths: "IC27_179",   // On Attack reveal top; 6+ draw else discard
@@ -1659,6 +1696,7 @@ export const Cards = {
       jarekYeager: "JTL_109",
       targetingComputer: "JTL_171",
       deathStarPlans: "JTL_260",   // +0/+0 — swaps hands when attacked; first unit each round costs 2 less
+      grimValor: "JTL_073",
     },
     lof: {
       jediHolocron: "LOF_051",
@@ -1826,6 +1864,7 @@ export const Cards = {
       remnantReserves: "SHD_093",
       thisIsTheWay: "SHD_253",
       crippleAuthority: "SHD_156",
+      alteringTheDeal: "SHD_243",
     },
     sor: {
       searchYourFeelings: "SOR_042",
@@ -2015,6 +2054,8 @@ export const Cards = {
       recklessLanding: "TS26_32",
       kouhunAssassination: "TS26_33",
       backedByBlackSun: "TS26_70",
+      secretMarriage: "TS26_46",
+      encircle: "TS26_61",
     },
     sec: {
       oneWayOut: "SEC_157",
@@ -2055,6 +2096,8 @@ export const Cards = {
       oppressionBreedsRebellion: "SEC_158",
       pursueTheLead: "SEC_178",
       bogDownInProcedure: "SEC_234",
+      chargedWithEspionage: "SEC_230",
+      faithInYourFriends: "SEC_211",
     },
     ash: {
       displayOfStrength: "ASH_136",
@@ -2089,6 +2132,7 @@ export const Cards = {
       perseverance: "ASH_089",
       buyTime: "ASH_091",
       exploitAdvantage: "ASH_246",
+      rashAction: "ASH_162",
     },
     law: {
       flashTheVents: "LAW_205",
@@ -2160,6 +2204,7 @@ export const Cards = {
       overpower: "LOF_126",
       doOrDoNot: "LOF_175",
       impossibleEscape: "LOF_218",
+      followingThePath: "LOF_103",
     },
     ibh: {
       recovery: "IBH_013",
@@ -2207,6 +2252,7 @@ export const Cards = {
       dontTouchAnything: "HMW_217",
       razeToRuin: "HMW_161",
       trustYourself: "HMW_101",
+      forcedPacification: "HMW_253",
     },
     ic27: {
       helloThere: "IC27_044", // reprint of TWI_052

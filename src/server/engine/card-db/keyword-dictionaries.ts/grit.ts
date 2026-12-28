@@ -19,7 +19,8 @@ export function HasGrit(cardId: string, playId?: string, player?: PlayerId, isRe
       for (const u of units) {
         switch (u.cardId) {
           case "SHD_036"://First Light - Headquarters of the Crimson Dawn
-            return true;
+            if (!Unit.FromInterface(u).LostAbilities()) return true;
+            break;
           default:
             break;
         }

@@ -59,6 +59,10 @@ export function resolveWhenDefeated(
 function withGrantedWhenDefeated(unit: Unit, player: PlayerId, rest: PendingResolution | null): PendingResolution | null {
   let chain = rest;
   for (const up of unit.upgrades) {
+    if (up.cardId === "JTL_073") { // Grim Valor
+      const ready = AllUnits().filter(u => u.ready);
+      if (ready.length > 0) chain = optionalTarget("JTL_073", player, ready.map(u => u.playId), "Exhaust a unit?", { yesLabel: "Exhaust", continuation: chain });
+    }
     if (up.cardId === "TS26_52") {
       const friendly = GetUnitsForPlayer(player);
       if (friendly.length > 0) chain = mandatoryTarget("TS26_52", player, friendly.map(u => u.playId), chain);
@@ -92,6 +96,16 @@ function resolveWhenDefeatedInner(
   player: PlayerId,
   causedByCombatDamage: boolean = false,
 ): PendingResolution | null {
+  // ASH_063 Bo-Katan's Gauntlet — each OTHER friendly non-token unit gains "When Defeated: Create a
+  // Mandalorian token." One per Gauntlet.
+  {
+    const game063 = GetGame();
+    if (game063 && !unit.IsTokenUnit()) {
+      const grants063 = GetUnitsForPlayer(player).filter(u => u.cardId === "ASH_063" && u.playId !== unit.playId && !Unit.FromInterface(u).LostAbilities()).length;
+      for (let i = 0; i < grants063; i++) CreateMandalorianToken(game063.currentGameState, player, game063.gameLog, "ASH_063");
+    }
+  }
+
   // TWI_169 Clone Cohort: attached unit gains "When Defeated: Create a Clone Trooper token." TWI_129
   // In Defense of Kamino grants the same to Republic units for the phase.
   {
@@ -279,6 +293,27 @@ function resolveOwnWhenDefeated(
   }
 
   switch (unit.cardId) {
+    case "SEC_153": { // Luthen's Haulcraft — "You may choose an opponent and disclose … that opponent discards 2 cards."
+      const needs153 = ["Aggression", "Aggression", "Heroism"];
+      const game153 = GetGame();
+      const foe153 = player === 1 ? game153?.currentGameState.player2 : game153?.currentGameState.player1;
+      return !foe153 || foe153.hand.length === 0 || !CanDisclose(player, needs153) ? null
+        : { type: "ability-option", cardId: "SEC_153", player, helperText: "Disclose to make your opponent discard 2 cards?", yesLabel: "Disclose", noLabel: "Skip",
+          onYes: { type: "play-from-hand", cardId: "SEC_153", player, discloseNeeds: needs153, continuation: null }, continuation: null };
+    }
+    case "HMW_044": { // Ima-Gun Di — "If you control fewer resources than an opponent…"
+      const gs044 = GetGame()?.currentGameState;
+      if (!gs044) return null;
+      const mine = player === 1 ? gs044.player1 : gs044.player2;
+      const theirs = player === 1 ? gs044.player2 : gs044.player1;
+      return mine.resources.length >= theirs.resources.length || mine.hand.length === 0 ? null
+        : { type: "ability-option", cardId: "HMW_044", player, helperText: "Resource a card from your hand and the top card of your deck?",
+          yesLabel: "Resource", noLabel: "Skip", continuation: null,
+          onYes: { type: "discard-from-hand", targetPlayer: player, count: 1, resourceInstead: "HMW_044", thenResourceTopCard: true, continuation: null } };
+    }
+    case "LOF_115": // Dagoyan Master — "When Defeated: You may use the Force." The search follows a Yes.
+      return HasTheForce(player) ? { type: "ability-option", cardId: "LOF_115", player, helperText: "Use the Force to search for a Force unit?",
+        yesLabel: "Use the Force", noLabel: "Skip", onYes: null, continuation: null } : null;
     case "IC27_078": // Anakin Skywalker (Destined for Darkness) — "When Defeated: Search your deck
                      // for a card named Darth Vader, reveal it, and draw it." Any printing, any type.
       return searchDeck("IC27_078", player, -1, "draw", { filter: { title: "Darth Vader" }, maxChoices: 1 });

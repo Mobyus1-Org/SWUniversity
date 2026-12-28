@@ -12,6 +12,8 @@ export function HasPlot(cardId: string, playId?: string, player?: PlayerId)
 
   switch(cardId) {
     case "SEC_235": // The Wrong Ride
+    case "SEC_203": // Tala Durith
+    case "TS26_46": // Secret Marriage
     case "SEC_255": // Remote Escort Tank
     case "SEC_172"://Cinta Kaz
     case "SEC_176"://Sudden Ferocity

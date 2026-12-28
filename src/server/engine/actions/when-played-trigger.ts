@@ -82,6 +82,7 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "HMW_123", // King Grakchawwaa — resource + ready a card per other friendly Wookiee
   "LAW_134", // Bib Fortuna (Die Wanna Wanga?) — Credit token with another Underworld unit
   "IC27_155", // Han Solo (Gamblin' Man) — the random discard when there is no deck to search
+  "TS26_23", // Assault Lander LAAT — 2 Clone Troopers
   "HMW_180", // Stormchaser — draw if a Disaster card is in your discard pile (the reveal offer is a prompt)
 ]);
 
@@ -118,6 +119,9 @@ export function resolveWhenPlayedTrigger(
       }
       break;
     }
+    case "TS26_23": // Assault Lander LAAT — "When Played: Create 2 Clone Trooper tokens."
+      for (let i = 0; i < 2; i++) CreateCloneTrooper(gs, trigger.fromPlayer, log, "TS26_23");
+      break;
     case "JTL_090": // Executor — "When Played: Create 3 TIE Fighter tokens."
       for (let i = 0; i < 3; i++) CreateTieFighter(gs, trigger.fromPlayer, log, "JTL_090");
       break;

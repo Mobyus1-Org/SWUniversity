@@ -40,6 +40,8 @@ export interface AbilityOptionPending {
   reuseOnAttack?: { kind: "innate" | "upgrade" | "effect"; cardId: string; upgradePlayId?: string };
   /** HMW_060 Vice Admiral Rampart's offer: the base upgrade whose defeat he would replace. */
   replacedUpgradePlayId?: string;
+  /** ASH_060 Cobb Vanth's offer: the unit just played, which gets the Shield token. */
+  playedPlayId?: string;
   /** HMW_215 L3-37's offer: the discard-pile playId of the event that may be played again for free. */
   replayFromDiscardPlayId?: string;
   /**
@@ -201,6 +203,8 @@ export interface DiscardFromHandPending {
    * up-to discard, but each chosen card goes to the resource zone instead. Holds the source card id.
    */
   resourceInstead?: string;
+  /** HMW_044 Ima-Gun Di: once the card from hand is resourced, resource the top card of the deck too. */
+  thenResourceTopCard?: boolean;
   /**
    * IC27_144 Jango Fett: "If you do, return an event from your discard pile to your hand." Picked
    * after the discard, so the card just discarded is itself a legal choice. Holds the source card id.
@@ -986,7 +990,7 @@ export interface PeekHandPending {
   /** If true, the peeking player must choose one card from the target hand to discard. */
   mustDiscard: boolean;
   /** If set, only cards of this type are eligible to be discarded. */
-  discardFilter?: "non-unit" | "event";
+  discardFilter?: "non-unit" | "event" | "unit";
   /**
    * If set, only cards with this exact TITLE are eligible to be discarded (SEC_186 Garindan
    * "discard a card with that name"). Matched on title rather than cardId because separate

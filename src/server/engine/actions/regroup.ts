@@ -3,7 +3,7 @@ import type { GameState, PlayerState } from "@/lib/engine/game";
 import type { PlayerId } from "@/lib/engine/core-models";
 import type { PendingResolution } from "@/server/engine/pending-resolution";
 import { CardArena, CardTitle } from "@/server/engine/card-db/generated";
-import { AfterNonCombatUnitDamage, DealDamageToBase, DefeatResource, DrawCardForPlayer, QueueWhenDiscardedTrigger, ReadyUnit, DealDamageToUnit } from "@/server/engine/core-functions";
+import { QueueOwnDrawReaction, AfterNonCombatUnitDamage, DealDamageToBase, DefeatResource, DrawCardForPlayer, QueueWhenDiscardedTrigger, ReadyUnit, DealDamageToUnit } from "@/server/engine/core-functions";
 import { Unit } from "@/server/engine/unit";
 import { RecordEnteredPlay, CreateCreditToken } from "@/server/engine/token-helpers";
 
@@ -260,6 +260,7 @@ export function finishRegroupDraw(gs: GameState, log: string[]): void {
     const penalty = (toDraw - drawn) * 3;
     if (drawn > 0) {
       log.push(`Player ${player} drew ${drawn} card(s).`);
+      QueueOwnDrawReaction(gs, player); // ASH_169 Axe Woves
     }
     if (penalty > 0) {
       DealDamageToBase(gs, player, penalty); // ASH_070 At Attin Safety Droid

@@ -5,7 +5,7 @@ import type { Unit } from "@/server/engine/unit";
 import type { BountyPending, PendingResolution } from "@/server/engine/pending-resolution";
 
 type BountyEffect = {
-  kind: "draw-card" | "give-shield" | "ready-2-resources" | "play-free-under-control" | "deal-base-damage"
+  kind: "draw-card" | "friendly-capture" | "give-shield" | "ready-2-resources" | "play-free-under-control" | "deal-base-damage"
     | "heal-base" | "next-unit-discount" | "deal-unit-damage" | "heal-unit-or-base" | "search-play"
     | "resource-top-card" | "replay-own" | "draw-cards" | "search-draw" | "xp-up-to-2";
   sourceCardId: string;
@@ -50,6 +50,9 @@ function getBountyEffects(unit: Unit): BountyEffect[] {
         break;
     }
   }
+
+  // TS26_27 Fortune and Glory — "Bounty — A friendly unit captures a non-leader unit."
+  if (unit.cardId === "TS26_27") effects.push({ kind: "friendly-capture", sourceCardId: "TS26_27" });
 
   for (const upgrade of unit.upgrades) {
     switch (upgrade.cardId) {

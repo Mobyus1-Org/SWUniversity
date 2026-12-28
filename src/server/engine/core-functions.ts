@@ -1763,6 +1763,9 @@ export function DealDamageToBase(
  * Heals `amount` damage from a player's base, floored at 0. Shared by every card that
  * heals a base (Grassroots Resistance, Lost and Forgotten, …).
  */
+/** "If a base was healed this phase" (TS26_38 Dooku's Solar Sailer). */
+export const BASE_HEALED_THIS_PHASE = "BASE_HEALED_THIS_PHASE";
+
 /**
  * The ONLY way damage is healed from a base (a guard test bans direct writes). Applies TWI_132
  * Confederate Tri-Fighter's "Bases can't be healed", caps the heal at the base's damage, and queues
@@ -1781,6 +1784,9 @@ export function HealBaseForPlayer(
   const healed = Math.min(amount, playerObj.base.damage);
   if (healed <= 0) return 0;
   playerObj.base.damage -= healed;
+  if (!gs.currentEffects.some(e => e.cardId === BASE_HEALED_THIS_PHASE)) {
+    gs.currentEffects.push({ cardId: BASE_HEALED_THIS_PHASE, duration: "Phase", affectedPlayer: player });
+  }
   const prefix = fromCardId ? `${CardTitle(fromCardId)}: ` : "";
   gameLog.push(`${prefix}healed ${healed} damage from Player ${player}'s base.`);
   for (const u of [...playerObj.groundArena, ...playerObj.spaceArena]) {
@@ -1835,7 +1841,9 @@ export function UnitHasWhenDefeatedAbility(unit: Unit): boolean {
   if (unit.LostAbilities() || WhenDefeatedAbilitiesSuppressed()) return false;
   if (CardText(unit.cardId).includes("When Defeated")) return true;
   // Upgrades whose text grants the attached unit a When Defeated.
-  if (unit.upgrades.some(u => ["TWI_218", "TWI_169", "SHD_053", "SHD_104", "IC27_085", "SEC_156", "LAW_201", "LAW_141", "TS26_52", "TS26_35", "SEC_039"].includes(u.cardId))) return true;
+  if (unit.upgrades.some(u => ["TWI_218", "TWI_169", "SHD_053", "SHD_104", "IC27_085", "SEC_156", "LAW_201", "LAW_141", "TS26_52", "TS26_35", "SEC_039", "JTL_073"].includes(u.cardId))) return true;
+  // ASH_063 Bo-Katan's Gauntlet — granted to each other friendly non-token unit.
+  if (!unit.IsTokenUnit() && GetUnitsForPlayer(unit.controller).some(u => u.cardId === "ASH_063" && u.playId !== unit.playId)) return true;
   // TWI_129 In Defense of Kamino — granted for the phase to each friendly Republic unit.
   if (GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "TWI_129" && e.targetPlayId === unit.playId)) return true;
   // TWI_103 Pyrrhic Assault — "For this phase, each friendly unit gains 'When Defeated: …'."
@@ -2645,8 +2653,14 @@ const OPPONENT_DREW_UNITS = new Set([
  * (the deck-search "draw") must call it too.
  */
 export function QueueOpponentDrewReaction(gs: GameState, drawingPlayer: PlayerId): void {
+  QueueOwnDrawReaction(gs, drawingPlayer);
   // "During the action phase" — the regroup draw must not trigger it.
   if (gs.gamePhase !== "ActionPhase") return;
+  // SEC_159 Chairman Papanoida — "When a player draws 1 or more cards during the action phase".
+  for (const u of [...GetUnitsForPlayer(1), ...GetUnitsForPlayer(2)]) {
+    if (u.cardId !== "SEC_159" || Unit.FromInterface(u).LostAbilities()) continue;
+    gs.triggerBag.push({ triggerType: "you-drew", cardId: u.cardId, fromPlayer: u.controller as PlayerId, playId: u.playId, nested: true });
+  }
   // "When YOU draw 1 or more cards during the action phase" — LAW_052 The Mandalorian. One trigger
   // per draw event, however many cards it drew, so it is queued here with the opponent's reactions.
   for (const u of GetUnitsForPlayer(drawingPlayer)) {
@@ -2663,6 +2677,14 @@ export function QueueOpponentDrewReaction(gs: GameState, drawingPlayer: PlayerId
       playId: u.playId,
       nested: true,
     });
+  }
+}
+
+/** ASH_169 Axe Woves — "When you draw 1 or more cards": every phase, the regroup draw included. */
+export function QueueOwnDrawReaction(gs: GameState, drawingPlayer: PlayerId): void {
+  for (const u of GetUnitsForPlayer(drawingPlayer)) {
+    if (u.cardId !== "ASH_169" || Unit.FromInterface(u).LostAbilities()) continue;
+    gs.triggerBag.push({ triggerType: "you-drew", cardId: u.cardId, fromPlayer: drawingPlayer, playId: u.playId, nested: true });
   }
 }
 
@@ -2849,6 +2871,13 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "IC27_008": //Princess Leia (deployed) — On Attack: draw, then a hand card to top/bottom of deck
     case "LAW_006": //Vel Sartha (deployed) — On Attack: may give an Experience token; opponent gets a Credit
     case "LAW_012": //Sebulba (deployed) — On Attack: discard a card from your deck
+    case "LAW_152": //C-3PO — On Attack: XP to a non-leader unit sharing a Trait with your leader
+    case "HMW_041": //Keeper of Skara Nal — On Attack: discard 2 Keepers for +15/+0 and Overwhelm
+    case "SHD_088": //Ephant Mon — On Attack: a friendly unit captures a unit that attacked your base
+    case "LOF_068": //Luthen Rael — On Attack: search 5 for an Item upgrade
+    case "LAW_194": //Doctor Aphra — On Attack: discard 3, may return an Underworld card
+    case "LAW_237": //Qui-Gon Jinn — On Attack: look at 3, may discard 1
+    case "TS26_38": //Dooku's Solar Sailer — On Attack: XP to a Separatist if a base was healed
     case "LAW_017": //Han Solo (deployed) — On Attack: defeat any number of friendly tokens for damage
     case "TS26_01": //Count Dooku (deployed) — On Attack: create 2 Battle Droid tokens
     case "TS26_03": //Maul (deployed) — On Attack: Experience + 1 damage to a unit with more keywords than XP

@@ -766,7 +766,16 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - jtlConditionalSelfDiscount(game, player, cardId)
     - nextResistanceCardDiscount(game, player, cardId)
     - aggrocrabDiscount(game, player, cardId)
+    - masterCodebreakerDiscount(game, player, cardId)
   );
+}
+
+/** LAW_229 The Master Codebreaker — "The first Gambit card you play each round costs 1 resource less." */
+function masterCodebreakerDiscount(game: GameState, player: PlayerId, cardId: string): number {
+  if (!TraitContains(cardId, "Gambit", player)) return 0;
+  if (game.roundState.cardsPlayedThisRound.some(c => c.fromPlayer === player && TraitContains(c.cardId, "Gambit", player))) return 0;
+  const p = player === 1 ? game.player1 : game.player2;
+  return [...p.groundArena, ...p.spaceArena].some(u => u.cardId === "LAW_229" && !Unit.FromInterface(u).LostAbilities()) ? 1 : 0;
 }
 
 /** HMW_184 Aggrocrab — "While you have the initiative, this unit costs 1 resource less to play." */
@@ -800,6 +809,10 @@ function jtlConditionalSelfDiscount(game: GameState, player: PlayerId, cardId: s
     }
     case "LAW_179": // Fear and Dead Men — 1 less per card discarded from your hand this phase.
       return (game.roundState.cardsDiscardedThisPhase ?? []).filter(d => d.player === player && d.from === "Hand").length;
+    case "TS26_61": { // Encircle — 1 less for each friendly unit.
+      const own = player === 1 ? game.player1 : game.player2;
+      return own.groundArena.length + own.spaceArena.length;
+    }
     case "TS26_83": // Take Aim
     case "TS26_47": // Take Cover
     case "TS26_71": { // Take Action — 1 less for each friendly leader unit.

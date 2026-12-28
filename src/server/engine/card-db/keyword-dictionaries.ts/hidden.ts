@@ -35,6 +35,10 @@ export function HasHidden(cardId: string, playId?: string, player?: PlayerId, is
       case "LOF_132"://Grand Inquisitor LOF
         if(TraitContains(u.cardId, "Inquisitor", player)) return true;
         break;
+      case "ASH_177": // Onyx Cinder — "Other friendly units gain Hidden."
+      case "SEC_203": // Tala Durith — "Each other friendly unit gains Hidden."
+        if (u.playId !== playId && !Unit.FromInterface(u).LostAbilities()) return true;
+        break;
       case "HMW_162"://Teebo — "Other friendly Ewok units gain Hidden."
         if (u.playId !== playId && TraitContains(cardId, "Ewok", player, playId)
             && !Unit.FromInterface(u).LostAbilities()) return true;
