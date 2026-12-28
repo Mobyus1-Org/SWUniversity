@@ -1,4 +1,4 @@
-import { theClientExhaust, vizagoReveal } from "@/server/engine/actions/priority-phase";
+import { theClientExhaust, vizagoReveal, goraxChoice } from "@/server/engine/actions/priority-phase";
 import { EnemyNonLeadersThatAttackedBase } from "@/server/engine/core-functions";
 import { CardTraits } from "@/server/engine/card-db/generated";
 import { buildDiscardThreeReturn, buildLookThreeDiscard } from "@/server/engine/actions/deck-look";
@@ -759,6 +759,8 @@ function resolveInnateOnAttack(
   continuation: ResolveAttackPending,
 ): PendingResolution | null {
   switch (sourceCardId) {
+    case "HMW_188": // Giant Gorax — shared with its When Defeated.
+      return goraxChoice(attacker.controller, continuation);
     case "IC27_049": { // Dexter Jettster
       return optionalPayResource("IC27_049", attacker.controller, "Pay 1 resource to look at the top 3 cards?", { continuation }) ?? continuation;
     }

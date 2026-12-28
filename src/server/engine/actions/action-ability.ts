@@ -485,6 +485,28 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
      }
   }
 
+  // TWI_047 Satine Kryze — "Each unit gains: Action [Exhaust]: discard cards from an opponent's deck…"
+  if (playId && SatineInPlay() && GetUnitsForPlayer(player).some(u => u.playId === playId)) {
+    switch (SATINE) {
+      case "TWI_047": abilities.push(SATINE); break;
+    }
+  }
+
+  // LAW_156 / TS26_15 are used on a unit the player doesn't control: nothing else of that unit's is theirs.
+  // Any player with a Credit to defeat may use Hunter For Hire; only C-3P0's controller's opponents may use him.
+  const borrowed = !!playId && !GetUnitInPlay(playId, player);
+  const me = player === 1 ? game.currentGameState.player1 : game.currentGameState.player2;
+  switch (cardId) {
+    case "LAW_156":
+      if ((me.supplemental.creditTokens ?? 0) > 0) abilities.push(cardId);
+      break;
+    case "TS26_15":
+      if (borrowed) abilities.push(cardId);
+      break;
+    default: break;
+  }
+  if (borrowed && (cardId === "LAW_156" || cardId === "TS26_15")) return abilities;
+
   if (playId) {
     const unit = GetUnitInPlay(playId, player);
     if (!unit) throw new Error("Unit not found for given playId and player in ActionAbilities");
@@ -688,6 +710,9 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
       case "TWI_082": // MagnaGuard Wing Leader — once each round, attack with 2 Droid units.
         if (!GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "TWI_082_usedThisRound" && e.targetPlayId === playId)
             && GetUnitsForPlayer(player).some(u => u.ready && TraitContains(u.cardId, "Droid", player, u.playId))) abilities.push(cardId);
+        break;
+      case "LAW_094": // Hondo Ohnaka — play the top card of your deck, once each round.
+        if (!GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "LAW_094_usedThisRound" && e.targetPlayId === playId)) abilities.push(cardId);
         break;
       case "ASH_119": // Greef Karga — Action [1 resource, Exhaust]. (Soft-passes if your base wasn't attacked.)
         abilities.push(cardId);
@@ -946,6 +971,8 @@ export function BactaTankTargets(player: PlayerId): { cardId: string; playId: st
 
 export function ActionAbilityExhausts(abilityId: string): boolean {
   switch (abilityId) {
+    case "LAW_094":   // Hondo Ohnaka — plain "Action:", once each round
+    case "LAW_156":   // Hunter For Hire — the cost is a Credit, not an exhaust
     case "TWI_082":   // MagnaGuard Wing Leader — plain "Action:", limited once each round
     case "SHD_155":   // Heroic Resolve — "[2 resources, defeat a Heroic Resolve]", no Exhaust
     case "HMW_017":   // Osha (deployed) — plain "Action:"; her leader side exhausts inline
@@ -1105,4 +1132,11 @@ export function ActionAbilityCost(cardId: string): number {
     case "SHD_155": return 2; //Heroic Resolve
     default: return 0;
   }
+}
+
+const SATINE: string = "TWI_047";
+
+/** TWI_047 Satine Kryze grants her Action to every unit on either side. */
+function SatineInPlay(): boolean {
+  return [...GetUnitsForPlayer(1), ...GetUnitsForPlayer(2)].some(u => u.cardId === "TWI_047" && !Unit.FromInterface(u).LostAbilities());
 }

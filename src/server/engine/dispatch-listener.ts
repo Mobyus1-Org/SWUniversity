@@ -1,8 +1,10 @@
+import { repeatTokenCreation, takeJerjerrodRecord } from "@/server/engine/token-helpers";
+import { ACTED_THIS_PHASE, READY_TAX, SurvivesNoHp, UpgradeProtectedFromEnemies } from "@/server/engine/core-functions";
 import { theClientExhaust } from "@/server/engine/actions/priority-phase";
 import { ATTACKED_BASE_LAST_ACTION } from "@/server/engine/core-functions";
 import { UnitsThatAttackedBase } from "@/server/engine/core-functions";
 import { resolveDeckLookChoice, buildDiscardThreeReturn } from "@/server/engine/actions/deck-look";
-import { faithInYourFriendsOffer, buildCaptureRound, baylanRewards } from "@/server/engine/actions/when-played";
+import { faithInYourFriendsOffer, buildCaptureRound, baylanRewards, buildDiversionShield, buildPlagueisSacrifice, dathomiriPick, elzarPick, elzarSearch } from "@/server/engine/actions/when-played";
 /**
  * Engine dispatch listener — the single entry point for the game engine.
  *
@@ -135,7 +137,7 @@ import { QueueUnitEnteredPlayReaction, AfterNonCombatUnitDamage, buildJarJarDama
 import { SHIELD_TOKEN, CreateBeast, GiveTokenUpgrade, RecordEnteredPlay, PlayerGaveTokenUpgradeThisPhase, GiveWeaknessToken, UnitsWithoutWeaknessToken, WEAKNESS_TOKEN } from "@/server/engine/token-helpers";
 import { CreateSpy, CreateCreditToken, CreateCloneTrooper, CreateBattleDroid, CreateTieFighter, CreateXWing, CreateMandalorianToken, DefeatAdvantageTokensAfterCombat, GiveAdvantageTokens, GiveExperienceTokens, DefeatCreditTokens } from "@/server/engine/token-helpers";
 import { UpgradeHpOf, UpgradePowerOf } from "@/server/engine/card-db/upgrade-stats";
-import { DamageProtectors, DamagePreventionArmed, ArmAmidalaPrevention, type DamageProtector, InitiativePlayer, MarkCardDrawn, CardsDrawnThisPhase, UpgradeImmuneToEnemyAbilities, UnitImmuneToEnemyCapture, UnitImmuneToEnemyBounce, UnitImmuneToEnemyDefeat, PlayerAssignsOwnIndirectDamage, UnitAssignsOwnIndirectDamage, buildIndirectDamage, LeaderAbilitiesIgnored, CanUnitAttack, DefeatResource, optionalTarget, searchDeck, AllUnits, FriendlyLeaderUnitCount, FriendlyLeaderUnits, QueueWhenDrawnTrigger, QueueOpponentDrewReaction, QueueWhenDiscardedTrigger, repeatTargetPrompt, repeatOptionalTargetPrompt, LeaderHasUnitSide, LeaderSideTitle, LeaderSideAspects, UnitWithAspectWasDefeatedThisPhase, CardWithAspectWasPlayedThisPhase, PlayerControlsCardWithTitle, mandatoryTarget, SpendMandoShield, ArenasWhereYouControlTheMostUnits, FriendlyUnitsWithTrait, ReadyUnitThenDealDamage, DefeatableNonLeadersWithPowerAtMost, ReadyableUnitsWithPowerAtMost, UpgradesOnEnemyUnits, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, DistinctCostsInDiscard, QueueCombatDamageSurvivesReactions, MALEVOLENCE_NO_ATTACK , KEYWORDS_REMOVED } from "@/server/engine/core-functions";
+import { DamageProtectors, DamagePreventionArmed, ArmAmidalaPrevention, type DamageProtector, InitiativePlayer, MarkCardDrawn, CardsDrawnThisPhase, UnitImmuneToEnemyCapture, UnitImmuneToEnemyBounce, UnitImmuneToEnemyDefeat, PlayerAssignsOwnIndirectDamage, UnitAssignsOwnIndirectDamage, buildIndirectDamage, LeaderAbilitiesIgnored, CanUnitAttack, DefeatResource, optionalTarget, searchDeck, AllUnits, FriendlyLeaderUnitCount, FriendlyLeaderUnits, QueueWhenDrawnTrigger, QueueOpponentDrewReaction, QueueWhenDiscardedTrigger, repeatTargetPrompt, repeatOptionalTargetPrompt, LeaderHasUnitSide, LeaderSideTitle, LeaderSideAspects, UnitWithAspectWasDefeatedThisPhase, CardWithAspectWasPlayedThisPhase, PlayerControlsCardWithTitle, mandatoryTarget, SpendMandoShield, ArenasWhereYouControlTheMostUnits, FriendlyUnitsWithTrait, ReadyUnitThenDealDamage, DefeatableNonLeadersWithPowerAtMost, ReadyableUnitsWithPowerAtMost, UpgradesOnEnemyUnits, IsResistanceOrResistanceUpgraded, MostPowerfulFriendlyVillainyUnits, DistinctCostsInDiscard, QueueCombatDamageSurvivesReactions, MALEVOLENCE_NO_ATTACK , KEYWORDS_REMOVED } from "@/server/engine/core-functions";
 
 // ---------------------------------------------------------------------------
 // Helpers: hydration (plain objects → Unit class instances)
@@ -271,6 +273,91 @@ function resolveChooseOne(
       }
       return pending.continuation ?? null;
     }
+    case "HMW_188": {
+      const caster = Number(pending.data!.caster) as PlayerId;
+      if (optionId === "damage") {
+        const targets = [...GetUnitsForPlayer(pending.player).map(u => u.playId), `player${pending.player}.base`];
+        return { ...mandatoryTarget("HMW_188", caster, targets, pending.continuation), fromZones: ["Base"] };
+      }
+      const p = GetPlayer(game, pending.player);
+      const resource: PendingResolution | null = p.resources.length === 0 ? pending.continuation ?? null : {
+        type: "choose-one", cardId: "HMW_188_resource", player: pending.player, continuation: pending.continuation,
+        options: p.resources.map(r => ({ id: r.playId, label: `Defeat ${CardTitle(r.cardId)}${r.ready ? "" : " (exhausted)"}` })) };
+      return p.hand.length === 0 ? resource : { type: "discard-from-hand", targetPlayer: pending.player, count: 1, continuation: resource };
+    }
+    case "HMW_188_resource":
+      DefeatResource(game, pending.player, optionId, log, "HMW_188");
+      return pending.continuation ?? null;
+    case "LAW_215": {
+      const owner = Number(optionId) as PlayerId;
+      const top = GetPlayer(game, owner).deck.at(-1);
+      if (!top) return pending.continuation ?? null;
+      log.push(`${CardTitle("LAW_215")}: revealed ${CardTitle(top.cardId)}.`);
+      return { type: "choose-one", cardId: "LAW_215_player", player: pending.player, data: { owner }, continuation: pending.continuation,
+        options: ([1, 2] as PlayerId[]).map(p => ({ id: String(p), label: p === pending.player ? `You may play ${CardTitle(top.cardId)}` : `Your opponent may play ${CardTitle(top.cardId)}` })) };
+    }
+    case "LAW_215_player": {
+      const chosen = Number(optionId) as PlayerId;
+      const owner = Number(pending.data!.owner);
+      const top = GetPlayer(game, owner as PlayerId).deck.at(-1);
+      return !top ? pending.continuation ?? null : { type: "ability-option", cardId: "LAW_215_play", player: chosen, amount: owner,
+        helperText: `Play ${CardTitle(top.cardId)} for free?`, yesLabel: "Play Free", noLabel: "Skip", onYes: null, continuation: pending.continuation };
+    }
+    case "LOF_222_worse": {
+      if (optionId === "skip") return pending.continuation ?? null;
+      const p = GetPlayer(game, pending.player);
+      if (optionId === "hand") {
+        const index = p.hand.findIndex(c => c.cardId === "LOF_264");
+        if (index === -1) return pending.continuation ?? null;
+        p.hand.splice(index, 1);
+      } else {
+        const index = p.resources.findIndex(r => r.playId === optionId);
+        if (index === -1) return pending.continuation ?? null;
+        p.resources.splice(index, 1);
+        PlayedFromResources(game, pending.player, log);
+      }
+      const played = completePlayCard(game, log, "LOF_264", pending.player).pending;
+      const next = pending.continuation ?? null;
+      return played ? (next ? injectContinuation(played, next) : played) : next;
+    }
+    case "SEC_245": {
+      const resources = GetPlayer(game, pending.player).resources;
+      const index = resources.findIndex(r => r.playId === optionId);
+      if (index === -1) return pending.continuation ?? null;
+      const [plot] = resources.splice(index, 1);
+      payResources(game, pending.player, playCost(game, pending.player, plot.cardId), log, plot.cardId);
+      PlayedFromResources(game, pending.player, log);
+      ResourceTopCardOfDeck(game, pending.player, log, "SEC_245");
+      return completePlayCard(game, log, plot.cardId, pending.player, { upgradeContinuation: pending.continuation }).pending;
+    }
+    case "SHD_205": {
+      const caster = Number(pending.data!.caster) as PlayerId;
+      if (optionId === "resources") {
+        for (const r of GetPlayer(game, caster).resources.filter(r => !r.ready).slice(0, 6)) r.ready = true;
+        return pending.continuation ?? null;
+      }
+      const mine = GetUnitsForPlayer(caster).map(u => u.playId);
+      return mine.length === 0 ? pending.continuation ?? null : mandatoryTarget("SHD_205", caster, mine, pending.continuation);
+    }
+    case "ASH_104": {
+      const pile = GetPlayer(game, pending.player).discard;
+      const index = pile.findIndex(c => c.playId === optionId);
+      if (index === -1) return pending.continuation ?? null;
+      const [card] = pile.splice(index, 1);
+      const played = completePlayCard(game, log, card.cardId, pending.player, { playedFrom: "Discard" }).pending;
+      const more = dathomiriPick(game, pending.player, Number(pending.data!.remaining) - 1);
+      return played ? (more ? injectContinuation(played, more) : played) : more;
+    }
+    case "ASH_224": {
+      const given = Number(pending.data!.given);
+      const unit = optionId === "done" ? null : GetUnitByPlayId(game, optionId);
+      if (!unit) return elzarSearch(pending.player, given);
+      GiveAdvantageTokens(game, unit, 1, log, pending.player, "ASH_224");
+      return elzarPick(game, log, pending.player, String(pending.data!.self), given + 1);
+    }
+    case "SEC_145": // Confidence in Victory — judged when the regroup phase starts.
+      game.currentEffects.push({ cardId: `SEC_145|${optionId}`, duration: "Permanent", affectedPlayer: pending.player });
+      return pending.continuation ?? null;
     case "TWI_040": {
       const [zone, key] = optionId.split(":");
       const foe = GetOtherPlayer(pending.player);
@@ -1228,7 +1315,7 @@ function sweepDeadUnits(gs: GameState, log: string[], continuation: PendingResol
   let pending = continuation;
   inDefeatBatch(gs, () => {
     for (const unit of GetAllUnits(gs)) {
-      if (Unit.FromInterface(unit).CurrentHP() <= 0) {
+      if (Unit.FromInterface(unit).CurrentHP() <= 0 && !SurvivesNoHp(gs, unit)) {
         const defeatPend = defeatUnit(gs, log, unit);
         if (defeatPend) pending = injectContinuation(defeatPend, pending);
       }
@@ -1396,6 +1483,9 @@ function payResources(
   }
   const resourcesExhausted = Math.max(0, cost - spend);
   exhaustResourcesRaw(game, player, resourcesExhausted);
+  // TWI_210 Lux Bonteri asks what was actually paid for the card about to be played.
+  game.currentEffects = game.currentEffects.filter(e => e.cardId !== `PAID|${sourceCardId}`);
+  game.currentEffects.push({ cardId: `PAID|${sourceCardId}`, duration: "Phase", affectedPlayer: player, value: resourcesExhausted });
   // LAW_231 Weequay Pirate asks whether any RESOURCES paid for him (Credits are not resources).
   if (sourceCardId === "LAW_231") game.currentEffects.push({ cardId: "LAW_231_paid", duration: "Phase", affectedPlayer: player, value: resourcesExhausted });
   // TWI_115 Osi Sobeck — "…with cost equal to or less than the number of resources paid to play this
@@ -1517,7 +1607,7 @@ function returnDjStolenResource(game: GameState, unit: Unit, log: string[]): voi
 function returnCheapUpgradesToHand(game: GameState, log: string[], host: Unit, maxCost: number, bySourcePlayer: PlayerId): void {
   const returning = host.upgrades.filter(up =>
     (CardCost(up.cardId) ?? 0) <= maxCost
-    && !(UpgradeImmuneToEnemyAbilities(up.cardId) && host.controller !== bySourcePlayer));
+    && !(UpgradeProtectedFromEnemies(host, up) && host.controller !== bySourcePlayer));
   for (const up of returning) {
     const idx = host.upgrades.findIndex(x => x.playId === up.playId);
     if (idx === -1) continue;
@@ -2393,7 +2483,7 @@ function defeatUpgradeByPlayId(
     if (
       bySourcePlayer !== undefined &&
       u.controller !== bySourcePlayer &&
-      UpgradeImmuneToEnemyAbilities(u.upgrades[upgradeIdx].cardId)
+      UpgradeProtectedFromEnemies(u, u.upgrades[upgradeIdx])
     ) {
       log.push(`${CardTitle(u.upgrades[upgradeIdx].cardId)} can't be defeated by enemy card abilities.`);
       return continuation;
@@ -2980,6 +3070,20 @@ function processSingleTrigger(trigger: TriggerEntry, game: GameState, log: strin
     return null;
   }
 
+  if (trigger.triggerType === "card-played-reaction" && trigger.cardId === "TS26_15") {
+    const droid = GetUnitByPlayId(game, trigger.playId!);
+    if (droid) transferControl(game, log, Unit.FromInterface(droid), GetOtherPlayer(trigger.fromPlayer));
+    return null;
+  }
+  if (trigger.triggerType === "card-played-reaction" && trigger.cardId === "ASH_094") {
+    if (!GetUnitsForPlayer(trigger.fromPlayer).some(u => u.cardId === "ASH_094")) { takeJerjerrodRecord(game, trigger.fromPlayer); return null; }
+    return { type: "ability-option", cardId: "ASH_094", player: trigger.fromPlayer, helperText: "Defeat Moff Jerjerrod to create twice as many tokens?",
+      yesLabel: "Defeat", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+  }
+  if (trigger.triggerType === "card-played-reaction" && trigger.cardId === "TWI_210") {
+    return { type: "ability-option", cardId: "TWI_210", player: trigger.fromPlayer, helperText: "Ready or exhaust a unit?",
+      yesLabel: "Choose a unit", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+  }
   if (trigger.triggerType === "card-played-reaction" && trigger.cardId === "LAW_119_look") {
     return searchDeck("LAW_119", trigger.fromPlayer, 2, "scry", { maxChoices: 2 });
   }
@@ -5140,6 +5244,10 @@ function combatDamageToBaseAbility(
       GrantPlayFromDiscardThisPhase(game, attacker.controller, GetPlayer(game, foe).discard[0].playId, false, "SEC_205", undefined, true, true);
     }
   }
+  // JTL_188 Moff Gideon — the damaged opponent's units cost 1 more for the phase.
+  if (attacker.cardId === "JTL_188") {
+    game.currentEffects.push({ cardId: "JTL_188_tax", duration: "Phase", affectedPlayer: GetOtherPlayer(attacker.controller) });
+  }
   // LOF_166 Blockade Runner — "When this unit deals combat damage to a base: You may give an Experience token to this unit."
   if (attacker.cardId === "LOF_166") {
     return { type: "ability-option", cardId: "LOF_166", player: attacker.controller, sourcePlayId: attacker.playId,
@@ -5587,8 +5695,8 @@ function resolveAttack(
     // Whether each unit died to COMBAT DAMAGE (vs Rukh's defeat or Heroic Sacrifice) — read now,
     // while this attack's ForAttack effects still apply: clearing a –X/–X below must not flip a
     // combat death into a "not combat" one (ASH_028 Paz Vizsla keys on it).
-    const defKilledByCombat = defender.CurrentHP() <= 0;
-    const atkKilledByCombat = attacker.CurrentHP() <= 0;
+    const defKilledByCombat = defender.CurrentHP() <= 0 && !SurvivesNoHp(game, defender);
+    const atkKilledByCombat = attacker.CurrentHP() <= 0 && !SurvivesNoHp(game, attacker);
     // JTL_120 Dorsal Turret — the attached unit gains "When this unit deals combat damage to a unit
     // while attacking: Defeat that unit." Unlike Rukh, a leader unit is fair game.
     const turretDefeat =
@@ -6215,6 +6323,18 @@ function innateWhenAttackEnds(
 ): PendingResolution | null {
   const log = GetGame()?.gameLog ?? [];
   switch (sourceCardId) {
+    case "LAW_074": { // Maz Kanata — 4 less, ready; back to the bottom of the deck at regroup.
+      if (!GetUnitByPlayId(game, attacker.playId)) return continuation;
+      const search = searchDeck("LAW_074", attacker.controller, 5, "draw", { filter: { type: "Unit", trait: "Underworld" }, maxChoices: 1, continuation });
+      const eligibleChoices = search?.eligibleChoices.filter(c => spendableFor(game, attacker.controller) >= Math.max(0, playCost(game, attacker.controller, c.cardId) - 4)) ?? [];
+      return search && eligibleChoices.length > 0 ? { ...search, eligibleChoices, playDiscount: 4 } : continuation;
+    }
+    case "LAW_215": { // Vermillion — pick a deck.
+      if (!GetUnitByPlayId(game, attacker.playId)) return continuation;
+      const options = ([1, 2] as PlayerId[]).filter(p => GetPlayer(game, p).deck.length > 0)
+        .map(p => ({ id: String(p), label: p === attacker.controller ? "Reveal from your deck" : "Reveal from your opponent's deck" }));
+      return options.length === 0 ? continuation : { type: "choose-one", cardId: "LAW_215", player: attacker.controller, options, continuation };
+    }
     case "HMW_067": // The Great Progenitor
       return !GetUnitByPlayId(game, attacker.playId) ? continuation
         : { type: "ability-option", cardId: "HMW_067", player: attacker.controller, sourcePlayId: attacker.playId,
@@ -7645,6 +7765,9 @@ function queueUnitEntryTriggers(
   queueKraytReactions(game, player, cardId, nested);
 
   grantObiWanSentinel(game, log, player, cardId);
+  // TS26_15 C-3P0 — "When Played: An opponent takes control of this unit." Bagged, so the rest of the
+  // entry still sees it on the side that played it.
+  if (cardId === "TS26_15") game.triggerBag.push({ triggerType: "card-played-reaction", cardId: "TS26_15", fromPlayer: player, playId: unit.playId, nested });
   // TWI_101 Mas Amedda — "When you play another unit".
   for (const mas of GetUnitsForPlayer(player)) {
     if (mas.cardId !== "TWI_101" || mas.playId === unit.playId || !mas.ready || Unit.FromInterface(mas).LostAbilities()) continue;
@@ -8051,6 +8174,15 @@ function completePlayCard(
     grantedWhenPlayed?: string[];
   },
 ): HandlerResult {
+  const paidIndex = game.currentEffects.findIndex(e => e.cardId === `PAID|${cardId}` && e.affectedPlayer === player);
+  const paid = paidIndex === -1 ? 0 : game.currentEffects.splice(paidIndex, 1)[0].value ?? 0;
+  if (paid < (CardCost(cardId) ?? 0)) {
+    // TWI_210 — "When an opponent plays a card: If that opponent paid less than the card's cost…"
+    for (const lux of GetUnitsForPlayer(GetOtherPlayer(player))) {
+      if (lux.cardId !== "TWI_210" || Unit.FromInterface(lux).LostAbilities()) continue;
+      game.triggerBag.push({ triggerType: "card-played-reaction", cardId: "TWI_210", fromPlayer: lux.controller, playId: lux.playId });
+    }
+  }
   // SHD_233 Evacuate — "Return each non-leader unit to its owner's hand." A targetless event whose
   // effect needs the leave-play cleanup that lives in this file, so it resolves here rather than in
   // resolveWhenPlayed. playIds are collected first so the list cannot shift under the loop.
@@ -9128,7 +9260,8 @@ function handleUseAbility(
       if (fromDiscard) return fromDiscard;
       return { response: invalidResponse(`No unit with playId ${data.playId}.`), pending: null, stateChanged: false };
     }
-    if (unit.controller !== player)
+    // LAW_156 may be used by any player, TS26_15 only by its controller's opponents.
+    if (unit.controller !== player && unit.cardId !== "LAW_156" && unit.cardId !== "TS26_15")
       return { response: invalidResponse(`Unit ${data.playId} is not controlled by Player ${player}.`), pending: null, stateChanged: false };
     const unitAbilities = ActionAbilities(unit.cardId, player, data.playId);
     // A unit with more than one Action gets suffixed ability ids (`SHD_087-1`); the client names
@@ -9138,7 +9271,7 @@ function handleUseAbility(
     const grantedByUpgrade = data.cardId
       && unit.upgrades.some(u => u.cardId === data.cardId)
       && UpgradeGrantsHostAction(data.cardId);
-    const abilityId = grantedByUpgrade
+    const abilityId = grantedByUpgrade || data.cardId === "TWI_047"
       ? data.cardId!
       : (data.cardId && ActionAbilityCardId(data.cardId) === unit.cardId ? data.cardId : unit.cardId);
     const abilityExhausts = ActionAbilityExhausts(abilityId);
@@ -10798,6 +10931,20 @@ function handleChooseTarget(
       return resumeOrFinish(game, log, pending.continuation ?? null);
     }
 
+    // LOF_042 Always Two — 2 Shields and 2 Experience to both chosen Sith, then everything else friendly is defeated.
+    if (pending.cardId === "LOF_042") {
+      const picks = [...new Set(data.targetPlayIds ?? [])];
+      if (picks.length !== 2 || picks.some(id => !pending.fromPlayIds.includes(id)))
+        return { response: invalidResponse("Choose 2 unique Sith units."), pending, stateChanged: false };
+      for (const id of picks) {
+        const u = GetUnitByPlayId(game, id)!;
+        for (let i = 0; i < 2; i++) GiveTokenUpgrade(game, u, "SOR_T02", pending.player!);
+        GiveExperienceTokens(game, u, 2, log, pending.player!, "LOF_042");
+      }
+      const others = GetUnitsForPlayer(pending.player!).map(u => u.playId).filter(id => !picks.includes(id));
+      return resumeOrFinish(game, log, defeatUnitsInOrder(game, log, others, pending.continuation ?? null));
+    }
+
     // SHD_145 Headhunting — "up to 3": choosing nothing ends the attacks.
     if (parseMultiAttack(pending.cardId)?.sourceCardId === "SHD_145" && !chosen && !chosenBase) {
       return resumeOrFinish(game, log, pending.continuation ?? null);
@@ -11901,6 +12048,10 @@ function handleChooseTarget(
     log.push(`Player ${pending.peekingPlayer} discarded ${CardTitle(discarded.cardId)} from Player ${pending.targetPlayer}'s hand.`);
     // "If you do, they draw a card" (ASH_220 Remnant Lookouts, SHD_184 Bazine Netal).
     if (pending.thenDrawForTarget) DrawCardForPlayer(game, log, pending.targetPlayer);
+    if (pending.thenBothDraw) {
+      DrawCardForPlayer(game, log, pending.thenBothDraw);
+      DrawCardForPlayer(game, log, GetOtherPlayer(pending.thenBothDraw));
+    }
     if (pending.thenGrantUnitPlay && CardType(discarded.cardId) === "Unit") {
       GrantPlayFromDiscardThisPhase(game, pending.peekingPlayer, discardPlayId, false, pending.thenGrantUnitPlay, undefined, true, true);
     }
@@ -13640,6 +13791,20 @@ function handleChooseTarget(
       return resumeOrFinish(game, log, pending.continuation ?? null);
     }
 
+    // SHD_194 Triple Dark Raid (back to hand at the end of the phase) / LAW_074 Maz Kanata (bottom of the
+    // deck when the regroup phase starts): play the found unit cheaper and ready.
+    if (pending.playDiscount !== undefined) {
+      pState.deck.unshift(...pending.topCards.filter(c => !takenSet.has(c.tempId)).map(c => ({ cardId: c.cardId })));
+      if (chosen.length === 0) return resumeOrFinish(game, log, pending.continuation ?? null);
+      const found = eligibleMap.get(chosen[0])!.cardId;
+      payResources(game, pending.player, Math.max(0, playCost(game, pending.player, found) - pending.playDiscount), log, found);
+      const before = new Set(GetUnitsForPlayer(pending.player).map(u => u.playId));
+      const played = completePlayCard(game, log, found, pending.player, { enterReady: true, playedFrom: "Deck" });
+      const unit = GetUnitsForPlayer(pending.player).find(u => !before.has(u.playId));
+      if (unit) game.currentEffects.push({ cardId: `${pending.cardId}_leaves`, duration: "Permanent", affectedPlayer: pending.player, targetPlayId: unit.playId });
+      return played;
+    }
+
     // ASH_090 Reforge — the found upgrade is played on the same unit, 4 less. Not a draw.
     if (pending.cardId === "ASH_090") {
       pState.deck.unshift(...pending.topCards.filter(c => !takenSet.has(c.tempId)).map(c => ({ cardId: c.cardId })));
@@ -14231,6 +14396,50 @@ function applyAbilityOptionEffect(
     return pending.continuation ?? null;
   }
 
+  if (pending.cardId === "LAW_215_play") { // "If they do, a different player creates Credit tokens equal to that card's cost."
+    const chosen = pending.player!;
+    const owner = pending.amount as PlayerId;
+    const card = GetPlayer(game, owner).deck.pop();
+    if (!card) return pending.continuation ?? null;
+    for (let i = 0; i < (CardCost(card.cardId) ?? 0); i++) CreateCreditToken(game, GetOtherPlayer(chosen), log, "LAW_215");
+    return completePlayCard(game, log, card.cardId, chosen, { playedFrom: "Deck", ...(owner !== chosen ? { ownerOverride: owner } : {}), upgradeContinuation: pending.continuation }).pending;
+  }
+  if (pending.cardId === "ASH_094") { // Moff Jerjerrod — defeat him to make the same tokens again.
+    const jerjerrod = GetUnitsForPlayer(pending.player!).find(u => u.cardId === "ASH_094" && !Unit.FromInterface(u).LostAbilities());
+    const made = takeJerjerrodRecord(game, pending.player!);
+    if (!jerjerrod) return pending.continuation ?? null;
+    const after = defeatUnit(game, log, Unit.FromInterface(jerjerrod));
+    repeatTokenCreation(game, pending.player!, made, log);
+    return after ? injectContinuation(after, pending.continuation ?? null) : pending.continuation ?? null;
+  }
+  if (pending.cardId === "TWI_210") {
+    const units = GetAllUnits(game).map(u => u.playId);
+    return units.length === 0 ? pending.continuation ?? null : mandatoryTarget("TWI_210", pending.player!, units, pending.continuation);
+  }
+  if (pending.cardId === "ASH_110") {
+    const self = GetUnitByPlayId(game, pending.sourcePlayId ?? "");
+    if (!self) return pending.continuation ?? null;
+    const after = defeatUnit(game, log, Unit.FromInterface(self));
+    const search = searchDeck("ASH_110", pending.player!, 10, "play", { filter: { type: "Unit" }, costModifier: "free", maxCombinedCost: 5, continuation: pending.continuation });
+    const space = search?.eligibleChoices.filter(c => CardArena(c.cardId) === "Space" && c.cost <= 5) ?? [];
+    const next = search && space.length > 0 ? { ...search, eligibleChoices: space } : pending.continuation ?? null;
+    return after ? injectContinuation(after, next) : next;
+  }
+  // Yes: the words were said; the unit stays, and the caster may play It's Worse (LOF_264) for free.
+  if (pending.cardId === "LOF_222") {
+    const caster = GetOtherPlayer(pending.player!);
+    const options = [
+      ...(GetPlayer(game, caster).hand.some(c => c.cardId === "LOF_264") ? [{ id: "hand", label: `Play ${CardTitle("LOF_264")} from your hand` }] : []),
+      ...GetPlayer(game, caster).resources.filter(r => r.cardId === "LOF_264").slice(0, 1)
+        .map(r => ({ id: r.playId, label: `Play ${CardTitle("LOF_264")} from your resources` })),
+    ];
+    return options.length === 0 ? pending.continuation ?? null
+      : { type: "choose-one", cardId: "LOF_222_worse", player: caster, options: [...options, { id: "skip", label: "Skip" }], continuation: pending.continuation ?? null };
+  }
+  if (pending.cardId === "SEC_073") {
+    payResources(game, pending.player!, 1, log, "SEC_073");
+    return pending.continuation ?? null;
+  }
   if (pending.cardId === "LAW_216_deal") {
     DealDamageToUnit(game, "LAW_216", pending.sourcePlayId!, 7, log, pending.player!);
     return sweepDeadUnits(game, log, pending.continuation ?? null);
@@ -15811,6 +16020,29 @@ function handleChooseOption(
     return { response: stateResponse(game), pending: null, stateChanged: true };
   }
 
+  if (pending?.type === "ability-option" && pending.cardId === "ASH_094" && option === "No") takeJerjerrodRecord(game, pending.player!);
+  if (pending?.type === "ability-option" && pending.cardId === "READY_TAX") {
+    if (option === "Yes") payResources(game, pending.player!, pending.amount!, log, "READY_TAX");
+    else {
+      const unit = GetUnitByPlayId(game, pending.sourcePlayId!);
+      if (unit) unit.ready = false;
+    }
+    return resumeOrFinish(game, log, pending.continuation ?? null);
+  }
+
+  // Declining these two still does something too.
+  if (pending?.type === "ability-option" && option === "No" && (pending.cardId === "LOF_222" || pending.cardId === "SEC_073")) {
+    let chain: PendingResolution | null = pending.continuation ?? null;
+    if (pending.cardId === "LOF_222") {
+      const bounced = bounceUnitToHand(game, log, pending.sourcePlayId!, "LOF_222", null);
+      if (bounced?.pending) chain = injectContinuation(bounced.pending, chain);
+    } else {
+      const unit = GetUnitByPlayId(game, pending.sourcePlayId!);
+      if (unit) unit.ready = false;
+    }
+    return resumeOrFinish(game, log, chain);
+  }
+
   // Declining these two still does something.
   if (pending?.type === "ability-option" && option === "No" && (pending.cardId === "SEC_218" || pending.cardId === "SEC_133_discard")) {
     if (pending.cardId === "SEC_218") DrawCardForPlayer(game, log, GetOtherPlayer(pending.player!));
@@ -17321,6 +17553,13 @@ function handleClaimInitiative(game: GameState, log: string[], dispatch: GameDis
   game.initiativeClaimed = true;
   game.initiativePlayer = dispatch.fromPlayer;
   log.push(`Player ${dispatch.fromPlayer} claimed initiative.`);
+  // LOF_203 Premonition of Doom — "The next time you take the initiative this phase, exhaust all units."
+  const doom = game.currentEffects.findIndex(e => e.cardId === "LOF_203_armed" && e.affectedPlayer === dispatch.fromPlayer);
+  if (doom !== -1) {
+    game.currentEffects.splice(doom, 1);
+    for (const u of GetAllUnits(game)) u.ready = false;
+    log.push(`${CardTitle("LOF_203")}: all units were exhausted.`);
+  }
 
   // SEC_168 Ziton Moj — "When you take the initiative: Deal 2 damage to a base." One prompt per copy.
   let zitons: PendingResolution | null = null;
@@ -17434,6 +17673,26 @@ function resolveStartOfRegroup(game: GameState, log: string[], delayedDefeatPlay
     zoriiChain = { type: "discard-from-hand", targetPlayer: marker.affectedPlayer as PlayerId, count: 1, continuation: zoriiChain } satisfies DiscardFromHandPending;
   }
   game.currentEffects = game.currentEffects.filter(e => e.cardId !== ZORII_DISCARD);
+  // SHD_194 — "Return it to its owner's hand at the end of the phase." LAW_074 — "put that unit on the bottom of your deck."
+  for (const marker of game.currentEffects.filter(e => e.cardId === "SHD_194_leaves" || e.cardId === "LAW_074_leaves")) {
+    const unit = GetUnitByPlayId(game, marker.targetPlayId!);
+    if (!unit) continue;
+    if (marker.cardId === "SHD_194_leaves") {
+      const bounced = bounceUnitToHand(game, log, unit.playId, "SHD_194", null);
+      if (bounced?.pending) commandeerChain = injectContinuation(bounced.pending, commandeerChain);
+    } else returnUnitToDeck(game, log, unit.playId, "LAW_074", "bottom");
+  }
+  game.currentEffects = game.currentEffects.filter(e => e.cardId !== "SHD_194_leaves" && e.cardId !== "LAW_074_leaves");
+  // SEC_145 Confidence in Victory — "if you are the only player who controls units in that arena, you win."
+  for (const marker of game.currentEffects.filter(e => e.cardId.startsWith("SEC_145|"))) {
+    const arena = marker.cardId.endsWith("space") ? "spaceArena" : "groundArena";
+    const player = marker.affectedPlayer as PlayerId;
+    if (GetPlayer(game, player)[arena].length > 0 && GetPlayer(game, GetOtherPlayer(player))[arena].length === 0) {
+      MarkPlayerLost(game, GetOtherPlayer(player));
+      log.push(`${CardTitle("SEC_145")}: Player ${player} wins the game.`);
+    }
+  }
+  game.currentEffects = game.currentEffects.filter(e => !e.cardId.startsWith("SEC_145|"));
   // LAW_245 Salvaged Materials — "At the start of the next regroup phase, defeat it."
   for (const marker of game.currentEffects.filter(e => e.cardId === "LAW_245_defeat")) {
     commandeerChain = defeatUpgradeAnywhere(game, log, marker.targetPlayId!, "Salvaged Materials", commandeerChain);
@@ -19735,6 +19994,32 @@ function resolveActionAbility(
       game.currentEffects.push({ cardId: "TWI_082_usedThisRound", duration: "Round", affectedPlayer: player, targetPlayId: playId });
       return mandatoryTarget("TWI_082", player, droids.map(u => u.playId));
     }
+    case "LAW_094": { // Hondo Ohnaka — play the top card of your deck.
+      const deck = GetPlayer(game, player).deck;
+      const top = deck.at(-1)?.cardId;
+      if (!top || !CardIsPlayable(game, player, top, 0)) return null;
+      game.currentEffects.push({ cardId: "LAW_094_usedThisRound", duration: "Round", affectedPlayer: player, targetPlayId: playId });
+      payResources(game, player, playCost(game, player, top), log, top);
+      deck.pop();
+      return completePlayCard(game, log, top, player, { playedFrom: "Deck" }).pending;
+    }
+    case "LAW_156": { // Hunter For Hire — defeat a friendly Credit; take control of this unit.
+      const supplemental = GetPlayer(game, player).supplemental;
+      const unit = playId ? GetUnitByPlayId(game, playId) : null;
+      if (!unit || (supplemental.creditTokens ?? 0) < 1) return null;
+      supplemental.creditTokens = (supplemental.creditTokens ?? 0) - 1;
+      if (unit.controller !== player) transferControl(game, log, Unit.FromInterface(unit), player);
+      return null;
+    }
+    case "TS26_15": { // C-3P0 — damage equal to its power to another ground unit.
+      const others = [...game.player1.groundArena, ...game.player2.groundArena].filter(u => u.playId !== playId);
+      return others.length === 0 ? null : { ...mandatoryTarget("TS26_15", player, others.map(u => u.playId)), sourcePlayId: playId };
+    }
+    case "TWI_047": { // Satine Kryze's granted Action.
+      const unit = playId ? GetUnitByPlayId(game, playId) : null;
+      if (unit) DiscardFromTopOfDeck(game, GetOtherPlayer(player), Math.ceil(Unit.FromInterface(unit).CurrentHP() / 2), log, "TWI_047");
+      return null;
+    }
     case "ASH_119": // Greef Karga — "If your base was attacked this phase, create a Mandalorian token."
       if (UnitsThatAttackedBase(player).length > 0) CreateMandalorianToken(game, player, log, "ASH_119");
       return null;
@@ -20430,6 +20715,70 @@ function applyPriorityBatchTarget(pending: AbilityTargetPending, gs: GameState, 
   }
 }
 
+function applyEventTarget(pending: AbilityTargetPending, gs: GameState, log: string[], targetPlayId?: string): PendingResolution | null {
+  const next = pending.continuation ?? null;
+  const player = pending.player!;
+  const target = targetPlayId ? GetUnitByPlayId(gs, targetPlayId) : null;
+  if (!target) return next;
+  switch (pending.cardId) {
+    case "SEC_053": {
+      const chain = defeatUnit(gs, log, Unit.FromInterface(target));
+      return chain ? injectContinuation(chain, next) : next;
+    }
+    case "SHD_205": { // "You ready a friendly unit. If it's a Wookiee unit, attack with it. It gets +2/+0."
+      ReadyUnit(gs, target);
+      if (!TraitContains(target.cardId, "Wookiee", player, target.playId) || !CanUnitAttack(target)) return next;
+      GivePowerMod("SHD_205", Unit.FromInterface(target), 2, "ForAttack", log);
+      return { type: "attack-target", attackerPlayId: target.playId, source: "SHD_205", continuation: next };
+    }
+    case "TWI_204": {
+      const theirs = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => u.ready && !IsLeaderUnit(u));
+      return theirs.length === 0 ? next : { ...mandatoryTarget("TWI_204_theirs", player, theirs.map(u => u.playId), next), sourcePlayId: target.playId };
+    }
+    case "TWI_204_theirs": {
+      const mine = GetUnitByPlayId(gs, pending.sourcePlayId ?? "");
+      if (!mine) return next;
+      for (const [unit, to] of [[mine, GetOtherPlayer(player)], [target, player]] as const) {
+        const live = Unit.FromInterface(unit);
+        transferControl(gs, log, live, to);
+        gs.currentEffects.push({ cardId: "TWI_204", duration: "UntilStartOfRegroup", affectedPlayer: live.owner as PlayerId, targetPlayId: live.playId });
+      }
+      return next;
+    }
+    case "LOF_222":
+      return { type: "ability-option", cardId: "LOF_222", player: target.controller as PlayerId, sourcePlayId: target.playId,
+        helperText: `Say "It could be worse" to keep ${CardTitle(target.cardId)}?`, yesLabel: "It could be worse", noLabel: "Let it return", onYes: null, continuation: next };
+    default: return next;
+  }
+}
+
+function applyRestrictionTarget(pending: AbilityTargetPending, gs: GameState, log: string[], targetPlayId?: string): PendingResolution | null {
+  const next = pending.continuation ?? null;
+  const player = pending.player!;
+  const target = targetPlayId ? GetUnitByPlayId(gs, targetPlayId) : null;
+  if (!target) return next;
+  const controller = target.controller as PlayerId;
+  switch (pending.cardId) {
+    case "IC27_148": ExhaustUnitByAbility(target, player); return next;
+    case "TS26_31": { // "If you do, it can't attack your base or units you control for this phase."
+      if (ReadyUnit(gs, target)) gs.currentEffects.push({ cardId: "TS26_31_no_attack", duration: "Phase", affectedPlayer: controller, targetPlayId: target.playId });
+      const shield = buildDiversionShield(player);
+      return shield ? injectContinuation(shield, next) : next;
+    }
+    case "TS26_31_shield": GiveTokenUpgrade(gs, target, "SOR_T02", player); return next;
+    case "LOF_043": {
+      gs.currentEffects.push({ cardId: "LOF_043_survives", duration: "Phase", affectedPlayer: controller, targetPlayId: target.playId });
+      const sacrifice = buildPlagueisSacrifice(player);
+      return sacrifice ? injectContinuation(sacrifice, next) : next;
+    }
+    case "LOF_043_sacrifice": {
+      const chain = defeatUnit(gs, log, Unit.FromInterface(target));
+      return chain ? injectContinuation(chain, next) : next;
+    }
+    default: return next;
+  }
+}
+
 function applyPhaseCardTarget(pending: AbilityTargetPending, gs: GameState, log: string[], targetPlayId?: string): PendingResolution | null {
   const next = pending.continuation ?? null;
   const player = pending.player!;
@@ -20588,6 +20937,28 @@ function applyAbilityEffect(
   const game = GetGame();
   if(!game) throw new Error("Game not found in applyAbilityEffect.");
 
+  if (pending.cardId === "TS26_15" || pending.cardId === "TWI_210" || pending.cardId === "HMW_188") {
+    const gs = game.currentGameState;
+    const target = targetPlayId ? GetUnitByPlayId(gs, targetPlayId) : null;
+    if (pending.cardId === "HMW_188") {
+      const basePlayer = targetPlayId === "player1.base" ? 1 : targetPlayId === "player2.base" ? 2 : targetIsBase ? targetBasePlayer : undefined;
+      if (basePlayer) dealBaseDamage(gs, basePlayer as PlayerId, 3, pending.player!);
+      else if (target) DealDamageToUnit(gs, "HMW_188", target.playId, 3, game.gameLog, pending.player!);
+    } else if (target && pending.cardId === "TWI_210") {
+      if (target.ready) ExhaustUnitByAbility(target, pending.player!);
+      else ReadyUnit(gs, target);
+    } else if (target) {
+      const droid = GetUnitByPlayId(gs, pending.sourcePlayId ?? "");
+      if (droid) DealDamageToUnit(gs, "TS26_15", target.playId, Unit.FromInterface(droid).CurrentPower(), game.gameLog, pending.player!);
+    }
+    return sweepDeadUnits(gs, game.gameLog, pending.continuation ?? null);
+  }
+  if (["SEC_053", "SHD_205", "TWI_204", "TWI_204_theirs", "LOF_222"].includes(pending.cardId)) {
+    return applyEventTarget(pending, game.currentGameState, game.gameLog, targetPlayId);
+  }
+  if (["IC27_148", "TS26_31", "TS26_31_shield", "LOF_043", "LOF_043_sacrifice"].includes(pending.cardId)) {
+    return applyRestrictionTarget(pending, game.currentGameState, game.gameLog, targetPlayId);
+  }
   if (["LAW_016", "LAW_216", "SEC_220", "SEC_133", "SEC_037", "TS26_51", "ASH_039", "ASH_039_exhaust",
     "HMW_160", "HMW_095", "LAW_073", "TS26_37"].includes(pending.cardId)) {
     return applyPhaseCardTarget(pending, game.currentGameState, game.gameLog, targetPlayId);
@@ -29910,8 +30281,47 @@ function scheduleDelayedResourceDefeat(
  * the Falcon's 1 resource exhausts one, and Han Solo's delayed defeat can then take that very
  * resource, leaving the phase to open with everything ready.
  */
-function checkStartOfActionPhase(gs: GameState): PendingResolution | null {
-  let chain: PendingResolution | null = null;
+/** Turns waiting "pay or exhaust" markers (JTL_192, ASH_088) into one offer per unit, chained before `chain`. */
+function readyTaxOffers(gs: GameState, log: string[], chain: PendingResolution | null): PendingResolution | null {
+  const markers = gs.currentEffects.filter(e => e.cardId.startsWith(`${READY_TAX}|`));
+  if (markers.length === 0) return chain;
+  gs.currentEffects = gs.currentEffects.filter(e => !e.cardId.startsWith(`${READY_TAX}|`));
+  let next = chain;
+  for (const marker of markers) {
+    const unit = GetUnitByPlayId(gs, marker.targetPlayId!);
+    if (!unit || !unit.ready) continue;
+    const source = marker.cardId.split("|")[1];
+    const payer = unit.controller as PlayerId;
+    if (spendableFor(gs, payer) < marker.value!) {
+      unit.ready = false;
+      log.push(`${CardTitle(source)}: ${CardTitle(unit.cardId)} was exhausted.`);
+      continue;
+    }
+    next = { type: "ability-option", cardId: "READY_TAX", player: payer, sourcePlayId: unit.playId, amount: marker.value,
+      helperText: `Pay ${marker.value} to keep ${CardTitle(unit.cardId)} ready?`, yesLabel: `Pay ${marker.value}`, noLabel: "Exhaust", onYes: null, continuation: next };
+  }
+  return next;
+}
+
+function checkStartOfActionPhase(gs: GameState, log: string[] = []): PendingResolution | null {
+  let chain: PendingResolution | null = readyTaxOffers(gs, log, null);
+  // SEC_073 The Eye of Aldhani — "for each enemy unit, its controller must pay 1 resource or exhaust that unit."
+  for (const toll of gs.currentEffects.filter(e => e.cardId === "SEC_073_toll")) {
+    const payer = toll.affectedPlayer as PlayerId;
+    const affordable = spendableFor(gs, payer);
+    for (const unit of GetUnitsForPlayer(payer).filter(u => u.ready).reverse()) {
+      if (affordable <= 0) { const u = GetUnitByPlayId(gs, unit.playId); if (u) u.ready = false; continue; }
+      chain = { type: "ability-option", cardId: "SEC_073", player: payer, sourcePlayId: unit.playId,
+        helperText: `Pay 1 to keep ${CardTitle(unit.cardId)} ready?`, yesLabel: "Pay 1", noLabel: "Exhaust", onYes: null, continuation: chain };
+    }
+  }
+  gs.currentEffects = gs.currentEffects.filter(e => e.cardId !== "SEC_073_toll");
+  // HMW_223 Therm Scissorpunch — reveal both top cards; –2/–2 for this phase for each that costs 3 or more.
+  for (const therm of GetAllUnits(gs).filter(u => u.cardId === "HMW_223" && !Unit.FromInterface(u).LostAbilities())) {
+    const big = [gs.player1.deck.at(-1), gs.player2.deck.at(-1)].filter(c => c && (CardCost(c.cardId) ?? 0) >= 3).length;
+    if (big > 0) GiveStatModForPhase("HMW_223", Unit.FromInterface(therm), -2 * big, log);
+  }
+  chain = sweepDeadUnits(gs, log, chain);
   // HMW_147 Beast Lair (on a base) — "When the action phase starts: You may discard a card… create a Beast token."
   for (const player of [2, 1] as PlayerId[]) {
     const p = GetPlayer(gs, player);
@@ -30177,7 +30587,7 @@ function runDispatch(
           if (err) {
             result = { response: invalidResponse(err), pending: null, stateChanged: false };
           } else {
-            const mfPending = gs.gamePhase === "ActionPhase" ? checkStartOfActionPhase(gs) : null;
+            const mfPending = gs.gamePhase === "ActionPhase" ? checkStartOfActionPhase(gs, log) : null;
             result = mfPending
               ? { response: resolutionResponse(pendingToResolution(mfPending, gs)), pending: mfPending, stateChanged: false }
               : { response: stateResponse(gs), pending: null, stateChanged: true };
@@ -30189,7 +30599,7 @@ function runDispatch(
           if (err) {
             result = { response: invalidResponse(err), pending: null, stateChanged: false };
           } else {
-            const mfPending = gs.gamePhase === "ActionPhase" ? checkStartOfActionPhase(gs) : null;
+            const mfPending = gs.gamePhase === "ActionPhase" ? checkStartOfActionPhase(gs, log) : null;
             result = mfPending
               ? { response: resolutionResponse(pendingToResolution(mfPending, gs)), pending: mfPending, stateChanged: false }
               : { response: stateResponse(gs), pending: null, stateChanged: true };
@@ -30232,6 +30642,20 @@ function runDispatch(
       if (!result.response.invalidAction && !result.pending && gs.triggerBag.length > 0) {
         const leftover = drainTriggerBag(gs, log);
         if (leftover) result = { response: resolutionResponse(pendingToResolution(leftover, gs)), pending: leftover, stateChanged: true };
+      }
+
+      // A unit readied mid-phase under a "pay or exhaust" upgrade is asked about once nothing else is open.
+      if (!result.response.invalidAction && !result.pending && gs.gamePhase === "ActionPhase") {
+        const taxed = readyTaxOffers(gs, log, null);
+        if (taxed) result = { response: resolutionResponse(pendingToResolution(taxed, gs)), pending: taxed, stateChanged: true };
+      }
+
+      if (isTopLevelAction && !result.response.invalidAction && gs.gamePhase === "ActionPhase"
+          // Only SEC_145 reads this, so only its owner is tracked.
+          && [...GetPlayer(gs, dispatch.fromPlayer).deck, ...GetPlayer(gs, dispatch.fromPlayer).hand, ...GetPlayer(gs, dispatch.fromPlayer).resources]
+            .some(c => c.cardId === "SEC_145")
+          && !gs.currentEffects.some(e => e.cardId === ACTED_THIS_PHASE && e.affectedPlayer === dispatch.fromPlayer)) {
+        gs.currentEffects.push({ cardId: ACTED_THIS_PHASE, duration: "Phase", affectedPlayer: dispatch.fromPlayer });
       }
 
       // After a successful top-level action, advance the turn.

@@ -1,3 +1,4 @@
+import { ACTED_THIS_PHASE } from "@/server/engine/core-functions";
 import type { AbilityOptionPending } from "@/server/engine/pending-resolution";
 import type { GameState } from "@/lib/engine/game";
 import type { PlayerId, Resource, Unit as UnitInterface } from "@/lib/engine/core-models";
@@ -258,6 +259,7 @@ export function DiscardPlayPermission(game: GameState, player: PlayerId, playId:
       return game.roundState.cardsLeftPlayThisPhase.some(e =>
         e.fromPlayer !== player && (e.reason === "defeated" || e.reason === "token-defeated"))
         ? { free: false } : null;
+    case "LAW_200": // Salvaged Blaster — the same condition.
     case "SHD_135": // Kylo's TIE Silencer — "Action: If this unit was discarded from your hand or
                     // deck this phase, play it from your discard pile (paying its cost)." Keyed on
                     // THIS copy's discard playId, so a copy defeated from play never qualifies.
@@ -783,7 +785,14 @@ function rawPlayCost(game: GameState, player: PlayerId, cardId: string): number 
     - nextResistanceCardDiscount(game, player, cardId)
     - aggrocrabDiscount(game, player, cardId)
     - masterCodebreakerDiscount(game, player, cardId)
+    + moffGideonTax(game, player, cardId)
   );
+}
+
+/** JTL_188 Moff Gideon — "Each unit that opponent plays this phase costs 1 resource more." Stacks. */
+function moffGideonTax(game: GameState, player: PlayerId, cardId: string): number {
+  if (CardType(cardId) !== "Unit") return 0;
+  return game.currentEffects.filter(e => e.cardId === "JTL_188_tax" && e.affectedPlayer === player).length;
 }
 
 /** LAW_229 The Master Codebreaker — "The first Gambit card you play each round costs 1 resource less." */
@@ -825,6 +834,10 @@ function jtlConditionalSelfDiscount(game: GameState, player: PlayerId, cardId: s
     }
     case "LAW_179": // Fear and Dead Men — 1 less per card discarded from your hand this phase.
       return (game.roundState.cardsDiscardedThisPhase ?? []).filter(d => d.player === player && d.from === "Hand").length;
+    case "ASH_104": { // Dathomiri Magicks — 1 less if you control a Force unit.
+      const own = player === 1 ? game.player1 : game.player2;
+      return [...own.groundArena, ...own.spaceArena].some(u => TraitContains(u.cardId, "Force", player, u.playId)) ? 1 : 0;
+    }
     case "SEC_131": // Let's Talk — 3 less if a friendly unit left play this phase.
       return game.roundState.cardsLeftPlayThisPhase.some(e => e.fromPlayer === player) ? 3 : 0;
     case "TS26_61": { // Encircle — 1 less for each friendly unit.
@@ -940,6 +953,12 @@ export function pilotPlayCost(game: GameState, player: PlayerId, cardId: string)
 
 /** SOR_062 Regional Governor: while in play, opponents can't play the card named on entry. */
 export function regionalGovernorBlocks(game: GameState, player: PlayerId, cardId: string): boolean {
+  // SEC_126 Trade Route Taxation — "they can't play events for this phase".
+  if (CardType(cardId) === "Event" && game.currentEffects.some(e => e.cardId === "SEC_126_no_events" && e.affectedPlayer === player)) return true;
+  // SEC_145 Confidence in Victory — "Play only as your first action in the action phase."
+  if (cardId === "SEC_145" && game.currentEffects.some(e => e.cardId === ACTED_THIS_PHASE && e.affectedPlayer === player)) return true;
+  // SEC_053 One in a Million — "This card can't be played from your hand."
+  if (cardId === "SEC_053") return true;
   const title = CardTitle(cardId);
   if (!title) return false;
   const opp = player === 1 ? game.player2 : game.player1;

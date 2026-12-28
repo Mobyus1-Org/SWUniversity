@@ -15,8 +15,10 @@ const TOP_CARD_PEEK_BASE_UPGRADES = ["HMW_205"];
  * `DiscardPlayPermission`) so the client and the tests share it. The top of a deck is the END of
  * its array. It reads the player's OWN base, so an opponent's grant never reveals this deck.
  */
-export function PeekableTopCard(player: Pick<PlayerState, "base" | "deck">): Card | null {
-  const granted = (player.base.upgrades ?? []).some(u => TOP_CARD_PEEK_BASE_UPGRADES.includes(u.cardId));
+export function PeekableTopCard(player: Pick<PlayerState, "base" | "deck"> & Partial<Pick<PlayerState, "groundArena">>): Card | null {
+  // LAW_094 Hondo Ohnaka grants the same from the ground arena.
+  const granted = (player.base.upgrades ?? []).some(u => TOP_CARD_PEEK_BASE_UPGRADES.includes(u.cardId))
+    || (player.groundArena ?? []).some(u => u.cardId === "LAW_094");
   if (!granted || player.deck.length === 0) return null;
   return player.deck[player.deck.length - 1];
 }

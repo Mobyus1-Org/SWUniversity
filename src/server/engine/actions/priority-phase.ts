@@ -1,8 +1,15 @@
 import { PlayerId } from "@/lib/engine/core-models";
 import type { GameState } from "@/lib/engine/game";
 import { CardTitle } from "@/server/engine/card-db/generated";
-import { DrawCardForPlayer, GetGame, GetPlayer, GetUnitsForPlayer, mandatoryTarget, TOKEN_CREATED_THIS_PHASE, UsableCreditTokens } from "@/server/engine/core-functions";
+import { BaseHasTrait, DrawCardForPlayer, GetGame, GetPlayer, GetUnitsForPlayer, mandatoryTarget, TOKEN_CREATED_THIS_PHASE, UsableCreditTokens } from "@/server/engine/core-functions";
 import { PendingResolution } from "@/server/engine/pending-resolution";
+
+/** HMW_188 Giant Gorax — "If you control an Endor base, each opponent chooses one." */
+export function goraxChoice(player: PlayerId, continuation: PendingResolution | null): PendingResolution | null {
+  if (!BaseHasTrait(player, "Endor")) return continuation;
+  return { type: "choose-one", cardId: "HMW_188", player: player === 1 ? 2 : 1, data: { caster: player }, continuation,
+    options: [{ id: "damage", label: "They deal 3 damage to your unit or base" }, { id: "discard", label: "You discard a card and defeat a resource" }] };
+}
 
 /** LAW_016 The Client, both sides — "If you created a token this phase, exhaust an enemy unit." */
 export function theClientExhaust(player: PlayerId, continuation: PendingResolution | null): PendingResolution | null {

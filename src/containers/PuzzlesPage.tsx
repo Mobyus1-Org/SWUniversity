@@ -178,6 +178,8 @@ const UPGRADE_GRANTED_UNIT_ACTIONS: Record<string, string> = {
 
 const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
   "ASH_217": "Exhaust",
+  LAW_094: "Play the top card", // Hondo Ohnaka
+  LAW_156: "Defeat a Credit: take control", // Hunter For Hire
   ASH_119: "Create a Mandalorian", // Greef Karga
   ASH_118: "Deal 1 damage", // 8D8
   TWI_082: "Attack with 2 Droids", // MagnaGuard Wing Leader
@@ -230,6 +232,15 @@ const UNITS_WITH_ACTION_ABILITY: Record<string, string | UnitAction[]> = {
   "HMW_002": "Play a Fringe/Underworld unit (1 less)", // Maz Kanata, deployed
   "SHD_017": "Smuggle a card for 2 less (once a round)", // Lando Calrissian, deployed
 };
+
+/** Actions a player may use on a unit they don't control: LAW_156 (anyone) and TS26_15 (opponents only). */
+const ENEMY_UNIT_ACTIONS: Record<string, string> = {
+  LAW_156: "Defeat a Credit: take control",
+  TS26_15: "Deal its power to a ground unit",
+};
+
+/** TWI_047 Satine Kryze grants every unit this Action. */
+const SATINE_ACTION = { abilityId: "TWI_047", label: "Discard half HP from their deck" };
 
 /** The Action buttons to render for a unit, normalising the single- and multi-Action shapes. */
 function unitActionsFor(cardId: string, upgradeCardIds: string[] = []): UnitAction[] {
@@ -831,7 +842,7 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
   const [solvedPuzzleIds, setSolvedPuzzleIds] = React.useState<string[]>(initialSolvedPuzzleIds);
   const [showClosePuzzleConfirm, setShowClosePuzzleConfirm] = React.useState(false);
   const [leaderModalOpen, setLeaderModalOpen] = React.useState(false);
-  const [unitAbilityModal, setUnitAbilityModal] = React.useState<{ playId: string; cardId: string; upgrades: string[] } | null>(null);
+  const [unitAbilityModal, setUnitAbilityModal] = React.useState<{ playId: string; cardId: string; upgrades: string[]; enemy?: boolean; satine?: boolean } | null>(null);
   const [discardModalPlayer, setDiscardModalPlayer] = React.useState<1 | 2 | null>(null);
   const gameLogRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -972,11 +983,18 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
     } else if (!resolutionNeeded && gameState) {
       const unit =
         [...gameState.player1.groundArena, ...gameState.player1.spaceArena].find(u => u.playId === playId);
+      const enemy =
+        [...gameState.player2.groundArena, ...gameState.player2.spaceArena].find(u => u.playId === playId);
+      if (enemy && ENEMY_UNIT_ACTIONS[enemy.cardId]) {
+        setUnitAbilityModal({ playId, cardId: enemy.cardId, upgrades: [], enemy: true });
+        return;
+      }
+      const satine = [...gameState.player1.groundArena, ...gameState.player2.groundArena].some(u => u.cardId === "TWI_047");
       // Not gated on `ready`: an Action whose cost has no [Exhaust] (Jabba the Hutt's deployed
       // side) is still usable by an exhausted unit, and the modal's Attack button is rejected by
       // the engine anyway. Only units with no Action at all go straight to attacking.
-      if (unit && unitHasAnyAction(unit)) {
-        setUnitAbilityModal({ playId, cardId: unit.cardId, upgrades: (unit.upgrades ?? []).map(u => u.cardId) });
+      if (unit && (unitHasAnyAction(unit) || satine)) {
+        setUnitAbilityModal({ playId, cardId: unit.cardId, upgrades: (unit.upgrades ?? []).map(u => u.cardId), satine });
       } else {
         void sendDispatch(createDispatch("initiate-attack", { playId }));
       }
@@ -2878,11 +2896,14 @@ function PuzzlesPage({ showBuilderTools = false, isAdmin = false, accessLevel = 
         <h3 className="mb-1 text-sm font-semibold uppercase tracking-[0.2em] text-white/80">Unit Action</h3>
         <p className="mb-4 text-xs text-white/50">{CardTitle(unitAbilityModal.cardId)}</p>
         <div className="flex flex-col gap-3">
-          <button type="button" onClick={handleUnitAttack}
+          {unitAbilityModal.enemy ? null : <button type="button" onClick={handleUnitAttack}
             className="rounded-lg border border-rose-400/40 bg-rose-500/20 px-4 py-2 text-sm font-semibold text-white transition hover:bg-rose-500/35">
             Attack
-          </button>
-          {unitActionsFor(unitAbilityModal.cardId, unitAbilityModal.upgrades).map((action) => (
+          </button>}
+          {(unitAbilityModal.enemy
+            ? [{ abilityId: unitAbilityModal.cardId, label: ENEMY_UNIT_ACTIONS[unitAbilityModal.cardId] }]
+            : [...unitActionsFor(unitAbilityModal.cardId, unitAbilityModal.upgrades), ...(unitAbilityModal.satine ? [SATINE_ACTION] : [])]
+          ).map((action) => (
             <button key={action.abilityId} type="button" onClick={() => handleUnitAbility(action.abilityId)}
               className="rounded-lg border border-sky-400/40 bg-sky-500/20 px-4 py-2 text-sm font-semibold text-white transition hover:bg-sky-500/35">
               Action: {action.label}

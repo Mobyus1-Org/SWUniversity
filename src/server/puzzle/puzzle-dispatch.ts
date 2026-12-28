@@ -1098,6 +1098,46 @@ function resolveAutoOption(
     return { dispatchType: "choose-target", dispatchData: { targetIndices: [index] } };
   }
 
+  // Choices the third 2026-12-28 batch can hand to P2.
+  if (pending.type === "ability-option" && pending.player === 2) {
+    // Paying to stay ready and keeping their unit are both bad news for the solver.
+    if (pending.cardId === "READY_TAX" || pending.cardId === "LOF_222") {
+      return { dispatchType: "choose-option", dispatchData: { option: "Yes" } };
+    }
+    // Playing Vermillion's card would hand the solver Credits; doubling tokens costs them Jerjerrod.
+    if (pending.cardId === "LAW_215_play" || pending.cardId === "ASH_094") {
+      return { dispatchType: "choose-option", dispatchData: { option: "No" } };
+    }
+    if (pending.cardId === "TWI_210") {
+      return { dispatchType: "choose-option", dispatchData: { option: solverHasAnyUnit(gameState) ? "Yes" : "No" } };
+    }
+  }
+  if (pending.type === "ability-target" && pending.player === 2 && (pending.cardId === "TWI_210" || pending.cardId === "HMW_188")) {
+    const target = pickOpponentTargetAmongMyUnits(pending.fromPlayIds, gameState) ?? pending.fromPlayIds[0];
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } };
+  }
+  if (pending.type === "ability-target" && pending.player === 2 && pending.cardId === "LOF_043_sacrifice") {
+    const target = pickOpponentOwnUnit(pending.fromPlayIds, gameState, "give-up") ?? pending.fromPlayIds[0];
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [target] } };
+  }
+  if (pending.type === "choose-one" && pending.player === 2) {
+    // Let the Wookiee Win: the resources are the weaker gift unless the solver has spent none.
+    if (pending.cardId === "SHD_205") return { dispatchType: "choose-option", dispatchData: { option: "resources" } };
+    // Giant Gorax: what P2 holds barely matters in one action phase, so give up a card and a resource.
+    if (pending.cardId === "HMW_188") return { dispatchType: "choose-option", dispatchData: { option: "discard" } };
+    if (pending.cardId === "HMW_188_resource") return { dispatchType: "choose-option", dispatchData: { option: pending.options[0].id } };
+  }
+  // Elzar Mann's opponent must draw an event.
+  if (pending.type === "deck-search" && pending.player === 2 && pending.cardId === "ASH_224") {
+    return { dispatchType: "choose-target", dispatchData: { targetPlayIds: [pending.eligibleChoices[0].tempId] } };
+  }
+  // Reveal Intentions: P2 strips the solver's most expensive card.
+  if (pending.type === "peek-hand" && pending.peekingPlayer === 2 && pending.thenBothDraw) {
+    const hand = gameState.player1.hand;
+    const index = hand.reduce((best, c, i) => (CardCost(c.cardId) ?? 0) > (CardCost(hand[best].cardId) ?? 0) ? i : best, 0);
+    return { dispatchType: "choose-target", dispatchData: { targetIndices: [index] } };
+  }
+
   // JTL_104 Raddus controlled by the opponent (P2): its When Defeated deals damage equal to its
   // power to one of the solver's units. Auto-pick the worst-case target — ready units first, then
   // highest current power (see pickOpponentTargetAmongMyUnits).

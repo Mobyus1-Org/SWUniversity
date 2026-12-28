@@ -1,3 +1,4 @@
+import { goraxChoice } from "@/server/engine/actions/priority-phase";
 import { GetOtherPlayer } from "@/server/engine/core-functions";
 import { PlayerControlsCardWithTitle } from "@/server/engine/core-functions";
 import { AllGroundUnits } from "@/server/engine/core-functions";
@@ -311,6 +312,8 @@ function resolveOwnWhenDefeated(
           yesLabel: "Resource", noLabel: "Skip", continuation: null,
           onYes: { type: "discard-from-hand", targetPlayer: player, count: 1, resourceInstead: "HMW_044", thenResourceTopCard: true, continuation: null } };
     }
+    case "HMW_188": // Giant Gorax
+      return goraxChoice(player, null);
     case "TS26_26": { // Mother Talzin — look at an opponent's hand and discard a card from it.
       const gs26 = GetGame()?.currentGameState;
       const foe26 = player === 1 ? 2 : 1;

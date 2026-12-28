@@ -26,6 +26,7 @@ export function GiveTokenUpgrade(
   giver: PlayerId,
 ): CardInPlay {
   MarkTokenCreated(game, giver);
+  recordForJerjerrod(game, giver, `upgrade|${tokenCardId}|${target.playId}`);
   const token: CardInPlay = {
     cardId: tokenCardId,
     playId: String(game.nextPlayId++),
@@ -104,9 +105,42 @@ export function RecordEnteredPlay(game: GameState, entry: EnteredPlayEntry, game
   }
 }
 
+/** ASH_094 Moff Jerjerrod: what was just created, so that defeating him can create it again. */
+const JERJERROD_MADE = "ASH_094_made";
+function recordForJerjerrod(game: GameState, player: PlayerId, made: string): void {
+  const units = player === 1 ? [...game.player1.groundArena, ...game.player1.spaceArena] : [...game.player2.groundArena, ...game.player2.spaceArena];
+  if (!units.some(u => u.cardId === "ASH_094")) return;
+  if (!game.currentEffects.some(e => e.cardId.startsWith(JERJERROD_MADE) && e.affectedPlayer === player)) {
+    game.triggerBag.push({ triggerType: "card-played-reaction", cardId: "ASH_094", fromPlayer: player, nested: true });
+  }
+  game.currentEffects.push({ cardId: `${JERJERROD_MADE}|${made}`, duration: "Phase", affectedPlayer: player });
+}
+
+/** Removes and returns the player's record of created tokens. */
+export function takeJerjerrodRecord(game: GameState, player: PlayerId): string[] {
+  const mine = (e: GameState["currentEffects"][number]) => e.cardId.startsWith(JERJERROD_MADE) && e.affectedPlayer === player;
+  const made = game.currentEffects.filter(mine).map(e => e.cardId.slice(JERJERROD_MADE.length + 1));
+  game.currentEffects = game.currentEffects.filter(e => !mine(e));
+  return made;
+}
+
+export function repeatTokenCreation(game: GameState, player: PlayerId, made: string[], log: string[]): void {
+  for (const entry of made) {
+    const [kind, cardId, targetPlayId] = entry.split("|");
+    if (kind === "unit") spawnToken(game, player, cardId, log);
+    else if (kind === "credit") CreateCreditToken(game, player, log, "ASH_094");
+    else {
+      const target = [...game.player1.groundArena, ...game.player1.spaceArena, ...game.player2.groundArena, ...game.player2.spaceArena]
+        .find(u => u.playId === targetPlayId);
+      if (target) GiveTokenUpgrade(game, target, cardId, player);
+    }
+  }
+}
+
 function spawnToken(game: GameState, player: PlayerId, cardId: string, gameLog: string[]): Unit {
   const playId = String(game.nextPlayId++);
   MarkTokenCreated(game, player);
+  recordForJerjerrod(game, player, `unit|${cardId}`);
   const unit = Unit.FromInterface({
     cardId,
     playId,
@@ -332,6 +366,7 @@ export function CreateCreditToken(game: GameState, player: PlayerId, gameLog: st
   const pState = player === 1 ? game.player1 : game.player2;
   pState.supplemental.creditTokens = (pState.supplemental.creditTokens ?? 0) + 1;
   MarkTokenCreated(game, player);
+  recordForJerjerrod(game, player, "credit");
 
   if (fromCardId) {
     gameLog.push(`${CardTitle(fromCardId)}: created a Credit token.`);

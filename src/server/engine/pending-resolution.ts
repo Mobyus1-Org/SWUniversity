@@ -810,6 +810,8 @@ export interface DeckSearchPending {
   freePlayFromDiscard?: boolean;
   /** TWI_201 Aid from the Innocent: the discarded cards may be played this phase for this much less. */
   discardPlayDiscount?: number;
+  /** SHD_194 Triple Dark Raid / LAW_074 Maz Kanata: the chosen unit is played this much cheaper, enters ready and leaves later. */
+  playDiscount?: number;
   /** ASH_090 Reforge: the unit the found upgrade is played on. */
   hostPlayId?: string;
   continuation?: PendingResolution | null;
@@ -1018,6 +1020,8 @@ export interface PeekHandPending {
   optionalDiscard?: boolean;
   /** "If you do, they draw a card" — the peeked player draws after a card is actually discarded. */
   thenDrawForTarget?: boolean;
+  /** TS26_80 Reveal Intentions: once this pick is made, each player draws a card (this player first). */
+  thenBothDraw?: PlayerId;
   /** TS26_26 Mother Talzin: a discarded unit may be played by the peeker this phase, ignoring aspect penalties. */
   thenGrantUnitPlay?: string;
   continuation: PendingResolution | null;

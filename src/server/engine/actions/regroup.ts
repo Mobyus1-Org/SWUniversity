@@ -277,8 +277,19 @@ function executeRegroupReady(gs: GameState, log: string[]): void {
   // Ready all units in all arenas for both players (unless prevented by a Round-scoped effect)
   for (const player of [1, 2] as PlayerId[]) {
     const p = ps(gs, player);
-    for (const unit of [...p.groundArena, ...p.spaceArena]) {
-      ReadyUnit(gs, unit);
+    // IC27_148 Count Dooku — "Each opponent can't ready more than 1 ground unit and 1 space unit
+    // during the regroup phase." The most powerful of each arena is the one readied.
+    const limited = ps(gs, player === 1 ? 2 : 1).groundArena.some(u => u.cardId === "IC27_148" && !Unit.FromInterface(u).LostAbilities());
+    for (const arena of [p.groundArena, p.spaceArena]) {
+      const candidates = limited
+        ? [...arena].sort((a, b) => Unit.FromInterface(b).CurrentPower() - Unit.FromInterface(a).CurrentPower())
+        : arena;
+      for (const unit of candidates) {
+        // JTL_182 Rampart — "doesn't ready during the regroup phase unless its power is 4 or more."
+        if (unit.cardId === "JTL_182" && !Unit.FromInterface(unit).LostAbilities() && Unit.FromInterface(unit).CurrentPower() < 4) continue;
+        const wasExhausted = !unit.ready;
+        if (ReadyUnit(gs, unit) && wasExhausted && limited) break;
+      }
     }
     p.leader.ready = true;
     for (const resource of p.resources) {

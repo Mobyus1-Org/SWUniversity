@@ -17,6 +17,8 @@ export function HasWhenAttackEnds(cardId: string): boolean {
       return true;
     case "HMW_067": //The Great Progenitor — may give itself a Weakness token, then a Beast per token
     case "ASH_039": //Baylan Skoll — rewards for base damage / a defeated upgrade
+    case "LAW_074": //Maz Kanata — play an Underworld unit from the top 5
+    case "LAW_215": //Vermillion — reveal a card someone may play free
     case "SOR_009": //Leia Organa "When this unit completes an attack: You may attack with another Rebel unit."
       return true;
     case "JTL_070": //U-Wing Lander "When this unit completes an attack (and survives): may move an upgrade to another friendly Vehicle."

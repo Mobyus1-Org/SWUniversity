@@ -1,3 +1,5 @@
+import { RevealFromHand } from "@/server/engine/core-functions";
+import { HasPlot } from "@/server/engine/card-db/keyword-dictionaries.ts/plot";
 import { UPGRADE_DEFEATED_THIS_PHASE } from "@/server/engine/core-functions";
 import type { GameState } from "@/lib/engine/game";
 import { ATTACKED_BASE_LAST_ACTION } from "@/server/engine/core-functions";
@@ -773,6 +775,95 @@ export function resolveWhenPlayed(
       return GetPlayer(game.currentGameState, foe).base.damage === 0 ? null
         : { type: "ability-option", cardId, player: foe, helperText: "Heal 5 damage from your base? Your opponent then gives 2 Experience tokens.",
           yesLabel: "Heal 5", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    }
+    case "IC27_148": { // Count Dooku — may exhaust a unit.
+      const ready = AllUnits().filter(u => u.ready && u.playId !== playId);
+      return ready.length === 0 ? null : optionalTarget(cardId, player, ready.map(u => u.playId), "Exhaust a unit?", { yesLabel: "Exhaust" });
+    }
+    case "SEC_126": { // Trade Route Taxation
+      const gs = game.currentGameState;
+      const foe = GetOtherPlayer(player);
+      if (GetUnitsForPlayer(player).length > GetUnitsForPlayer(foe).length) {
+        gs.currentEffects.push({ cardId: "SEC_126_no_events", duration: "Phase", affectedPlayer: foe });
+      }
+      return null;
+    }
+    case "TS26_31": { // Chaotic Diversion — "Ready an enemy unit."
+      const foes = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => !u.ready);
+      return foes.length === 0 ? buildDiversionShield(player) : mandatoryTarget(cardId, player, foes.map(u => u.playId));
+    }
+    case "LOF_203": // Premonition of Doom
+      game.currentGameState.currentEffects.push({ cardId: "LOF_203_armed", duration: "Phase", affectedPlayer: player });
+      return null;
+    case "LOF_043": { // The Tragedy of Plagueis
+      const mine = GetUnitsForPlayer(player);
+      return mine.length === 0 ? buildPlagueisSacrifice(player) : mandatoryTarget(cardId, player, mine.map(u => u.playId));
+    }
+    case "SEC_145": // Confidence in Victory
+      return { type: "choose-one", cardId, player, options: [{ id: "ground", label: "Ground" }, { id: "space", label: "Space" }], continuation: null };
+    case "LOF_042": { // Always Two
+      const sith = GetUnitsForPlayer(player).filter(u => CardIsUnique(u.cardId) && TraitContains(u.cardId, "Sith", player, u.playId));
+      return sith.length < 2 ? null : { ...mandatoryTarget(cardId, player, sith.map(u => u.playId)), needsMultiple: true, maxTargets: 2 };
+    }
+    case "SEC_053": { // One in a Million
+      const targets = oneInAMillionTargets(game.currentGameState, cardId, player);
+      return targets;
+    }
+    case "SEC_245": { // When Has Become Now — play a Plot card from your resources.
+      const gs = game.currentGameState;
+      const options = GetPlayer(gs, player).resources
+        .filter(r => HasPlot(r.cardId) && r.cardId !== cardId && spendableFor(gs, player) - (r.ready ? 1 : 0) >= playCost(gs, player, r.cardId))
+        .map(r => ({ id: r.playId, label: `Play ${CardTitle(r.cardId)} (${playCost(gs, player, r.cardId)})` }));
+      if (options.length === 0) {
+        ResourceTopCardOfDeck(gs, player, game.gameLog, cardId);
+        return null;
+      }
+      return { type: "choose-one", cardId, player, options, continuation: null };
+    }
+    case "SHD_194": { // Triple Dark Raid
+      const gs = game.currentGameState;
+      const search = searchDeck(cardId, player, 7, "draw", { filter: { trait: "Vehicle", type: "Unit" }, maxChoices: 1 });
+      if (!search) return null;
+      const eligibleChoices = search.eligibleChoices.filter(c => spendableFor(gs, player) >= Math.max(0, playCost(gs, player, c.cardId) - 5));
+      return eligibleChoices.length === 0 ? null : { ...search, eligibleChoices, playDiscount: 5 };
+    }
+    case "SHD_205": // Let the Wookiee Win — an opponent chooses one.
+      return { type: "choose-one", cardId, player: GetOtherPlayer(player), data: { caster: player }, continuation: null,
+        options: [{ id: "resources", label: "They ready up to 6 resources" }, { id: "unit", label: "They ready a unit (a Wookiee also attacks, +2/+0)" }] };
+    case "TS26_80": { // Reveal Intentions — each discards a card from the other's hand, then each draws.
+      const gs = game.currentGameState;
+      const foe = GetOtherPlayer(player);
+      RevealFromHand(gs, player, "TS26_80");
+      RevealFromHand(gs, foe, "TS26_80");
+      const second: PendingResolution | null = GetPlayer(gs, player).hand.length === 0 ? null
+        : { type: "peek-hand", peekingPlayer: foe, targetPlayer: player, mustDiscard: true, thenBothDraw: player, continuation: null };
+      if (GetPlayer(gs, foe).hand.length > 0) {
+        return { type: "peek-hand", peekingPlayer: player, targetPlayer: foe, mustDiscard: true, continuation: second,
+          ...(second ? {} : { thenBothDraw: player }) };
+      }
+      if (second) return second;
+      DrawCardForPlayer(gs, game.gameLog, player);
+      DrawCardForPlayer(gs, game.gameLog, foe);
+      return null;
+    }
+    case "TWI_204": { // Impropriety Among Thieves
+      const mine = GetUnitsForPlayer(player).filter(u => u.ready && !IsLeaderUnit(u));
+      const theirs = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => u.ready && !IsLeaderUnit(u));
+      return mine.length === 0 || theirs.length === 0 ? null : mandatoryTarget(cardId, player, mine.map(u => u.playId));
+    }
+    case "ASH_104": // Dathomiri Magicks
+      return dathomiriPick(game.currentGameState, player, 3);
+    case "ASH_110": // Admiral Ackbar
+      return { type: "ability-option", cardId, player, sourcePlayId: playId, helperText: "Defeat Admiral Ackbar to play space units from your deck?",
+        yesLabel: "Defeat", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
+    case "ASH_224": // Elzar Mann — distribute up to 5 Advantage tokens among other friendly units.
+      return elzarPick(game.currentGameState, game.gameLog, player, playId ?? "", 0);
+    case "SEC_073": // The Eye of Aldhani
+      game.currentGameState.currentEffects.push({ cardId: "SEC_073_toll", duration: "Permanent", affectedPlayer: GetOtherPlayer(player) });
+      return null;
+    case "LOF_222": { // A Precarious Predicament
+      const foes = GetUnitsForPlayer(GetOtherPlayer(player)).filter(u => !IsLeaderUnit(u));
+      return foes.length === 0 ? null : mandatoryTarget(cardId, player, foes.map(u => u.playId));
     }
     case "ASH_260": // Mos Espa Watermonger — "You may draw a card. If you do, discard a card."
       return { type: "ability-option", cardId, player, helperText: "Draw a card, then discard a card?", yesLabel: "Draw", noLabel: "Skip", onYes: null, continuation: null } satisfies AbilityOptionPending;
@@ -7309,4 +7400,48 @@ export function baylanRewards(game: GameState, player: PlayerId, continuation: P
     chain = mandatoryTarget("ASH_039", player, units.map(u => u.playId), chain);
   }
   return chain;
+}
+
+/** TS26_31 Chaotic Diversion — "Give a Shield token to a friendly unit." */
+export function buildDiversionShield(player: PlayerId): PendingResolution | null {
+  const mine = GetUnitsForPlayer(player);
+  return mine.length === 0 ? null : mandatoryTarget("TS26_31_shield", player, mine.map(u => u.playId));
+}
+
+/** LOF_043 — "An opponent chooses a unit they control. Defeat that unit." */
+export function buildPlagueisSacrifice(player: PlayerId): PendingResolution | null {
+  const foe = GetOtherPlayer(player);
+  const theirs = GetUnitsForPlayer(foe);
+  return theirs.length === 0 ? null : mandatoryTarget("LOF_043_sacrifice", foe, theirs.map(u => u.playId));
+}
+
+/** SEC_053 One in a Million — units whose power and remaining HP both equal your ready resources. */
+export function oneInAMillionTargets(game: GameState, cardId: string, player: PlayerId): PendingResolution | null {
+  const ready = GetPlayer(game, player).resources.filter(r => r.ready).length;
+  const targets = AllUnits().filter(u => Unit.FromInterface(u).CurrentPower() === ready && Unit.FromInterface(u).CurrentHP() === ready);
+  return targets.length === 0 ? null : mandatoryTarget("SEC_053", player, targets.map(u => u.playId));
+}
+
+/** ASH_104 Dathomiri Magicks — one of up to 3 cheap non-Vehicle units from your discard pile. */
+export function dathomiriPick(game: GameState, player: PlayerId, remaining: number): PendingResolution | null {
+  if (remaining <= 0) return null;
+  const options = GetPlayer(game, player).discard
+    .filter(c => CardType(c.cardId) === "Unit" && (CardCost(c.cardId) ?? 0) <= 2 && !TraitContains(c.cardId, "Vehicle", player))
+    .map(c => ({ id: c.playId, label: `Play ${CardTitle(c.cardId)}` }));
+  return options.length === 0 ? null
+    : { type: "choose-one", cardId: "ASH_104", player, data: { remaining }, options: [...options, { id: "done", label: "Done" }], continuation: null };
+}
+
+/** ASH_224 Elzar Mann — one Advantage token at a time; then the opponent searches twice that many cards for an event. */
+export function elzarPick(game: GameState, log: string[], player: PlayerId, selfPlayId: string, given: number): PendingResolution | null {
+  const others = GetUnitsForPlayer(player).filter(u => u.playId !== selfPlayId);
+  if (given < 5 && others.length > 0) {
+    return { type: "choose-one", cardId: "ASH_224", player, data: { given, self: selfPlayId }, continuation: null,
+      options: [...others.map(u => ({ id: u.playId, label: `Advantage token to ${CardTitle(u.cardId)}` })), { id: "done", label: "Done" }] };
+  }
+  return elzarSearch(player, given);
+}
+
+export function elzarSearch(player: PlayerId, given: number): PendingResolution | null {
+  return given === 0 ? null : searchDeck("ASH_224", GetOtherPlayer(player), given * 2, "draw", { filter: { type: "Event" }, maxChoices: 1 });
 }

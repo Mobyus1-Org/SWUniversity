@@ -661,6 +661,8 @@ export const Cards = {
       sabinesMasterpiece: "JTL_250",       // 3/3 Space, cost 3 — OA: one effect per aspect you control
       houndsTooth: "JTL_185",
       admiralYularen: "JTL_047",
+      rampart: "JTL_182",
+      moffGideon: "JTL_188",
     },
     lof: {
       jocastaNu: "LOF_248",
@@ -886,6 +888,8 @@ export const Cards = {
       ziroTheHutt: "TWI_185",
       magnaguardWingLeader: "TWI_082",
       slyMoore: "TWI_211",
+      satineKryze: "TWI_047",
+      luxBonteri: "TWI_210",
     },
     sec: {
       aatIncinerator: "SEC_169",
@@ -1022,6 +1026,7 @@ export const Cards = {
       cantwellArrestorCruiser: "SEC_037",
       cikatroVizago: "SEC_218",
       hiredSlicer: "SEC_220",
+      willrowHood: "SEC_061",
     },
     law: {
       sebulbasPodracer: "LAW_176",
@@ -1160,6 +1165,11 @@ export const Cards = {
       rogueOne: "LAW_119",
       jabbasRancor: "LAW_216",
       patientHunter: "LAW_073",
+      malakili: "LAW_212",
+      hondoOhnaka: "LAW_094",
+      hunterForHire: "LAW_156",
+      mazKanata: "LAW_074",
+      vermillion: "LAW_215",
     },
     ash: {
       wookieeChieftain: "ASH_175",   // 4/6 Ground Wookiee, not unique — a Wookiee fixture that never trips the unique rule
@@ -1312,6 +1322,9 @@ export const Cards = {
       pitDroidTeam: "ASH_075",
       jabbaTheHutt: "ASH_042",
       baylanSkoll: "ASH_039",
+      admiralAckbar: "ASH_110",
+      elzarMann: "ASH_224",
+      moffJerjerrod: "ASH_094",
     },
     ts26: {
       jendirianValley_18: "TS26_18",
@@ -1359,6 +1372,7 @@ export const Cards = {
       boKatanKryze: "TS26_65",
       motherTalzin: "TS26_26",
       lomPyke: "TS26_51",
+      c3P0: "TS26_15",
     },
     ibh: {
       lukeSkywalker: "IBH_020", // Do You Read Me? — Restore 2; WP: may deal 3 to a ground unit
@@ -1536,6 +1550,8 @@ export const Cards = {
       imaGunDi: "HMW_044",
       quiGonJinn: "HMW_078",
       theGreatProgenitor: "HMW_067",
+      giantGorax: "HMW_188",
+      thermScissorpunch: "HMW_223",
     },
     ic27: {
       morganElsbethTalesBasedOnTruths: "IC27_179",   // On Attack reveal top; 6+ draw else discard
@@ -1667,6 +1683,7 @@ export const Cards = {
       theMandalorianShadows: "IC27_157", // 5/3 Ground, cost 4 — Shielded; OA: exhausted defender –4/–0
       princessLeiaDistraction: "IC27_159", // 5/5 Ground, cost 5 — WP/OA: exhaust up to 2 same-arena units, cost ≤4 total
       dexterJettster: "IC27_049",
+      countDooku: "IC27_148",
     },
     c26: {
       zamWesell: "C26_003",
@@ -1727,6 +1744,7 @@ export const Cards = {
       targetingComputer: "JTL_171",
       deathStarPlans: "JTL_260",   // +0/+0 — swaps hands when attacked; first unit each round costs 2 less
       grimValor: "JTL_073",
+      inDebtToCrimsonDawn: "JTL_192",
     },
     lof: {
       jediHolocron: "LOF_051",
@@ -1768,6 +1786,8 @@ export const Cards = {
       pointlessToResist: "ASH_054",
       thereIsNoConflict: "ASH_199",
       ddcDefender: "ASH_210",
+      theConflictWithin: "ASH_088",
+      arcanaStarMap: "ASH_084",
     },
     twi: {
       shadowedIntentions: "TWI_220",
@@ -1817,6 +1837,7 @@ export const Cards = {
       mastery: "LAW_129", // +3/+3 Learned upgrade, cost 4 — 1 less on a unique unit
       targetedForRemoval: "LAW_141", // Condition — attached unit gains WD: opponent creates Credits = its cost
       watchful: "LAW_125",
+      salvagedBlaster: "LAW_200",
     },
     hmw: {
       gaderffiiStick: "HMW_235",   // non-Vehicle, power <= 3
@@ -1904,6 +1925,8 @@ export const Cards = {
       alteringTheDeal: "SHD_243",
       headhunting: "SHD_145",
       bountyPosting: "SHD_228",
+      tripleDarkRaid: "SHD_194",
+      letTheWookieeWin: "SHD_205",
     },
     sor: {
       searchYourFeelings: "SOR_042",
@@ -2020,6 +2043,7 @@ export const Cards = {
       iHaveTheHighGround: "TWI_072",
       aidFromTheInnocent: "TWI_201",
       aFineAddition: "TWI_040",
+      improprietyAmongThieves: "TWI_204",
     },
     jtl: {
       sweepTheArea: "JTL_233",   // bounce up to 2 combined cost 3
@@ -2099,6 +2123,8 @@ export const Cards = {
       backedByBlackSun: "TS26_70",
       secretMarriage: "TS26_46",
       encircle: "TS26_61",
+      chaoticDiversion: "TS26_31",
+      revealIntentions: "TS26_80",
     },
     sec: {
       oneWayOut: "SEC_157",
@@ -2144,6 +2170,11 @@ export const Cards = {
       implicate: "SEC_231",
       fullyArmedAndOperational: "SEC_194",
       letsTalk: "SEC_131",
+      tradeRouteTaxation: "SEC_126",
+      confidenceInVictory: "SEC_145",
+      oneInAMillion: "SEC_053",
+      whenHasBecomeNow: "SEC_245",
+      theEyeOfAldhani: "SEC_073",
     },
     ash: {
       displayOfStrength: "ASH_136",
@@ -2180,6 +2211,7 @@ export const Cards = {
       exploitAdvantage: "ASH_246",
       rashAction: "ASH_162",
       reforge: "ASH_090",
+      dathomiriMagicks: "ASH_104",
     },
     law: {
       flashTheVents: "LAW_205",
@@ -2257,6 +2289,10 @@ export const Cards = {
       psychometry: "LOF_219",
       liberatedByDarkness: "LOF_189",
       asIHaveForeseen: "LOF_188",
+      premonitionOfDoom: "LOF_203",
+      theTragedyOfPlagueis: "LOF_043",
+      alwaysTwo: "LOF_042",
+      aPrecariousPredicament: "LOF_222",
     },
     ibh: {
       recovery: "IBH_013",

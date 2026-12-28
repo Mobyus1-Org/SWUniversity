@@ -147,3 +147,14 @@ describe("2026-12-28 batch: choices handed to P2", () => {
       .toBe(result.context.game!.currentGameState.player2.groundArena[1].playId);
   });
 });
+
+describe("2026-12-28 batch: more choices handed to P2", () => {
+  it("P2 gives up their own unit to The Tragedy of Plagueis", () => {
+    const ctx = ctxFor({ p1Hand: [Cards.events.lof.theTragedyOfPlagueis], p1Ground: [{ cardId: MARINE }], p2Ground: [{ cardId: CSF }] });
+    let result = play(ctx, Cards.events.lof.theTragedyOfPlagueis);
+    const mine = result.context.game!.currentGameState.player1.groundArena[0].playId;
+    result = send(result.context, "choose-target", { targetPlayIds: [mine] });
+    expect(result.context.pending).toBeFalsy();
+    expect(result.context.game!.currentGameState.player2.groundArena).toHaveLength(0);
+  });
+});

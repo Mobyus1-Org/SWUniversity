@@ -42,6 +42,7 @@ export function UpgradeEligibleTargets(
     case "IC27_085": // reprint of SHD_104
     case "SOR_053": //Luke's Lightsaber
     case "SOR_054": //Jedi Lightsaber
+    case "LAW_200": // Salvaged Blaster
     case "SOR_071": //Electrostaff
     case "SOR_136": //Vader's Lightsaber
     case "SOR_137": //Fallen Lightsaber

@@ -665,6 +665,14 @@ export function TraitContains(cardId: string, trait: string, player?: PlayerId, 
   // leader's unit side.
   if (player !== undefined && TraitSuppressedFor(player, trait)) return false;
 
+  // LAW_212 Malakili — "Each friendly Creature unit and each Creature unit you own that isn't in play
+  // gains the Underworld trait."
+  if (trait === "Underworld" && player !== undefined && GetGame() && CardType(cardId) === "Unit"
+      && CardTraits(cardId).includes("Creature")
+      && GetUnitsForPlayer(player).some(u => u.cardId === "LAW_212" && !Unit.FromInterface(u).LostAbilities())) {
+    return true;
+  }
+
   // HMW_134 Zam Wesell — "This unit gains each friendly leader's traits EXCEPT Force, even while
   // she's NOT IN PLAY." Granted rather than printed, and granted in every zone, so it is answered
   // from her owner's leader rather than from a unit in an arena — the same reason the suppression
@@ -926,6 +934,8 @@ function QueueUseTheForceReactions(player: PlayerId, gs: GameState): void {
  */
 export function UnitsEnterPlayReady(gs: GameState, player: PlayerId, enteringCardId?: string): boolean {
   const pState = GetPlayer(gs, player);
+  // ASH_224 Elzar Mann — "While you control a Force leader, this unit enters play ready."
+  if (enteringCardId === "ASH_224" && LeaderSideTraits(pState.leader.cardId, pState.leader.flipped === true).includes("Force")) return true;
   if (!TraitContains(pState.base.cardId, "Tatooine", pState === gs.player1 ? 1 : 2)) return false;
   if (enteringCardId === "HMW_234") return true;
   return [...pState.groundArena, ...pState.spaceArena].some(
@@ -1793,6 +1803,8 @@ export function DealDamageToBase(
  * Heals `amount` damage from a player's base, floored at 0. Shared by every card that
  * heals a base (Grassroots Resistance, Lost and Forgotten, …).
  */
+/** The player has already taken an action this phase (SEC_145). */
+export const ACTED_THIS_PHASE = "ACTED_THIS_PHASE";
 /** SEC_194: the player's latest action was an attack on a base. Cleared when they take another. */
 export const ATTACKED_BASE_LAST_ACTION = "ATTACKED_BASE_LAST_ACTION";
 
@@ -2239,6 +2251,22 @@ export function CardWasPlayedThisPhase(player: PlayerId, trait?: string, type?: 
  * (JTL_012) deployed as a Pilot. Their own controller's abilities can still defeat them,
  * and combat/unit defeat still removes them with the unit.
  */
+/** LOF_043 The Tragedy of Plagueis — "it can't be defeated by having no remaining HP" this phase. */
+export function SurvivesNoHp(gs: GameState, unit: { playId: string }): boolean {
+  return gs.currentEffects.some(e => e.cardId === "LOF_043_survives" && e.targetPlayId === unit.playId);
+}
+
+/** SEC_061 Willrow Hood — his only friendly upgrade can't be defeated or returned by enemy card abilities. */
+export function UpgradeProtectedFromEnemies(
+  host: { cardId: string; controller: PlayerId; upgrades: { cardId: string; playId?: string; controller?: PlayerId }[] },
+  upgrade: { cardId: string; playId?: string },
+): boolean {
+  if (UpgradeImmuneToEnemyAbilities(upgrade.cardId)) return true;
+  if (host.cardId !== "SEC_061" || Unit.FromInterface(host as never).LostAbilities()) return false;
+  const friendly = host.upgrades.filter(u => u.controller === host.controller);
+  return friendly.length === 1 && friendly[0].playId === upgrade.playId;
+}
+
 export function UpgradeImmuneToEnemyAbilities(upgradeCardId: string): boolean {
   return upgradeCardId === "JTL_012";
 }
@@ -2302,7 +2330,21 @@ export function ReadyUnit(
   const wasReady = unit.ready;
   unit.ready = true;
   if (!wasReady) RexDC17sReact(gs, unit);
+  if (!wasReady) QueueReadyTax(gs, unit);
   return true;
+}
+
+/** "When this unit readies: pay N. If you don't, exhaust it." */
+const READY_TAX_UPGRADES: Record<string, number> = { JTL_192: 2, ASH_088: 3 };
+export const READY_TAX = "READY_TAX";
+
+/** One marker per taxing upgrade; asked about once the dispatcher next has the floor. */
+function QueueReadyTax(gs: GameState, unit: { playId: string; upgrades: Array<{ cardId: string }> }): void {
+  for (const upgrade of unit.upgrades) {
+    const cost = READY_TAX_UPGRADES[upgrade.cardId];
+    if (cost === undefined) continue;
+    gs.currentEffects.push({ cardId: `${READY_TAX}|${upgrade.cardId}`, duration: "Permanent", affectedPlayer: 1, targetPlayId: unit.playId, value: cost });
+  }
 }
 
 /** Readies the unit with this playId, if it is still in play and allowed to ready. */
@@ -2772,7 +2814,7 @@ export const MALEVOLENCE_NO_ATTACK = "TWI_039_no_attack";
 export function CanUnitAttack(unit: UnitInterface): boolean {
   // TWI_039 Malevolence — "It can't attack for this phase." An effect, so it holds even if the unit
   // later loses its abilities.
-  if (GetGame()?.currentGameState.currentEffects.some(e => e.cardId === MALEVOLENCE_NO_ATTACK && e.targetPlayId === unit.playId)) return false;
+  if (GetGame()?.currentGameState.currentEffects.some(e => (e.cardId === MALEVOLENCE_NO_ATTACK || e.cardId === "TS26_31_no_attack") && e.targetPlayId === unit.playId)) return false;
   const asUnit = Unit.FromInterface(unit);
   if (asUnit.LostAbilities()) return true;
 
@@ -2912,6 +2954,7 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "IC27_008": //Princess Leia (deployed) — On Attack: draw, then a hand card to top/bottom of deck
     case "LAW_006": //Vel Sartha (deployed) — On Attack: may give an Experience token; opponent gets a Credit
     case "LAW_012": //Sebulba (deployed) — On Attack: discard a card from your deck
+    case "HMW_188": //Giant Gorax — On Attack: with an Endor base, the opponent chooses their loss
     case "IC27_049": //Dexter Jettster — On Attack: pay 1, look at 3 and reorder
     case "LAW_016": //The Client (deployed) — On Attack: exhaust an enemy if you created a token
     case "LAW_216": //Jabba's Rancor — On Attack: the opponent picks a unit you may deal 7 to
@@ -4972,7 +5015,9 @@ export function searchDeck(
   const deck = player === 1 ? gs.player1.deck : gs.player2.deck;
   if (deck.length === 0) return null;
 
-  const n = topN === -1 ? deck.length : Math.min(topN, deck.length);
+  // ASH_084 Arcana Star Map — "search twice that number of cards instead", once per Map.
+  const maps = GetUnitsForPlayer(player).flatMap(u => u.upgrades).filter(u => u.cardId === "ASH_084").length;
+  const n = topN === -1 ? deck.length : Math.min(topN * 2 ** maps, deck.length);
   const slice = deck.slice(-n);
   const topCards = slice.map((c, i) => ({ tempId: `${i}`, cardId: c.cardId }));
 
