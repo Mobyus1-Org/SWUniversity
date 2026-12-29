@@ -321,6 +321,7 @@ export function LeaderEpicDeployCondition(game: GameState, player: PlayerId, car
     case "LAW_001": // Saw Gerrera — If you control 6 or more resources.
     case "LAW_006": // Vel Sartha — If you control 6 or more resources.
     case "SEC_003": // Lama Su — If you control 6 or more resources.
+      return p.resources.length >= 6;
     case "SEC_008": // Bail Organa — "Action [Exhaust, discard 2 cards from your hand]: If you control 4
                     // or more resources, deploy this leader." See deployLeader for the cost.
       return p.resources.length >= 4;
