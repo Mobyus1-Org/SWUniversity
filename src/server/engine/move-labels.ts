@@ -4,6 +4,7 @@ const ACTION_LABELS: Record<string, string> = {
   "SHD_087-1": "2 resources: +1/+0 this phase",
   "SHD_087-2": "Exhaust: deal his power to an enemy ground unit",
   "ASH_217": "Exhaust",
+  "ASH_245": "Search and play a unit",
   "LAW_094": "Play the top card",
   "LAW_156": "Defeat a Credit: take control",
   "ASH_119": "Create a Mandalorian",

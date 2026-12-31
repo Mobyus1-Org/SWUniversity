@@ -21,6 +21,7 @@ describe("SHD_145 Headhunting", () => {
   it("may attack with none", async () => {
     const g = F.load(F.board().WithCardInHandForPlayer(1, C).WithGroundUnitForPlayer(1, MARINE).WithGroundUnitForPlayer(2, CSF));
     await g.playCardFromHandAsync(1, 0);
+    expect(g.lastDispatchResponse?.resolutionNeeded).toMatchObject({ optional: true }); // the screen's "Choose nothing"
     await F.chooseNothing(g);
     expect(g.state.player1.groundArena[0].ready).toBe(true);
   });

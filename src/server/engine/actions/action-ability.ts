@@ -716,6 +716,9 @@ export function ActionAbilities(cardId: string, player: PlayerId, playId?: strin
       case "LAW_094": // Hondo Ohnaka — play the top card of your deck, once each round.
         if (!GetGame()?.currentGameState.currentEffects.some(e => e.cardId === "LAW_094_usedThisRound" && e.targetPlayId === playId)) abilities.push(cardId);
         break;
+      case "ASH_245": // Eye of Sion — Action [Exhaust]: search and play. Exhausting is change enough to offer it.
+        abilities.push(cardId);
+        break;
       case "ASH_119": // Greef Karga — Action [1 resource, Exhaust]. (Soft-passes if your base wasn't attacked.)
         abilities.push(cardId);
         break;

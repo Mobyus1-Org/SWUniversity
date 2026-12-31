@@ -3435,6 +3435,8 @@ export function resolveWhenPlayed(
       return optionalTarget("SHD_258", player, targets258.map(u => u.playId),
         "Give an Experience token to another Mandalorian unit?", { yesLabel: "Give token" });
     }
+    case "TS26_59": // Brothers — up to 2 unique units; what protects them is applied as each is picked.
+      return buildMultiAttack(cardId, player, 2);
     case "TWI_123": // reprint of SHD_128
     case "SHD_128": { // Outflank (Event) — "Attack with 2 units (one at a time)."
       return buildMultiAttack(cardId, player, 2);

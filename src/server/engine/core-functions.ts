@@ -1400,6 +1400,21 @@ export function PlayerHasLost(gs: GameState, player: PlayerId): boolean {
  */
 export const MULTI_ATTACK_PREFIX = "__multiattack:";
 
+export function multiAttackChoices(sourceCardId: string, player: PlayerId, excludePlayId?: string): string[] {
+  // SHD_145 Headhunting can't attack bases, so a unit with no enemy in its arena has nothing to attack.
+  const hasEnemyInArena = (playId: string) => {
+    const gs = GetGameState();
+    const arena = UnitArenaOf(gs, playId);
+    return GetUnitsForPlayer(player === 1 ? 2 : 1).some(e => UnitArenaOf(gs, e.playId) === arena);
+  };
+  return GetUnitsForPlayer(player, true)
+    .filter(u => CanUnitAttack(u) && u.playId !== excludePlayId
+      && (sourceCardId !== "SHD_145" || hasEnemyInArena(u.playId))
+      // TS26_59 Brothers — unique units only.
+      && (sourceCardId !== "TS26_59" || CardIsUnique(u.cardId)))
+    .map(u => u.playId);
+}
+
 export function buildMultiAttack(
   sourceCardId: string,
   player: PlayerId,
@@ -1412,20 +1427,15 @@ export function buildMultiAttack(
   excludePlayId?: string,
 ): AbilityTargetPending | null {
   if (remaining <= 0) return null;
-  // SHD_145 Headhunting can't attack bases, so a unit with no enemy in its arena has nothing to attack.
-  const hasEnemyInArena = (playId: string) => {
-    const gs = GetGameState();
-    const arena = UnitArenaOf(gs, playId);
-    return GetUnitsForPlayer(player === 1 ? 2 : 1).some(e => UnitArenaOf(gs, e.playId) === arena);
-  };
-  const eligible = GetUnitsForPlayer(player, true)
-    .filter(u => CanUnitAttack(u) && u.playId !== excludePlayId && (sourceCardId !== "SHD_145" || hasEnemyInArena(u.playId)));
+  const eligible = multiAttackChoices(sourceCardId, player, excludePlayId);
   if (eligible.length === 0) return null;
   return {
     type: "ability-target",
     cardId: `${MULTI_ATTACK_PREFIX}${sourceCardId}:${remaining}`,
     player,
-    fromPlayIds: eligible.map(u => u.playId),
+    fromPlayIds: eligible,
+    // Brothers never offers the first attacker again, even one that has since readied.
+    ...(sourceCardId === "TS26_59" && excludePlayId && { excludePlayId }),
     continuation: null,
   };
 }
@@ -3100,6 +3110,7 @@ export function HasOnAttack(cardId: string, player?: PlayerId, playId?: string):
     case "HMW_261": //Ben Kenobi (Don't Be Afraid) — On Attack: may heal 3 from another unit
     case "IC27_014": //Dryden Vos — On Attack: may deal 1 to a friendly unit, XP if it survives
     case "IC27_031": //BB-8 — On Attack: heal 1 from a friendly unit, then 1 damage to an enemy unit
+    case "IC27_035": //Yoda — On Attack: may prevent all combat damage to and from an enemy unit this phase
     case "IC27_040": //Rose Tico — On Attack: may Shield another Resistance unit
     case "IC27_062": //Admiral Motti — On Attack: XP to each other friendly Imperial unit
     case "IC27_102": //Third Sister (Reckless) — On Attack: 1 damage to a friendly ground unit and 1 to an enemy ground unit
@@ -3668,6 +3679,22 @@ const isActiveVigil = (u: UnitInterface) => u.cardId === "SEC_050" && !Unit.From
 export function VigilIncrease(gs: GameState, targetPlayId: string, amount: number): number {
   const target = GetUnitByPlayId(gs, targetPlayId);
   return amount > 0 && target && isActiveVigil(target) ? amount + 1 : amount;
+}
+
+/** Marker: all combat damage dealt to and by the unit is prevented (IC27_035 Yoda). */
+export const COMBAT_DAMAGE_PREVENTED = "combat_damage_prevented";
+/** Marker: only the combat damage dealt TO the unit is prevented (TS26_59 Brothers). */
+export const COMBAT_DAMAGE_TO_PREVENTED = "combat_damage_to_prevented";
+
+/**
+ * Whether the combat damage `dealer` would deal (to `receiver`, when it is a unit) is prevented
+ * outright. It is prevention, not "can't deal": unpreventable damage lands anyway.
+ */
+export function CombatDamagePrevented(gs: GameState, dealer: UnitInterface, receiver?: UnitInterface): boolean {
+  const marked = gs.currentEffects.some(e =>
+    (e.cardId === COMBAT_DAMAGE_PREVENTED && (e.targetPlayId === dealer.playId || e.targetPlayId === receiver?.playId))
+    || (e.cardId === COMBAT_DAMAGE_TO_PREVENTED && e.targetPlayId === receiver?.playId));
+  return marked && !DamageIsUnpreventable(dealer.cardId, dealer.controller, dealer.playId);
 }
 
 export function ApplyDamagePrevention(gs: GameState, targetPlayId: string, amount: number, log?: string[]): number {

@@ -723,10 +723,13 @@ function starhawkHalves(game: GameState, player: PlayerId, cost: number): number
   return starhawk ? Math.ceil(cost / 2) : cost;
 }
 
-/** "If you control …, this unit costs N less to play": TS26_14 Yoda and TWI_197 Republic Attack Pod. */
+/** Discounts a unit gives itself: TS26_14 Yoda, TWI_151 Resolute, TWI_197 Republic Attack Pod, TS26_36 Tribunal. */
 function selfConditionDiscount(game: GameState, player: PlayerId, cardId: string): number {
   const p = player === 1 ? game.player1 : game.player2;
   if (cardId === "TS26_14") return p.resources.length >= 7 ? 2 : 0;
+  // TS26_36 Tribunal — 2 less for each other card you played this phase. The round ledger, because it
+  // alone records Pilot plays. It is read before Tribunal itself is written there.
+  if (cardId === "TS26_36") return 2 * game.roundState.cardsPlayedThisRound.filter(c => c.fromPlayer === player).length;
   // TWI_151 Resolute — 1 less for every 5 damage on your base.
   if (cardId === "TWI_151") return Math.floor(p.base.damage / 5);
   if (cardId === "TWI_197") return p.groundArena.length + p.spaceArena.length >= 3 ? 1 : 0;

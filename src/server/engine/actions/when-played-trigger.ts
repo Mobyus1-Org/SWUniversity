@@ -64,6 +64,7 @@ const WHEN_PLAYED_AUTO_EFFECT_CARDS = new Set([
   "SHD_113", // Privateer Crew — 3 Experience tokens (played using Smuggle only)
   "SHD_148", // Cassian Andor (Rebellions Are Built On Hope) — ready (played using Smuggle only)
   "SHD_158", // Wild Rancor — 2 damage to each other ground unit; resolved in dispatch-listener
+  "TS26_36", // Tribunal — each other unit –2/–2 this phase; resolved in dispatch-listener
   "SHD_161", // Stolen Landspeeder — an opponent takes control of it; resolved in dispatch-listener
   "SOR_184", // Fett's Firespray — ready itself if you control Boba Fett or Jango Fett
   "LOF_193", // Youngling Padawan — create the Force token

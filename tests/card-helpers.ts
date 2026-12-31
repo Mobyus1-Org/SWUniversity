@@ -1179,6 +1179,7 @@ export const Cards = {
       vermillion: "LAW_215",
     },
     ash: {
+      eyeOfSion: "ASH_245",
       pathfinderSergeant: "ASH_106",
       wookieeChieftain: "ASH_175",   // 4/6 Ground Wookiee, not unique — a Wookiee fixture that never trips the unique rule
       anakinYouWereRightAboutMe: "ASH_255",   // Hidden, Saboteur; Shield another friendly unit
@@ -1337,6 +1338,7 @@ export const Cards = {
       preVizsla: "ASH_053",
     },
     ts26: {
+      tribunal: "TS26_36",
       jendirianValley_18: "TS26_18",
       darthSidious_13: "TS26_13",
       deployedDroideka: "TS26_77",
@@ -1564,6 +1566,7 @@ export const Cards = {
       thermScissorpunch: "HMW_223",
     },
     ic27: {
+      yoda: "IC27_035",
       morganElsbethTalesBasedOnTruths: "IC27_179",   // On Attack reveal top; 6+ draw else discard
       hanSoloGamblinMan: "IC27_155",   // Saboteur; search top 10, discard random
       concordDawnInterceptors: "IC27_036", // reprint of SHD_042 — Sentinel; +2/+0 while defending
@@ -2115,6 +2118,7 @@ export const Cards = {
       faceOff: "JTL_178",
     },
     ts26: {
+      brothers: "TS26_59",
       backedByThePykes: "TS26_58",
       takeCharge: "TS26_60",
       armsDeal: "TS26_68",

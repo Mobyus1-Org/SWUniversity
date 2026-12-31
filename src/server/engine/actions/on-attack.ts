@@ -2051,6 +2051,13 @@ function resolveInnateOnAttack(
       if (damaged031.length === 0) return continuation;
       return mandatoryTarget("IC27_031", attacker.controller, damaged031.map(u => u.playId), continuation);
     }
+    case "IC27_035": { // Yoda — "On Attack: You may choose an enemy unit. Prevent all combat damage
+                       // that would be dealt to and dealt by that unit for this phase."
+      const enemies035 = GetUnitsForPlayer(GetOtherPlayer(attacker.controller));
+      if (enemies035.length === 0) return continuation;
+      return optionalTarget("IC27_035", attacker.controller, enemies035.map(u => u.playId),
+        "Prevent all combat damage to and from an enemy unit for this phase?", { yesLabel: "Choose a unit", continuation });
+    }
     case "IC27_040": { // Rose Tico — "On Attack: You may give a Shield token to another Resistance unit."
       const resistance040 = GetUnitsForPlayer(attacker.controller).filter(u => u.playId !== attacker.playId
         && TraitContains(u.cardId, "Resistance", attacker.controller, u.playId));

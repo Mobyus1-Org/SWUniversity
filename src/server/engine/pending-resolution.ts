@@ -57,6 +57,8 @@ export interface AbilityOptionPending {
 export interface AbilityTargetPending {
   type: "ability-target";
   cardId: string;
+  /** A multi-attack pick: the attacker before this one, when it may not be chosen again. */
+  excludePlayId?: string;
   /**
    * What the player is choosing this target FOR, shown on the prompt. Needed wherever the choice
    * alone doesn't say what it will do — "Name a card" is meaningless without saying what naming

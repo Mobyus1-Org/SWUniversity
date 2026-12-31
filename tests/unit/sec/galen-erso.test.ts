@@ -107,4 +107,12 @@ describe("SEC_046 Galen Erso", () => {
     expect(NameBlanked(g.state, g.state.player1.leader.cardId, 2)).toBe(false);
     expect(NameBlanked(g.state, MARINE, 2)).toBe(false);
   });
+
+  it("silences a named unit's When Played that hits the whole board", async () => {
+    const rancor = Cards.units.shd.wildRancor;
+    const g = await named("Wild Rancor", F.board().WithGroundUnitForPlayer(1, CSF).WithCardInHandForPlayer(2, rancor));
+    await g.playCardFromHandAsync(2, 0);
+    expect(F.ids(g.state.player2.groundArena)).toEqual([rancor]);
+    expect(g.state.player1.groundArena.map(u => [u.cardId, u.damage])).toEqual([[CSF, 0], [C, 0]]);
+  });
 });
